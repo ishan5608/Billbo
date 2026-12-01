@@ -33,7 +33,7 @@ def _read_env_file():
     """Minimal .env reader: KEY=value lines, # comments. Real environment variables win."""
     out = {}
     if ENV_FILE.exists():
-        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+        for line in ENV_FILE.read_text(encoding="utf-8-sig").splitlines():  # Notepad may add a BOM
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
@@ -190,6 +190,11 @@ def status():
 
 
 if __name__ == "__main__":
+    import sys
+    try:  # Windows consoles may not print Hindi or Kannada
+        sys.stdout.reconfigure(errors="replace")
+    except AttributeError:
+        pass
     if not enabled():
         print("Lyzr is OFF. Put LYZR_API_KEY=... in prototype/.env (see .env.example), then run this again.")
         raise SystemExit(1)
@@ -200,4 +205,5 @@ if __name__ == "__main__":
         print("Lyzr is ON and working.")
     except LyzrError as e:
         print("Lyzr call failed:", e)
+        print("Check the key in prototype/.env, your internet connection, and that the agents exist in Lyzr Studio.")
         raise SystemExit(2)
