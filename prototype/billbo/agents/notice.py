@@ -2,7 +2,8 @@
 
 Sample notices are matched to the rule cards. A notice sent as text (OCR or typed) is read by the
 Billbo Notice Helper agent on Lyzr; its dates and amounts are copied from the notice, the days left are
-counted here in code, and the reviewed rule card wins wherever one exists for the form."""
+counted here in code, and the reviewed rule card's advice wins wherever one exists for the form. The list of
+papers combines what this notice points to with the rule card's standard list."""
 import json
 import re
 from datetime import date
@@ -46,6 +47,50 @@ def _form(value):
     return re.sub(r"\s+", "-", f)[:20]
 
 
+_FORM_TOKEN = re.compile(r"\b(?:GSTR|ASMT|DRC|REG|CMP|ADT)-?\s?\w+", re.I)
+MAX_PAPERS = 8
+
+
+def _paper_key(paper):
+    """What a paper is about: its GST form names if it has any, else its plain words."""
+    forms = {f.upper().replace(" ", "").replace("-", "") for f in _FORM_TOKEN.findall(paper)}
+    words = set(re.sub(r"[^a-z ]", " ", paper.lower()).split()) - {"for", "the", "of", "and", "period", "month",
+                                                                   "copy", "copies", "all", "your", "a", "an"}
+    return forms, words
+
+
+def merge_papers(card_papers, notice_papers, notice_text):
+    """Papers the notice itself points to first, then the reviewed rule card's standard list, without
+    repeats. A paper the agent suggests is kept only if it adds no number that is not in the notice."""
+    out, keys = [], []
+
+    def add(paper):
+        paper = str(paper).strip()[:100]
+        if not paper:
+            return
+        forms, words = _paper_key(paper)
+        for f2, w2 in keys:
+            same_forms = forms and forms <= f2
+            same_words = not forms and words and (words <= w2 or w2 <= words)
+            if same_forms or same_words:
+                return  # already covered
+        narrower = [i for i, (f2, _) in enumerate(keys) if f2 and forms and f2 < forms]
+        if narrower:  # e.g. "GSTR-1 and GSTR-3B" replaces "GSTR-3B for the period"
+            out[narrower[0]], keys[narrower[0]] = paper, (forms, words)
+            for i in reversed(narrower[1:]):
+                del out[i], keys[i]
+            return
+        out.append(paper)
+        keys.append((forms, words))
+
+    for p in notice_papers or []:
+        if lyzr.no_new_numbers(notice_text, str(p)):
+            add(p)
+    for p in card_papers or []:
+        add(p)
+    return out[:MAX_PAPERS]
+
+
 def handle_text(owner, text, plus, today=None):
     """Explain a notice sent as text. Always alerts the accountant, even if the AI cannot read it."""
     today = today or date.today()
@@ -75,7 +120,7 @@ def handle_text(owner, text, plus, today=None):
                "issue_date": issued.isoformat() if issued else None,
                "reply_by": reply_by.isoformat() if reply_by else None, "days_left": days_left,
                "amount_demanded": amount, "urgent": urgent, "source": "Lyzr Notice Helper",
-               "papers": (info or {}).get("papers") or [str(p)[:100] for p in (r.get("papers_needed") or [])][:8]}
+               "papers": merge_papers((info or {}).get("papers"), r.get("papers_needed"), text)}
     db.run("INSERT INTO drafts(owner_id,kind,payload,status,ts) VALUES(?,?,?,?,?)",
            (oid, "notice_pack", json.dumps(payload, ensure_ascii=False), "sent_to_accountant", db.now()))
     db.audit(oid, AGENT, "notice read by Lyzr, checklist sent to accountant",

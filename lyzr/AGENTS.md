@@ -144,7 +144,10 @@ RULES
 {"is_gst_notice": true, "form": "", "title": "", "period": "", "reference": "", "issue_date": "", "reply_by": null, "amount_demanded": null, "plain_meaning": "", "what_to_do": "", "papers_needed": [], "urgency": "high", "confidence": 0.0}
 ```
 
-Billbo's code works out the days left and the urgency itself from the copied dates.
+Billbo's code works out the days left and the urgency itself from the copied dates. The papers list the owner and
+accountant see starts with the papers this notice points to (for example purchase bills and GSTR-2B for a credit
+mismatch), then adds the rule card's standard list for the form, without repeats; a suggested paper that brings in a
+number not printed on the notice is dropped.
 
 ## 4. Billbo Reply Writer
 

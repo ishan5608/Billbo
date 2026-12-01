@@ -66,7 +66,7 @@ With AI on, the owner can write or speak in English, Hindi, Kannada or Hinglish,
 | Reply Writer | gpt-6-luna | Rewrites replies in Hindi or Kannada without changing a single number |
 | Orchestrator | gpt-6-sol | Lyzr manager agent that ties all six together, for demos inside Lyzr Studio |
 
-Tests (32, including the rule that no agent code can file a return; the AI tests use a fake Lyzr, so they cost no credits):
+Tests (33, including the rule that no agent code can file a return; the AI tests use a fake Lyzr, so they cost no credits):
 
 ```
 cd prototype

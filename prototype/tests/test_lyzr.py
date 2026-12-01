@@ -12,7 +12,7 @@ os.environ.setdefault("BILLBO_DB", os.path.join(tempfile.mkdtemp(), "test.db"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from billbo import db, lyzr  # noqa: E402
-from billbo.agents import intake, itc_guard, orchestrator as orch, returns  # noqa: E402
+from billbo.agents import intake, itc_guard, notice as notice_agent, orchestrator as orch, returns  # noqa: E402
 
 RAMESH, FATHIMA = 1, 2
 
@@ -145,7 +145,11 @@ class LyzrWorkflowTests(unittest.TestCase):
         self.assertNotIn("What it means", out)  # Plus feature
         out = texts(orch.handle(RAMESH, "notice", text, "n3"))
         self.assertIn("₹18,450 more", out)
+        self.assertIn("- GSTR-2B\n", out)  # from this notice
+        self.assertIn("- Sales register", out)  # from the reviewed rule card
         self.assertEqual(db.one("SELECT COUNT(*) n FROM drafts WHERE kind='notice_pack'")["n"], 2)
+        pack = json.loads(db.rows("SELECT payload FROM drafts WHERE kind='notice_pack' ORDER BY id")[-1]["payload"])
+        self.assertEqual(pack["papers"][0], "GSTR-2B")
 
     def test_unreadable_notice_still_reaches_the_accountant(self):
         out = texts(orch.handle(RAMESH, "notice", "blurry text of some notice", "n3"))
@@ -184,6 +188,17 @@ class LyzrWorkflowTests(unittest.TestCase):
 
 
 class CheckTests(unittest.TestCase):
+    def test_notice_papers_merge_without_repeats_or_invented_numbers(self):
+        card = ["GSTR-1 and GSTR-3B for the period", "Sales register", "Bank statement for the period"]
+        from_notice = ["Purchase bills for April 2026 - June 2026", "GSTR-3B for the period", "sales register",
+                       "Bank statement for 2019"]
+        text = "FORM GST ASMT-10. Tax Period: April 2026 - June 2026. GSTR-3B exceeds GSTR-2B by Rs. 18,450"
+        self.assertEqual(notice_agent.merge_papers(card, from_notice, text),
+                         ["Purchase bills for April 2026 - June 2026", "GSTR-1 and GSTR-3B for the period",
+                          "sales register", "Bank statement for the period"])
+        self.assertEqual(notice_agent.merge_papers(card, None, text), card)
+        self.assertLessEqual(len(notice_agent.merge_papers(card, [f"Paper {c}" for c in "abcdefghij"], text)), 8)
+
     def test_parse_json(self):
         self.assertEqual(lyzr.parse_json('Sure! ```json\n{"a": "x}", "b": {"c": 1}}\n```'), {"a": "x}", "b": {"c": 1}})
         with self.assertRaises(lyzr.LyzrError):

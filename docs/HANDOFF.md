@@ -50,7 +50,7 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 ## How to check your work
 ```
 cd prototype
-python -m unittest discover -s tests      # 32 tests must pass (no network, no Lyzr credits used)
+python -m unittest discover -s tests      # 33 tests must pass (no network, no Lyzr credits used)
 python -m billbo.lyzr                      # optional: checks the real Lyzr connection if prototype/.env has a key
 python run.py --reset                      # then click through the demo script on the home page
 ```
