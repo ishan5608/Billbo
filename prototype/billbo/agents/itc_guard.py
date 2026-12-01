@@ -1,5 +1,6 @@
 """ITC Guard Agent: matches the purchase register against what suppliers reported (mock GSTR-2B)."""
-from .. import db
+from .. import db, lyzr
+from ..util import inr
 
 AGENT = "ITC Guard"
 
@@ -53,3 +54,23 @@ def reminder_text(owner, issues):
     return (f"Namaskara, this is {owner['name']} from {owner['business']} (GSTIN {owner['gstin']}). "
             f"Our records show invoice(s) {invoices} are not correctly reported in your GSTR-1, so we "
             "cannot claim input credit. Please report or correct them before your next filing. Thank you.")
+
+
+def reminder_ai(owner, issues, lang="en"):
+    """A friendlier reminder written by the Billbo Supplier Reminder agent on Lyzr, in the owner's language.
+    Returns None (use reminder_text) if Lyzr is off or the draft changes, drops or invents any number."""
+    if not issues or not lyzr.enabled():
+        return None
+    lines = "\n".join(f"- {i['invoice']}, GST {inr(i['at_risk'])}, {i['reason']}" for i in issues)
+    request = (f"LANG: {lang}\nOWNER: {owner['business']}\nSUPPLIER: {issues[0]['supplier']}\n"
+               f"ISSUES:\n{lines}")
+    try:
+        draft = lyzr.chat("reminder", request)
+    except lyzr.LyzrError as e:
+        db.audit(owner["id"], AGENT, "AI reminder failed, used template", str(e))
+        return None
+    if not lyzr.no_new_numbers(request, draft) or any(i["invoice"] not in draft for i in issues) \
+            or len(draft) > 1200:
+        db.audit(owner["id"], AGENT, "AI reminder rejected by number check, used template", "")
+        return None
+    return draft

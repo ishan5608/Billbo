@@ -12,12 +12,15 @@
     <div class="card samples"><h3>Send a bill photo</h3><div id="bills"></div></div>
     <div class="card samples"><h3>Send a voice note</h3><div id="voice"></div></div>
     <div class="card samples"><h3>Send a notice photo</h3><div id="notices"></div></div>
-    <div class="note">Photos and voice notes are samples. Try typing: credit, suppliers, due, summary, plan, upgrade.</div>
+    <div class="card"><h3>Paste a bill or notice as text</h3>
+      <textarea id="paste" rows="4" maxlength="4000" placeholder="OCR text of a bill or a GST notice, or a voice-note transcript in any language"></textarea>
+      <div class="row" style="margin-top:8px"><button class="small" id="asText" type="button">Send as message</button> <button class="small ghost" id="asNotice" type="button">Send as notice</button></div></div>
+    <div class="note" id="ai">Photos and voice notes are samples. Try typing: credit, suppliers, due, summary, plan, upgrade.</div>
   </div>
   <div class="phone">
     <div class="who"><span id="title">Billbo</span></div>
     <div class="msgs" id="msgs"></div>
-    <form class="compose" id="form"><input type="text" id="text" placeholder="Type a message" autocomplete="off" maxlength="300"><button>Send</button></form>
+    <form class="compose" id="form"><input type="text" id="text" placeholder="Type a message" autocomplete="off" maxlength="1000"><button>Send</button></form>
   </div>
 </div></main>
 <script src="/common.js"></script><script>
@@ -54,6 +57,14 @@ async function init() {
   $("#bills").innerHTML = s.bills.map(x => btn("bill", x)).join("");
   $("#voice").innerHTML = s.voice.map(x => btn("voice", x)).join("");
   $("#notices").innerHTML = s.notices.map(x => btn("notice", x)).join("");
+  const paste = kind => { const t = $("#paste").value.trim(); if (t) { $("#paste").value = ""; send(kind, t); } };
+  $("#asText").onclick = () => paste("text"); $("#asNotice").onclick = () => paste("notice");
+  try {
+    const ai = await api("/api/ai");
+    $("#ai").innerHTML = ai.enabled
+      ? `AI agents: <b>on</b> (Lyzr). Messages in English, Hindi, Kannada or Hinglish are understood; replies marked "· Lyzr" were written by an agent and checked by Billbo's rules.`
+      : `AI agents: <b>off</b>. Billbo is running on its own rules (add LYZR_API_KEY to prototype/.env to switch the Lyzr agents on). Try typing: credit, suppliers, due, summary, plan, upgrade.`;
+  } catch (e) { console.log(e); }
   document.querySelectorAll(".samples button").forEach(b => b.onclick = () => send(b.dataset.kind, b.dataset.text, b.dataset.id));
   $("#owner").onchange = e => { owner = Number(e.target.value); localStorage.setItem("billbo_owner", owner); last = 0; $("#msgs").innerHTML = ""; poll(); };
   $("#toggle").onclick = async e => { await api("/api/owner", { owner_id: owner, plan: e.target.dataset.to }); poll(); };

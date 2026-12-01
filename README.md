@@ -42,10 +42,31 @@ Then open http://127.0.0.1:8000. There are three screens:
 
 The home page has a 2-minute demo script. `python run.py --reset` reloads the demo data.
 
-**What is real:** the six agents, the orchestrator and its routing, the rule engine, credit matching, the Free / Plus plan limits, accountant billing and the audit trail.
-**What is simulated:** bill photos and voice notes are samples standing in for a vision and speech model, the chat stands in for WhatsApp, and the GST portal is a mock with synthetic data.
+**What is real:** the six agents, the orchestrator and its routing, the rule engine, credit matching, the Free / Plus plan limits, accountant billing, the audit trail, and (with a key) seven AI agents on Lyzr.
+**What is simulated:** the sample bill photos and voice notes, the chat (standing in for WhatsApp) and the GST portal (a mock with synthetic data).
 
-Tests (16, including the rule that no agent code can file a return):
+### Switch on the AI agents (Lyzr)
+
+Billbo's AI agents run on [Lyzr Agent Studio](https://studio.lyzr.ai). Without a key the prototype runs on its own rules, exactly as before.
+
+1. In Lyzr Agent Studio, create an API key for your account.
+2. Copy `prototype/.env.example` to `prototype/.env` and put the key after `LYZR_API_KEY=` (`.env` is git-ignored; never commit it).
+3. Check the connection: `cd prototype` then `python -m billbo.lyzr`.
+4. Run `python run.py` as usual. The chat page shows "AI agents: on", and replies written by an agent are marked "· Lyzr".
+
+With AI on, the owner can write or speak in English, Hindi, Kannada or Hinglish, paste a bill or a notice as text, and get replies in their own language. Every AI answer is checked by the rule engine before Billbo uses it, and Billbo falls back to its own rules if Lyzr is down. Agent IDs are in `prototype/lyzr_agents.json`; their full setup, models and test results are in [`lyzr/AGENTS.md`](lyzr/AGENTS.md).
+
+| Lyzr agent | Model | Job |
+|---|---|---|
+| Router | gpt-6-luna | Understands free-form messages in any of the four languages: intent, amount, buyer, vehicle |
+| Intake | gpt-6-sol | Reads a bill from OCR text, a typed note or a voice transcript into JSON; asks back when unsure |
+| Notice Helper | gpt-6-sol | Reads a GST notice, copies its dates and amounts, explains it in plain words |
+| Supplier Reminder | gpt-6-luna | Drafts a polite reminder for the owner to forward |
+| Returns Explainer | gpt-6-luna | Explains the month's draft return using only the rule engine's numbers |
+| Reply Writer | gpt-6-luna | Rewrites replies in Hindi or Kannada without changing a single number |
+| Orchestrator | gpt-6-sol | Lyzr manager agent that ties all six together, for demos inside Lyzr Studio |
+
+Tests (32, including the rule that no agent code can file a return; the AI tests use a fake Lyzr, so they cost no credits):
 
 ```
 cd prototype
@@ -71,8 +92,8 @@ Owner (WhatsApp: photo / voice / text)
         │
 WhatsApp Cloud API webhook ──► FastAPI gateway
         │
-   Orchestrator (Lyzr)
-   ├── Intake Agent ──► vision LLM + ASR (Kannada / Hindi / English)
+   Orchestrator ──► Lyzr Router (any language) ──► Reply Writer (Hindi / Kannada)
+   ├── Intake Agent ──► Lyzr Intake (bill text) + vision / ASR later
    ├── Ledger Agent ──► PostgreSQL (registers, audit log)
    ├── ITC Guard ─────► Mock GST portal (GSTR-2B / IMS sandbox)
    ├── Dispatch Agent ► Mock e-way bill sandbox
@@ -87,7 +108,7 @@ Accountant dashboard (web) ◄── filing-ready pack ──► owner / account
 ## Guardrails
 
 1. **Prepare, never file.** Filing is done by the owner or a professional; simulated in the hackathon.
-2. **No LLM arithmetic on tax.** Rates, thresholds and due dates come from the rule engine. The LLM reads, routes and explains.
+2. **No LLM arithmetic on tax.** Rates, thresholds and due dates come from the rule engine. The LLM reads, routes and explains, and code checks that it never changes or invents a number.
 3. **Rule cards.** Each rule has a source and an effective date, so a rule change is a one-card update plus a plain-language alert. The cards in this repo are illustrative and must be reviewed by a practising accountant.
 4. **Human approval** for anything that leaves the chat.
 5. **Synthetic data only** during the hackathon.
@@ -97,7 +118,9 @@ Accountant dashboard (web) ◄── filing-ready pack ──► owner / account
 ```
 prototype/           working prototype: agents, server, three web screens, tests
   billbo/agents/     intake, ledger, itc_guard, dispatch, returns, notice, orchestrator
-  billbo/            db, rules, plans, i18n, server
+  billbo/            db, rules, plans, i18n, server, lyzr (AI agent client and checks)
+  lyzr_agents.json   IDs and models of the Lyzr agents (the API key goes in prototype/.env)
+lyzr/AGENTS.md       how the seven Lyzr agents are set up, and how they were tested
   web/               owner chat, accountant dashboard, mock GST portal
   data/              sample bills, voice notes, notices and seed data (all synthetic)
 rules/               rule cards (JSON): limits, due dates, GST rates, prices, notice explanations

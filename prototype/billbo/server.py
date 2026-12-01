@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import db, plans, rules
+from . import db, lyzr, plans, rules
 from .agents import intake, itc_guard, ledger, orchestrator, returns
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -117,6 +117,8 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/client":
                 d = client_detail(oid)
                 return self._json(d) if d else self._json({"error": "unknown client"}, 404)
+            if u.path == "/api/ai":
+                return self._json(lyzr.status())
             if u.path == "/api/rules":
                 return self._json(rules.all_cards())
             if u.path == "/api/pack.csv":
@@ -136,7 +138,7 @@ class Handler(BaseHTTPRequestHandler):
                 kind = body.get("kind", "text")
                 if kind not in ("text", "voice", "bill", "notice"):
                     return self._json({"error": "bad kind"}, 400)
-                return self._json({"replies": orchestrator.handle(oid, kind, str(body.get("text", ""))[:500],
+                return self._json({"replies": orchestrator.handle(oid, kind, str(body.get("text", ""))[:4000],
                                                                  body.get("sample_id"))})
             if u.path == "/api/owner":
                 if body.get("plan") in ("free", "plus"):

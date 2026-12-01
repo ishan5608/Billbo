@@ -1,18 +1,23 @@
-"""Intake Agent: turns a bill photo into structured fields and checks them.
+"""Intake Agent: turns a bill into structured fields and checks them.
 
-In this prototype the 'photo' is a sample bill with known fields and a confidence score, standing in
-for a vision model. read_photo() is the single place to plug a real model in.
+Two ways in:
+  * read_photo(): the demo's sample photos (known fields and a confidence score);
+  * read_with_ai(): any bill as text (OCR text, a typed note or a voice-note transcript in English,
+    Hindi, Kannada or a mix), read by the Billbo Intake agent on Lyzr.
+Whatever reads the bill, validate() and the rule engine decide whether it is counted.
 """
 import json
 import re
+from datetime import date
 from pathlib import Path
 
-from .. import rules
-from ..util import GSTIN_RE
+from .. import lyzr, rules
+from ..util import GSTIN_RE, inr
 
 AGENT = "Intake"
 MIN_CONFIDENCE = 0.8
 _SAMPLES = Path(__file__).resolve().parent.parent.parent / "data" / "samples.json"
+_FIELD_LABEL = {"gst": "GST amount", "taxable": "taxable value"}
 
 
 def samples():
@@ -20,7 +25,7 @@ def samples():
 
 
 def read_photo(sample_id):
-    """Return the fields 'read' from a bill photo, or None if the sample is unknown."""
+    """Return the fields 'read' from a sample bill photo, or None if the sample is unknown."""
     for b in samples()["bills"]:
         if b["id"] == sample_id:
             return dict(b)
@@ -39,12 +44,72 @@ def parse_text(text):
             "gst": int(m.group(6).replace(",", "")), "confidence": 1.0, "unclear": None}
 
 
+def read_with_ai(text, today=None):
+    """Ask the Lyzr Intake agent to read a bill given as text.
+
+    Returns {"bill": dict or None, "ask": question for the owner or None, "not_a_bill": str or None}.
+    The agent only copies what is on the bill; the GST total is added up here, in code.
+    Raises lyzr.LyzrError if Lyzr is unavailable or answers nonsense."""
+    today = today or date.today().isoformat()
+    ans = lyzr.parse_json(lyzr.chat("intake", f"Today is {today}.\n{text}"))
+    if ans.get("not_a_bill"):
+        return {"bill": None, "ask": None, "not_a_bill": str(ans.get("looks_like") or "something else")[:80]}
+    ask = str(ans["ask_back"]).strip()[:200] if ans.get("ask_back") else None
+    direction = str(ans.get("direction") or "").lower()
+    gstin = re.sub(r"\s", "", str(ans.get("party_gstin") or "")).upper()
+    taxable = lyzr.to_int(ans.get("taxable"))
+    parts = [lyzr.to_int(ans.get(k)) for k in ("cgst", "sgst", "igst")]
+    gst = sum(p for p in parts if p) if any(p is not None for p in parts) else None
+    unclear = {str(u).lower() for u in (ans.get("unclear") or [])}
+    try:
+        confidence = max(0.0, min(1.0, float(ans.get("confidence", 0))))
+    except (TypeError, ValueError):
+        confidence = 0.0
+    bill = {"direction": direction, "party": str(ans.get("party") or "").strip()[:80], "party_gstin": gstin,
+            "invoice": str(ans.get("invoice") or "").strip()[:40], "date": str(ans.get("date") or "")[:10],
+            "taxable": taxable, "gst": gst, "total": lyzr.to_int(ans.get("total")),
+            "confidence": confidence, "unclear": None, "doubts": [], "source": "lyzr"}
+    missing = [k for k in ("party", "party_gstin", "invoice") if not bill[k]]
+    if direction not in ("purchase", "sale"):
+        return {"bill": None, "not_a_bill": None,
+                "ask": ask or "Did you buy these goods (purchase) or sell them (sale)? Please send the bill again "
+                              "with that word."}
+    if missing:
+        return {"bill": None, "not_a_bill": None,
+                "ask": ask or f"I could not read the {', '.join(missing).replace('party_gstin', 'GSTIN')} on this "
+                              "bill. Please send it again or type those details."}
+    # A number the owner must confirm goes through the ask-back flow; any other doubt goes to the accountant.
+    if taxable is None or "taxable" in unclear:
+        bill["unclear"] = "taxable"
+    elif gst is None or unclear & {"gst", "cgst", "sgst", "igst"}:
+        bill["unclear"] = "gst"
+    for field, label in (("party_gstin", "GSTIN"), ("invoice", "invoice number"), ("party", "party name"),
+                         ("date", "date")):
+        if field in unclear:
+            bill["doubts"].append(f"the {label} was hard to read")
+    if confidence < MIN_CONFIDENCE and not bill["unclear"] and not bill["doubts"]:
+        bill["doubts"].append("Billbo was not sure it read this bill correctly")
+    return {"bill": bill, "ask": ask, "not_a_bill": None}
+
+
+def clarify_question(bill, ask=None):
+    field = bill["unclear"]
+    if bill.get(field) is None:
+        return ask or (f"I could not read the {_FIELD_LABEL[field]} on {bill['invoice']} from {bill['party']}. "
+                       "Please send the amount as a number.")
+    return (f"The bill is not fully clear. I read the {_FIELD_LABEL[field]} on {bill['invoice']} from "
+            f"{bill['party']} as {inr(bill[field])}. Is that right? Reply yes, or send the correct amount.")
+
+
 def validate(bill):
     """Return a list of plain-language problems. Empty list means the bill passes."""
-    problems = []
+    problems = list(bill.get("doubts") or [])
     if not GSTIN_RE.match(bill["party_gstin"]):
         problems.append("the GSTIN does not look valid")
     if not rules.rate_ok(bill["taxable"], bill["gst"]):
         pct = round(bill["gst"] / bill["taxable"] * 100, 1) if bill["taxable"] else 0
         problems.append(f"the GST works out to {pct}%, which is not a known GST rate")
+    total = bill.get("total")
+    if total and abs(bill["taxable"] + bill["gst"] - total) > 1:
+        problems.append("the bill total does not match taxable value plus GST")
     return problems

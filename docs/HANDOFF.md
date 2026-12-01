@@ -21,6 +21,8 @@ GitHub: https://github.com/ishan5608/Billbo (public; renamed by Ishan, the local
 | `docs/PLAN.md` | Week-by-week plan, roles, risks |
 | `prototype/` | Working prototype (run `python run.py`, open http://127.0.0.1:8000) |
 | `rules/rule_cards.json` | Every limit, due date, GST rate, price and notice explanation |
+| `lyzr/AGENTS.md` | The seven AI agents on Lyzr Agent Studio: IDs, models, exact instructions, test results |
+| `prototype/billbo/lyzr.py` | Lyzr client plus the checks every AI answer must pass |
 | `demo/` | Small command-line demo of the rule engine |
 
 The claude.ai project "T4B" holds copies of the plan and submission text.
@@ -29,6 +31,7 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 - Name Billbo; palette "Ledger green" (cream `#FAF6EE`, ink `#1E2B25`, green `#1F7A5A`, amber `#F2B441`), with a matching dark theme.
 - Business model: Free for owners; Accountant plan at a target of Rs 99 per client per month (main revenue); Billbo Plus for owners at a target of Rs 149 per month. First town: Mangaluru.
 - Six agents: Intake, Ledger, ITC Guard, Dispatch, Returns & Deadlines, Notice Helper, plus an orchestrator.
+- AI runs on Lyzr Agent Studio (the team got $100 of Lyzr credits on being shortlisted). Seven Lyzr agents: Router, Intake, Notice Helper, Supplier Reminder, Returns Explainer, Reply Writer, and a manager Orchestrator. Models: gpt-6-sol for Intake, Notice Helper and Orchestrator; gpt-6-luna (about a twentieth of the per-token cost) for the rest. The code calls the specialists directly; the manager agent is for demos inside Lyzr Studio.
 
 ## Rules the code must keep
 1. Prepare, never file. No agent code may write to `filings` or generate a real e-way bill; only a person on the mock portal does. A test enforces this.
@@ -37,6 +40,7 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 4. Free-plan owners still get safety warnings (e-way limit, notice deadline); only the convenience features are held back.
 5. Standard library only in the prototype, so it runs with plain Python and no installs.
 6. Synthetic data only.
+7. AI is optional and checked. With no `LYZR_API_KEY` (or `BILLBO_AI=off`) Billbo runs on its own rules. Every Lyzr answer goes through `billbo/lyzr.py` checks: JSON validated, rewrites keep exactly the same numbers, summaries invent none, and anything doubtful goes to the owner or the accountant. Tests use a fake Lyzr and must never call the real one.
 
 ## Working agreement with Ishan
 - Commit changes on your own as the project is refined; don't wait to be asked. Push them too, so the GitHub repo stays current.
@@ -46,13 +50,14 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 ## How to check your work
 ```
 cd prototype
-python -m unittest discover -s tests      # 16 tests must pass
+python -m unittest discover -s tests      # 32 tests must pass (no network, no Lyzr credits used)
+python -m billbo.lyzr                      # optional: checks the real Lyzr connection if prototype/.env has a key
 python run.py --reset                      # then click through the demo script on the home page
 ```
 Check both light and dark themes after any change to `prototype/web/`.
 
 ## What is simulated in the prototype
-- Bill photos and voice notes are samples from `prototype/data/samples.json`. Plug a real vision model into `read_photo()` in `prototype/billbo/agents/intake.py`.
+- Bill photos and voice notes are samples from `prototype/data/samples.json`. Bills and notices pasted as text (OCR, typed or voice transcript) are read for real by the Lyzr agents when a key is set. Sending an actual photo through Lyzr's API is not done yet: its docs don't describe image upload. Photos can be tried in the Lyzr Playground.
 - The chat stands in for WhatsApp; the GST portal is a mock.
 - Hindi and Kannada replies in `prototype/billbo/i18n.py` cover only the most common messages and need a native speaker's review.
 
@@ -63,9 +68,12 @@ Check both light and dark themes after any change to `prototype/web/`.
 - Rule cards, GST rates and notice explanations are illustrative; an accountant must review them.
 - Numbers labelled "target" (Rs 99, Rs 149, "under 3 hours") are assumptions. Keep them labelled as targets.
 - Known git quirk when an assistant commits through the desktop bridge: lock files under `.git` cannot be deleted, so move them aside (`stale-*`) after each commit.
+- Put the Lyzr API key in `prototype/.env` (Ishan's Lyzr account) and run `python -m billbo.lyzr` once to confirm the live agents answer. Never commit `.env`.
+- Native speakers should check the Reply Writer's Hindi and Kannada on a few real replies.
+- Lyzr Responsible AI guardrail policies are not set up (none existed in the account); the safety checks live in code.
 
 ## Next build steps (from PLAN.md)
 1. Connect the orchestrator to a WhatsApp Cloud API test number.
-2. Real bill reading and speech in the Intake agent.
+2. Real bill photos and speech into the Lyzr Intake agent (text bills already work).
 3. Extend rule cards; accountant review of every card.
 4. Field test and a 3-minute demo video.

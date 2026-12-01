@@ -3,7 +3,7 @@ the plan (Free or Plus). Nothing here files a return or generates a real e-way b
 import json
 import re
 
-from .. import db, plans
+from .. import db, lyzr, plans
 from ..i18n import t
 from ..util import find_amount, find_vehicle, inr, route_for
 from . import dispatch, intake, itc_guard, ledger, notice, returns
@@ -18,7 +18,33 @@ def owner_row(owner_id):
     return db.one("SELECT * FROM owners WHERE id=?", (owner_id,))
 
 
-def say(owner_id, text, agent=AGENT):
+_ENGLISH_RUN = re.compile(r"[A-Za-z]{2,}(?:[ ,]+[A-Za-z']{2,}){3,}")
+AI = " \u00b7 Lyzr"  # shown after the agent name in the chat when a Lyzr agent did the work
+
+
+def _in_owner_language(owner_id, text, agent):
+    """Hindi or Kannada owners get every English reply rewritten by the Billbo Reply Writer agent.
+    The rewrite is used only if it keeps exactly the same numbers; otherwise the English reply stands."""
+    if not lyzr.enabled():
+        return text, agent
+    owner = owner_row(owner_id)
+    lang = owner["lang"] if owner else "en"
+    if lang not in ("hi", "kn") or not _ENGLISH_RUN.search(text):
+        return text, agent
+    try:
+        out = lyzr.chat("writer", f"LANG: {lang}\nMESSAGE:\n{text}")
+    except lyzr.LyzrError as e:
+        db.audit(owner_id, "Reply Writer", "translation failed, sent English", str(e))
+        return text, agent
+    if not lyzr.same_numbers(text, out) or len(out) > 3 * len(text) + 200:
+        db.audit(owner_id, "Reply Writer", "translation rejected by number check, sent English", "")
+        return text, agent
+    return out, agent if agent.endswith(AI) else agent + AI
+
+
+def say(owner_id, text, agent=AGENT, translate=True):
+    if translate:
+        text, agent = _in_owner_language(owner_id, text, agent)
     db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
            (owner_id, "billbo", "text", text, agent, db.now()))
     return {"text": text, "agent": agent}
@@ -35,7 +61,7 @@ def handle(owner_id, kind, text="", sample_id=None):
         label = "Photo: " + (b["label"] if b else "unknown bill")
     elif kind == "notice":
         n = next((x for x in intake.samples()["notices"] if x["id"] == sample_id), None)
-        label = n["label"] if n else "Notice photo"
+        label = n["label"] if n and n.get("form") else ("Notice (text): " + text if text.strip() else "Notice photo")
     elif kind == "voice":
         label = "Voice note (transcript): " + text
     db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
@@ -46,11 +72,28 @@ def handle(owner_id, kind, text="", sample_id=None):
         return _on_bill_photo(owner, sample_id)
     if kind == "notice":
         n = next((x for x in intake.samples()["notices"] if x["id"] == sample_id), None)
+        if text.strip() and not (n and n.get("form")):  # the notice's text (OCR or typed)
+            return [_notice_text(owner, text)]
         return [say(owner_id, notice.handle(owner, n["form"] if n else "?", plans.is_plus(owner)), notice.AGENT)]
     replies = _resolve_pending(owner, text)
+    if replies is None and db.get_pending(owner_id) and lyzr.enabled():
+        canonical = _ai_pending_answer(owner, text)
+        if canonical:
+            replies = _resolve_pending(owner, canonical)
     if replies is None:
         replies = _on_text(owner, text)
     return replies
+
+
+def _notice_text(owner, text):
+    if not lyzr.enabled():
+        db.run("INSERT INTO drafts(owner_id,kind,payload,status,ts) VALUES(?,?,?,?,?)",
+               (owner["id"], "notice_pack", json.dumps({"form": "unread", "text": text[:2000]}),
+                "sent_to_accountant", db.now()))
+        db.audit(owner["id"], notice.AGENT, "notice text sent to accountant", text[:80])
+        return say(owner["id"], "I have sent this notice to your accountant. Please call him today, and do not "
+                   "ignore it.", notice.AGENT)
+    return say(owner["id"], notice.handle_text(owner, text, plans.is_plus(owner)), notice.AGENT + AI)
 
 
 # ---------- bills ----------
@@ -119,10 +162,16 @@ def _dispatch_check(owner, buyer, buyer_gstin, value, route, invoice=None):
     return [say(oid, t(owner["lang"], "eway_needed", value=inr(value), limit=inr(limit)), dispatch.AGENT)]
 
 
-def _on_dispatch_text(owner, text, amount):
-    low = text.lower()
+def _on_dispatch_text(owner, text, amount, buyer=None, buyer_state=None):
+    low = (text + " " + (buyer or "")).lower()
     cust = next((c for c in db.rows("SELECT * FROM customers")
                  if c["name"].lower() in low or c["alias"] in low), None)
+    if not cust and buyer_state in ("karnataka", "other"):
+        route = "intra" if buyer_state == "karnataka" else "inter"
+        name = (buyer or "Buyer (name to confirm)")[:60]
+        out = _dispatch_check(owner, name, "", amount, route)
+        return out or [say(owner["id"], f"An order of {inr(amount)} to {name} is below the e-way bill limit. "
+                           "No e-way bill needed.", dispatch.AGENT)]
     if not cust:
         db.set_pending(owner["id"], {"type": "buyer_state", "value": amount})
         return [say(owner["id"], f"Noted, an order of {inr(amount)}. Is the buyer in Karnataka or in another "
@@ -149,6 +198,8 @@ def _resolve_pending(owner, text):
     if state["type"] == "clarify":
         bill = state["bill"]
         amount = re.fullmatch(r"[₹\s]*([\d,]+)", text.strip())
+        if yes and not amount and bill.get(state["field"]) is None:
+            return [say(oid, "Please send the amount as a number, for example 1800.", intake.AGENT)]
         if yes or amount:
             if amount:
                 bill[state["field"]] = int(amount.group(1).replace(",", ""))
@@ -167,7 +218,7 @@ def _resolve_pending(owner, text):
     if state["type"] == "reminder":
         if yes:
             issues = itc_guard.supplier_issues(oid, state["gstin"])
-            msg = itc_guard.reminder_text(owner, issues)
+            msg = itc_guard.reminder_ai(owner, issues, owner["lang"]) or itc_guard.reminder_text(owner, issues)
             db.run("INSERT INTO drafts(owner_id,kind,payload,status,ts) VALUES(?,?,?,?,?)",
                    (oid, "supplier_reminder", json.dumps({"supplier": state["supplier"], "text": msg}),
                     "approved_by_owner", db.now()))
@@ -220,6 +271,11 @@ def _on_text(owner, text):
     if vehicle and dispatch.open_draft(oid):
         dispatch.set_vehicle(dispatch.open_draft(oid)["id"], vehicle)
         return [say(oid, t(owner["lang"], "eway_ready", vehicle=vehicle), dispatch.AGENT)]
+    command = low.strip(" .?!")
+    if lyzr.enabled() and command not in ("credit", "suppliers", "supplier", "scorecard", "due", "summary"):
+        out = _on_text_ai(owner, text)  # the one-word commands in HELP stay instant and free
+        if out is not None:
+            return out
     amount = find_amount(text)
     if amount and re.search(r"order|going|sold|sale|dispatch|send|ship|deliver", low):
         return _on_dispatch_text(owner, text, amount)
@@ -230,8 +286,113 @@ def _on_text(owner, text):
     if re.search(r"\bdue\b|deadline|last date|dates", low):
         return [say(oid, returns.deadline_text(), returns.AGENT)]
     if re.search(r"sign|summary|return", low):
-        return [say(oid, returns.explain(oid), returns.AGENT)]
+        return [_summary(owner)]
     return [say(oid, HELP)]
+
+
+def _summary(owner):
+    text = returns.explain_ai(owner["id"], owner["lang"])
+    if text:
+        return say(owner["id"], text, returns.AGENT + AI, translate=False)
+    return say(owner["id"], returns.explain(owner["id"]), returns.AGENT)
+
+
+# ---------- the Lyzr Router: free-form messages in any language ----------
+
+def _route(owner, text):
+    try:
+        r = lyzr.parse_json(lyzr.chat("router", text))
+    except lyzr.LyzrError as e:
+        db.audit(owner["id"], "Router", "Lyzr unavailable, used rules", str(e))
+        return None
+    e = r.get("entities") if isinstance(r.get("entities"), dict) else {}
+    out = {"intent": str(r.get("intent", "")).strip().lower(), "amount": lyzr.to_int(e.get("amount")),
+           "buyer": str(e["buyer"])[:60] if e.get("buyer") else None,
+           "buyer_state": str(e.get("buyer_state") or "").lower() or None,
+           "vehicle": find_vehicle(str(e.get("vehicle") or "")), "language": str(e.get("language") or "")}
+    db.audit(owner["id"], "Router", f"intent {out['intent']}", text[:80])
+    return out
+
+
+def _on_text_ai(owner, text):
+    """Handle a message the fixed commands did not catch. None means: fall back to Billbo's own rules."""
+    oid = owner["id"]
+    r = _route(owner, text)
+    if not r:
+        return None
+    intent = r["intent"]
+    if intent == "bill_text":
+        return _on_ai_bill(owner, text)
+    if intent == "dispatch" and r["amount"] and r["amount"] > 0:
+        return _on_dispatch_text(owner, text, r["amount"], r["buyer"], r["buyer_state"])
+    if intent == "vehicle" and r["vehicle"]:
+        d = dispatch.open_draft(oid)
+        if d:
+            dispatch.set_vehicle(d["id"], r["vehicle"])
+            return [say(oid, t(owner["lang"], "eway_ready", vehicle=r["vehicle"]), dispatch.AGENT)]
+        return [say(oid, f"Noted vehicle {r['vehicle']}, but there is no e-way bill draft waiting for it.",
+                    dispatch.AGENT)]
+    if intent == "credit":
+        return [_credit_status(owner)]
+    if intent == "suppliers":
+        return [_scorecard(owner)]
+    if intent == "due":
+        return [say(oid, returns.deadline_text(), returns.AGENT)]
+    if intent == "summary":
+        return [_summary(owner)]
+    if intent == "notice":
+        if len(text) < 120:
+            return [say(oid, "Please send the notice: a photo, or type what is written on it. I will explain it "
+                        "and alert your accountant.", notice.AGENT)]
+        return [_notice_text(owner, text)]
+    if intent == "language" and r["language"] in ("en", "hi", "kn"):
+        return _on_text(owner, {"en": "english", "hi": "hindi", "kn": "kannada"}[r["language"]])
+    if intent in ("plan", "upgrade", "downgrade"):
+        return _on_text(owner, intent)
+    return None
+
+
+def _on_ai_bill(owner, text):
+    oid = owner["id"]
+    try:
+        r = intake.read_with_ai(text)
+    except lyzr.LyzrError as e:
+        db.audit(oid, intake.AGENT, "Lyzr could not read the bill, used rules", str(e))
+        return None
+    if r["not_a_bill"]:
+        return [say(oid, f"This looks like {r['not_a_bill']}, not a bill. " + HELP, intake.AGENT + AI)]
+    if not r["bill"]:
+        return [say(oid, r["ask"], intake.AGENT + AI)]
+    bill = r["bill"]
+    db.audit(oid, intake.AGENT, "bill read by Lyzr", f"{bill['party']} {bill['invoice']} conf {bill['confidence']}")
+    if bill["unclear"]:
+        db.set_pending(oid, {"type": "clarify", "bill": bill, "field": bill["unclear"]})
+        return [say(oid, intake.clarify_question(bill, r["ask"]), intake.AGENT + AI)]
+    return _post_bill(owner, bill)
+
+
+_PENDING_HINT = {"clarify": "yes, or the corrected amount for the bill", "vehicle": "the vehicle number",
+                 "reminder": "yes or no: should Billbo draft a reminder to the supplier",
+                 "buyer_state": "is the buyer in Karnataka or in another state"}
+
+
+def _ai_pending_answer(owner, text):
+    """Turn a free-form answer ('haan sahi hai', 'ಬೇರೆ ರಾಜ್ಯ') into the word Billbo is waiting for."""
+    state = db.get_pending(owner["id"])
+    r = _route(owner, f"PENDING: {_PENDING_HINT.get(state['type'], state['type'])}\n{text}")
+    if not r:
+        return None
+    if r["intent"] == "confirm_yes":
+        return "yes"
+    if r["intent"] == "confirm_no":
+        return "no"
+    if r["intent"] in ("correction", "bill_text") and r["amount"] is not None and state["type"] == "clarify":
+        return str(r["amount"])
+    if r["vehicle"] and state["type"] == "vehicle":
+        return r["vehicle"]
+    if r["buyer_state"] in ("karnataka", "other") and state["type"] == "buyer_state":
+        return r["buyer_state"]
+    return None
 
 
 def _credit_status(owner):

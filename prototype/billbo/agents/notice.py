@@ -1,9 +1,17 @@
-"""Notice Helper Agent: explains a notice in plain language and prepares a checklist for the accountant."""
-import json
+"""Notice Helper Agent: explains a notice in plain language and prepares a checklist for the accountant.
 
-from .. import db, rules
+Sample notices are matched to the rule cards. A notice sent as text (OCR or typed) is read by the
+Billbo Notice Helper agent on Lyzr; its dates and amounts are copied from the notice, the days left are
+counted here in code, and the reviewed rule card wins wherever one exists for the form."""
+import json
+import re
+from datetime import date
+
+from .. import db, lyzr, rules
+from ..util import inr
 
 AGENT = "Notice Helper"
+URGENT_DAYS = 7
 
 
 def handle(owner, form, plus):
@@ -24,3 +32,71 @@ def handle(owner, form, plus):
     return (f"{head}\n\nWhat it means: {info['meaning']}\nWhat to do: {info['what_to_do']}\n"
             f"Papers your accountant will need:\n{papers}\n\nI have not replied to the notice. "
             "Your accountant will.")
+
+
+def _iso(value):
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
+
+
+def _form(value):
+    f = re.sub(r"^(FORM\s+)?(GST\s+)?", "", str(value or "").strip().upper())
+    return re.sub(r"\s+", "-", f)[:20]
+
+
+def handle_text(owner, text, plus, today=None):
+    """Explain a notice sent as text. Always alerts the accountant, even if the AI cannot read it."""
+    today = today or date.today()
+    oid = owner["id"]
+    try:
+        r = lyzr.parse_json(lyzr.chat("notice", f"Today is {today.isoformat()}.\n{text}"))
+    except lyzr.LyzrError as e:
+        db.run("INSERT INTO drafts(owner_id,kind,payload,status,ts) VALUES(?,?,?,?,?)",
+               (oid, "notice_pack", json.dumps({"form": "unread", "text": text[:2000]}), "sent_to_accountant",
+                db.now()))
+        db.audit(oid, AGENT, "notice could not be read, sent to accountant", str(e))
+        return ("I could not read this notice right now. I have sent it to your accountant. "
+                "Please call him today, and do not ignore it.")
+    if r.get("is_gst_notice") is False:
+        db.audit(oid, AGENT, "not a GST notice", str(r.get("title", ""))[:80])
+        return ("This does not look like a GST notice to me. If it came from the GST department, please send "
+                "all of its text, or show it to your accountant.")
+    form = _form(r.get("form")) or "unknown form"
+    info = rules.notice(form)
+    reply_by, issued = _iso(r.get("reply_by")), _iso(r.get("issue_date"))
+    amount = lyzr.to_int(r.get("amount_demanded"))
+    days_left = (reply_by - today).days if reply_by else None
+    urgent = (days_left is not None and days_left <= URGENT_DAYS) or form.startswith(("DRC", "REG-17")) \
+        or reply_by is None
+    payload = {"form": form, "title": (info or {}).get("title") or str(r.get("title", ""))[:120],
+               "reference": str(r.get("reference", ""))[:60], "period": str(r.get("period", ""))[:60],
+               "issue_date": issued.isoformat() if issued else None,
+               "reply_by": reply_by.isoformat() if reply_by else None, "days_left": days_left,
+               "amount_demanded": amount, "urgent": urgent, "source": "Lyzr Notice Helper",
+               "papers": (info or {}).get("papers") or [str(p)[:100] for p in (r.get("papers_needed") or [])][:8]}
+    db.run("INSERT INTO drafts(owner_id,kind,payload,status,ts) VALUES(?,?,?,?,?)",
+           (oid, "notice_pack", json.dumps(payload, ensure_ascii=False), "sent_to_accountant", db.now()))
+    db.audit(oid, AGENT, "notice read by Lyzr, checklist sent to accountant",
+             f"{form} reply by {payload['reply_by']}")
+    head = f"This is a GST notice, form {form}."
+    if reply_by:
+        when = (f"{days_left} day(s) left" if days_left >= 0 else f"the date passed {-days_left} day(s) ago")
+        head += f" The reply is due by {reply_by.strftime('%d %b %Y')} ({when})."
+    elif info:
+        head += f" It normally needs a reply within {info['reply_days']} days."
+    else:
+        head += " I could not find the reply date on it."
+    if amount:
+        head += f" Amount written on the notice: {inr(amount)}."
+    head += " Please do not ignore it. I have alerted your accountant."
+    if not plus:  # the warning and the deadline are never held back
+        return head
+    meaning = str(r.get("plain_meaning") or "").strip()
+    if not meaning or not lyzr.no_new_numbers(text, meaning):
+        meaning = (info or {}).get("meaning", "Your accountant will explain what the officer is asking for.")
+    what = (info or {}).get("what_to_do") or str(r.get("what_to_do") or "Show it to your accountant today.")
+    papers = "\n".join(f"- {p}" for p in payload["papers"]) or "- Your accountant will tell you."
+    return (f"{head}\n\nWhat it means: {meaning}\nWhat to do: {what}\nPapers your accountant will need:\n"
+            f"{papers}\n\nI have not replied to the notice. Your accountant will.")

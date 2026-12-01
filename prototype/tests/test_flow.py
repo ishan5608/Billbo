@@ -10,6 +10,7 @@ import urllib.request
 from pathlib import Path
 
 os.environ["BILLBO_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
+os.environ["BILLBO_AI"] = "off"  # these tests check Billbo's own rules; never call Lyzr
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from billbo import db, plans, rules, server  # noqa: E402
