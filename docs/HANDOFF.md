@@ -68,6 +68,7 @@ Check both light and dark themes after any change to `prototype/web/`.
 - Rule cards, GST rates and notice explanations are illustrative; an accountant must review them.
 - Numbers labelled "target" (Rs 99, Rs 149, "under 3 hours") are assumptions. Keep them labelled as targets.
 - Known git quirk when an assistant commits through the desktop bridge: lock files under `.git` cannot be deleted, so move them aside (`stale-*`) after each commit.
+- An assistant working through the desktop bridge can commit but cannot push (GitHub push is blocked there). Ishan pushes from his own terminal: `git push origin main`.
 - Put the Lyzr API key in `prototype/.env` (Ishan's Lyzr account) and run `python -m billbo.lyzr` once to confirm the live agents answer. Never commit `.env`.
 - Native speakers should check the Reply Writer's Hindi and Kannada on a few real replies.
 - Lyzr Responsible AI guardrail policies are not set up (none existed in the account); the safety checks live in code.
