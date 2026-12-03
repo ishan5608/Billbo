@@ -52,7 +52,7 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 ## How to check your work
 ```
 cd prototype
-python -m unittest discover -s tests      # 62 tests must pass (no network, no credits used)
+python -m unittest discover -s tests      # 63 tests must pass (no network, no credits used)
 python -m billbo.lyzr                      # optional: checks the real Lyzr connection if prototype/.env has a key
 python -m billbo.lyzr bill.jpg             # optional: checks Lyzr photo upload + the Photo Reader agent
 python -m billbo.media voice.ogg           # optional: checks speech-to-text (Hugging Face; backups Groq / offline)
@@ -72,7 +72,8 @@ Check both light and dark themes after any change to `prototype/web/`.
 ## Open items
 - The Billbo Photo Reader agent exists (`6b11e821a11436aa9a2633e5`) and read a sample bill photo exactly in the Playground. Confirm the API path once from the laptop: `python -m billbo.lyzr ../docs/samples/kaveri_bill.jpg`.
 - The agents' playground checks in `lyzr/AGENTS.md` were run on the old OpenAI models. Re-run a few on the Anthropic models (Hinglish bill, Kannada dispatch, ASMT-10 notice, Kannada reply).
-- Add `HF_TOKEN` for voice notes (Hugging Face Whisper) and the `WHATSAPP_*` settings (`docs/WHATSAPP_SETUP.md`), then try a real bill photo, a notice photo and a Hindi or Kannada voice note from a phone. The live services have only been tested against fakes so far.
+- `HF_TOKEN` (fine-grained, Inference Providers only, named billbo-whisper) is in `prototype/.env` with `BILLBO_STT=hf`. Double-click `prototype/check_live.bat` to confirm photos and voice on the real services.
+- Add the `WHATSAPP_*` settings (`docs/WHATSAPP_SETUP.md`), then try a real bill photo, a notice photo and a Hindi or Kannada voice note from a phone.
 - Whisper's Kannada is weaker than its Hindi and English. If Kannada voice notes come out poorly, AI4Bharat's Indic speech models are the next thing to try.
 - The HackCulture form is not confirmed as filled and saved. Paste from `SUBMISSION.md`, upload `Billbo_Deck.pdf`, save before 20 Nov.
 - Keep GitHub up to date: push new local commits, and add https://github.com/ishan5608/Billbo to the form's links field.
