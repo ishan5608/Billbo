@@ -116,7 +116,7 @@ async function init() {
   $("#rec").onclick = () => rec ? stopRec() : startRec().catch(err => note("Microphone not available: " + err.message));
   try {
     const ai = await api("/api/ai");
-    const names = { lyzr: "Lyzr", gemini: "Gemini", groq: "Groq Whisper", hf: "Hugging Face Whisper", local: "Whisper on this laptop" };
+    const names = { lyzr: "Lyzr", gemini: "Gemini", groq: "Groq Whisper", hf: "Hugging Face Whisper", local: "Whisper on this laptop (free, offline)" };
     const list = a => a.map(x => names[x] || x).join(", then ");
     note((ai.media.photos.length ? `Photos read by ${list(ai.media.photos)}. ` : "Photos: no reader set up yet (see prototype/.env.example). ") +
          (ai.media.voice.length ? `Voice notes heard by ${list(ai.media.voice)}.` : "Voice notes: no speech-to-text set up yet."));

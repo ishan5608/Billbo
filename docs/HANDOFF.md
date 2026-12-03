@@ -32,7 +32,7 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 - Business model: Free for owners; Accountant plan at a target of Rs 99 per client per month (main revenue); Billbo Plus for owners at a target of Rs 149 per month. First town: Mangaluru.
 - Six agents: Intake, Ledger, ITC Guard, Dispatch, Returns & Deadlines, Notice Helper, plus an orchestrator.
 - AI runs on Lyzr Agent Studio (the team got $100 of Lyzr credits on being shortlisted). Eight Lyzr agents: Router, Intake, Notice Helper, Photo Reader, Supplier Reminder, Returns Explainer, Reply Writer, and a manager Orchestrator. **Anthropic models only** (decided 4 Dec): Claude Sonnet 5.5 for Intake, Router, Notice Helper, Photo Reader and Orchestrator; Claude Haiku 5.5 for Reply Writer, Supplier Reminder and Returns Explainer. The code calls the specialists directly; the manager agent is for demos inside Lyzr Studio.
-- Speech-to-text for voice notes: Hugging Face Inference, `openai/whisper-large-v3` (Lyzr's voice agents only handle live calls).
+- Speech-to-text for voice notes: Hugging Face's Whisper model (`small`) running on the laptop with faster-whisper: free, no key, offline after one download (`prototype/setup_voice.bat`). Lyzr's voice agents only handle live calls. Hosted Hugging Face Whisper needs paid credits (HTTP 402 on a free account, 4 Dec 2026; Docker/Gradio Spaces now need a paid plan too).
 
 ## Rules the code must keep
 1. Prepare, never file. No agent code may write to `filings` or generate a real e-way bill; only a person on the mock portal does. A test enforces this.
@@ -42,7 +42,7 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 5. Standard library only in the prototype, so it runs with plain Python and no installs (WhatsApp, Lyzr, Groq, Hugging Face and Gemini are all called with `urllib`; offline Whisper is an optional install).
 6. Synthetic data only. On WhatsApp, only the team's own phones listed in `WHATSAPP_NUMBERS` are answered.
 7. AI is optional and checked. With no `LYZR_API_KEY` (or `BILLBO_AI=off`) Billbo runs on its own rules. Every Lyzr answer goes through `billbo/lyzr.py` checks: JSON validated, rewrites keep exactly the same numbers, summaries invent none, and anything doubtful goes to the owner or the accountant. Tests use a fake Lyzr and must never call the real one.
-8. Photos and voice notes are only *copied* to text (`billbo/media.py`): photos by the Lyzr Photo Reader agent (Gemini as fallback), voice notes by free Whisper on Hugging Face (`openai/whisper-large-v3`; backups: Groq, offline faster-whisper, Gemini). The Lyzr agents and the rule engine then treat that text like a typed bill or message. Nothing that copies text ever fills in fields or numbers. Tests use fakes for all of them and for Meta.
+8. Photos and voice notes are only *copied* to text (`billbo/media.py`): photos by the Lyzr Photo Reader agent (Gemini as fallback), voice notes by Whisper on the laptop (faster-whisper; backups: Hugging Face Inference if it has credits, Groq, Gemini). The Lyzr agents and the rule engine then treat that text like a typed bill or message. Nothing that copies text ever fills in fields or numbers. Tests use fakes for all of them and for Meta.
 
 ## Working agreement with Ishan
 - Ishan has given full access for this project: commit and push on your own as the project is refined; don't wait to be asked.
@@ -52,27 +52,26 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 ## How to check your work
 ```
 cd prototype
-python -m unittest discover -s tests      # 63 tests must pass (no network, no credits used)
+python -m unittest discover -s tests      # 64 tests must pass (no network, no credits used)
 python -m billbo.lyzr                      # optional: checks the real Lyzr connection if prototype/.env has a key
 python -m billbo.lyzr bill.jpg             # optional: checks Lyzr photo upload + the Photo Reader agent
-python -m billbo.media voice.ogg           # optional: checks speech-to-text (Hugging Face; backups Groq / offline)
+python -m billbo.media voice.ogg           # optional: checks speech-to-text (offline Whisper first)
 python -m billbo.whatsapp 9198XXXXXXXX     # optional: sends Meta's hello_world to a linked phone
 python run.py --reset                      # then click through the demo script on the home page
 ```
-On Windows, double-click `prototype/check_live.bat` to test the real services in one go (Lyzr photo reading, Hugging Face voice, Lyzr text agents); it writes `prototype/live_check.log` (git-ignored).
+On Windows, double-click `prototype/setup_voice.bat` once to install offline Whisper (writes `voice_setup.log`), and `prototype/check_live.bat` to test the real services in one go (Lyzr photo reading, Whisper voice, Lyzr text agents; writes `live_check.log`). Both logs are git-ignored.
 
 Check both light and dark themes after any change to `prototype/web/`.
 
 ## What is simulated in the prototype
-- Real WhatsApp (Cloud API test number), real bill/notice photos (also PDF bills) and real voice notes all work when their keys are in `prototype/.env`: see `docs/WHATSAPP_SETUP.md`. Photos go to Lyzr as assets (multimodal chat, `/v3/assets/upload`) and the Photo Reader agent copies their text; voice notes are transcribed by free Whisper, because Lyzr's voice agents only stream live calls.
+- Real WhatsApp (Cloud API test number), real bill/notice photos (also PDF bills) and real voice notes all work when their keys are in `prototype/.env`: see `docs/WHATSAPP_SETUP.md`. Photos go to Lyzr as assets (multimodal chat, `/v3/assets/upload`) and the Photo Reader agent copies their text; voice notes are transcribed by Whisper on the laptop, because Lyzr's voice agents only stream live calls.
 - The sample buttons in the web chat (`prototype/data/samples.json`) stay for a demo with no keys or no internet. The web chat also has real photo-upload and voice-record buttons.
 - The GST portal is a mock. Nothing is filed.
 - Hindi and Kannada replies in `prototype/billbo/i18n.py` cover only the most common messages and need a native speaker's review.
 
 ## Open items
-- The Billbo Photo Reader agent exists (`6b11e821a11436aa9a2633e5`) and read a sample bill photo exactly in the Playground. Confirm the API path once from the laptop: `python -m billbo.lyzr ../docs/samples/kaveri_bill.jpg`.
 - Playground checks on the Anthropic models passed on 4 Dec for Intake, Router, Notice Helper, Reply Writer and Photo Reader (`lyzr/AGENTS.md`). Supplier Reminder, Returns Explainer and Orchestrator are not re-checked yet.
-- `HF_TOKEN` (fine-grained, Inference Providers only, named billbo-whisper) is in `prototype/.env` with `BILLBO_STT=hf`; Hugging Face lists "HF Inference API" as a provider for whisper-large-v3. Ishan: double-click `prototype/check_live.bat` once to confirm the Python code path on the real services (an assistant may not run scripts on the laptop).
+- Live check on 4 Dec (`check_live.bat`): Lyzr photo upload + Photo Reader and the Lyzr text agents work from Billbo's own code. Hosted Hugging Face Whisper answered HTTP 402 (the free account has $0.00 inference credits), so voice moved to offline Whisper. Ishan: double-click `prototype/setup_voice.bat` once (installs faster-whisper, downloads the model, runs a test voice note). The `HF_TOKEN` (billbo-whisper, inference only) stays in `.env` as a backup that works only if credits are added.
 - Add the `WHATSAPP_*` settings (`docs/WHATSAPP_SETUP.md`), then try a real bill photo, a notice photo and a Hindi or Kannada voice note from a phone.
 - Whisper's Kannada is weaker than its Hindi and English. If Kannada voice notes come out poorly, AI4Bharat's Indic speech models are the next thing to try.
 - The HackCulture form is not confirmed as filled and saved. Paste from `SUBMISSION.md`, upload `Billbo_Deck.pdf`, save before 20 Nov.

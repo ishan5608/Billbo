@@ -4,3 +4,4 @@ __pycache__/
 *.db
 live_check.log
 docs/samples/voice_test.wav
+voice_setup.log

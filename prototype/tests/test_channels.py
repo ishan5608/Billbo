@@ -136,6 +136,8 @@ class ChannelTests(unittest.TestCase):
         self.reader_answer = BILL_OCR
         lyzr._transport, media._transport, whatsapp._transport = self.lyzr, self.gemini, self.meta
         lyzr._upload_transport, media._raw_transport = self.upload, self.stt
+        self._local = media._local_whisper_installed
+        media._local_whisper_installed = lambda: False  # tests never load a real Whisper model
         self._sleep = lyzr.time.sleep
         lyzr.time.sleep = lambda s: None
         db.reset()
@@ -144,6 +146,7 @@ class ChannelTests(unittest.TestCase):
         lyzr.ENV_FILE = self._env_file
         lyzr._transport, media._transport, whatsapp._transport = lyzr._http_post, media._http_json, whatsapp._http
         lyzr._upload_transport, media._raw_transport = lyzr._http_upload, media._http_raw
+        media._local_whisper_installed = self._local
         lyzr.time.sleep = self._sleep
         for k, v in self._env.items():
             if v is None:
@@ -266,7 +269,7 @@ class ChannelTests(unittest.TestCase):
         sent = [t for _, t in self.meta.sent]
         self.assertEqual(sent[0], f'I heard: "{VOICE}"')  # the owner sees what was heard first
         self.assertIn("needs an e-way bill", " ".join(sent[1:]))
-        self.assertEqual(self.stt.calls, ["hf:audio/ogg"])  # Hugging Face Whisper is tried first
+        self.assertEqual(self.stt.calls, ["hf:audio/ogg"])  # no offline Whisper here, so Hugging Face is next
         self.assertEqual(self.lyzr.calls[0], ("router", VOICE))
         self.assertTrue(db.one("SELECT * FROM audit WHERE action='voice note transcribed by hf'"))
         d = json.loads(db.one("SELECT payload FROM drafts WHERE kind='eway'")["payload"])
@@ -304,17 +307,26 @@ class ChannelTests(unittest.TestCase):
         fake = type(sys)("faster_whisper")
         fake.WhisperModel = Model
         sys.modules["faster_whisper"] = fake
-        media._local_whisper_installed.cache_clear()
+        media._local_whisper_installed = lambda: True
         media._local_model = None
         try:
-            os.environ["BILLBO_STT"] = "local"
-            self.assertEqual(media.voice_readers(), ["local"])
+            self.assertEqual(media.voice_readers()[:2], ["local", "hf"])  # offline Whisper comes first
             self.assertEqual(media.transcribe(OGG, "audio/ogg"), "kal do lakh ka maal")
             self.assertEqual(media._local_model.size, "small")
         finally:
             del sys.modules["faster_whisper"]
-            media._local_whisper_installed.cache_clear()
             media._local_model = None
+
+    def test_hugging_face_402_is_explained_and_falls_back(self):
+        def no_credits(url, headers, data):
+            if url != media.GROQ_URL:
+                raise urllib.error.HTTPError(url, 402, "Payment Required", {}, None)
+            return {"text": VOICE}
+        media._raw_transport = no_credits
+        self.assertEqual(media.transcribe(OGG, "audio/ogg"), VOICE)
+        os.environ["BILLBO_STT"] = "hf"
+        with self.assertRaisesRegex(media.MediaError, "payment required"):
+            media.transcribe(OGG, "audio/ogg")
 
     def test_silent_voice_note_asks_again(self):
         self.stt.text = ""

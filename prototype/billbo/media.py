@@ -10,9 +10,11 @@ Photos (and PDF bills), first one that is set up and answers:
      (LYZR_API_KEY + the reader agent's ID; see lyzr/AGENTS.md section 8)
   2. Gemini (GEMINI_API_KEY), as a fallback
 Voice notes (Lyzr's voice agents are for live calls, not recorded clips), first that is set up and answers:
-  1. Hugging Face Inference, openai/whisper-large-v3 (HF_TOKEN; free monthly credits) - the team's choice
-  2. Groq, Whisper large v3 (GROQ_API_KEY; free tier, no card)
-  3. Whisper on this laptop, offline (pip install faster-whisper; no key, no internet)
+  1. Whisper on this laptop: Hugging Face's Whisper model run by faster-whisper (setup_voice.bat installs it).
+     Free, no key, works offline after the first model download. The team's choice.
+  2. Hugging Face Inference, openai/whisper-large-v3 (HF_TOKEN). Needs paid credits: a free account got
+     HTTP 402 on 4 Dec 2026, and Docker/Gradio Spaces now need a paid plan too.
+  3. Groq, Whisper large v3 (GROQ_API_KEY; free tier, no card)
   4. Gemini (GEMINI_API_KEY)
 BILLBO_STT=groq|hf|local|gemini uses only that one. BILLBO_MEDIA_AI=off switches all of this off.
 
@@ -105,7 +107,7 @@ def voice_readers():
     only = _setting("BILLBO_STT").lower()
     if only in available:
         return [only] if available[only] else []
-    return [k for k in ("hf", "groq", "local", "gemini") if available[k]]
+    return [k for k in ("local", "hf", "groq", "gemini") if available[k]]
 
 
 def photos_enabled():
@@ -146,7 +148,8 @@ def _call(fn, *args):
         out = fn(*args)
     except urllib.error.HTTPError as e:
         STATS["failures"] += 1
-        raise MediaError(f"HTTP {e.code}")
+        raise MediaError(f"HTTP {e.code}" + (" (payment required: no free credits left on that account)"
+                                             if e.code == 402 else ""))
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
         STATS["failures"] += 1
         raise MediaError(type(e).__name__)
@@ -216,6 +219,25 @@ def _local(data, mime):
         return " ".join(s.text.strip() for s in segments).strip()
     except Exception as e:  # missing model download, bad audio, ...
         raise MediaError(f"local Whisper: {type(e).__name__}")
+
+
+def warm_up():
+    """Load the offline Whisper model in the background when Billbo starts, so the first voice note is quick."""
+    if "local" not in voice_readers():
+        return
+
+    def load():
+        global _local_model
+        try:
+            from faster_whisper import WhisperModel
+            if _local_model is None:
+                _local_model = WhisperModel(_setting("LOCAL_STT_MODEL", DEFAULTS["LOCAL_STT_MODEL"]), device="cpu",
+                                            compute_type="int8")
+        except Exception:
+            pass  # the first voice note will try again and report the problem
+
+    import threading
+    threading.Thread(target=load, name="whisper-warm-up", daemon=True).start()
 
 
 def read_photo(data, mime):

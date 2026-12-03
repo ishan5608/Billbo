@@ -229,7 +229,8 @@ def serve(port=8000, host="127.0.0.1"):
     print("  Photos read by:        " + (", then ".join(media.photo_readers()) or
                                          "nobody (set up the Lyzr Photo Reader or GEMINI_API_KEY)"))
     print("  Voice notes heard by:  " + (", then ".join(media.voice_readers()) or
-                                         "nobody (add GROQ_API_KEY or HF_TOKEN to prototype/.env)"))
+                                         "nobody (double-click setup_voice.bat to install free offline Whisper)"))
+    media.warm_up()
     w = whatsapp.status()
     print("  WhatsApp:              " + (f"on, webhook at /webhook/whatsapp, {w['numbers']} linked number(s)"
                                          if w["enabled"] else "off (missing " + ", ".join(w["missing"]) + ")"))

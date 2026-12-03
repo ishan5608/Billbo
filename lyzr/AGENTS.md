@@ -296,7 +296,7 @@ Check it: `cd prototype` then `python -m billbo.lyzr ../docs/samples/kaveri_bill
 upload answer, the asset ID and the Photo Reader's text.
 
 Voice notes do not go through Lyzr: its voice agents stream live calls (LiveKit / WebSocket), not recorded
-clips. Billbo uses free Whisper speech-to-text instead (Hugging Face; Groq or offline on the laptop as backups) and
+clips. Billbo uses Whisper speech-to-text instead, run offline on the laptop with faster-whisper (Hugging Face Inference or Groq as backups) and
 sends the transcript to the Router like a typed message.
 
 ## Playground checks on the Anthropic models (4 Dec 2026)
