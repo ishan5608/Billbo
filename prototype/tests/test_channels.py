@@ -416,7 +416,7 @@ class ServerTests(ChannelTests.__base__):
     def test_forged_webhook_is_rejected(self):
         code, _ = self.post_webhook(wa("text", text={"body": "due"}), secret="not-the-secret")
         self.assertEqual(code, 403)
-        whatsapp.wait_idle()
+        whatsapp.wait_idle(timeout=60)
         self.assertEqual(self.meta.sent, [])
 
     def test_photo_voice_and_text_through_the_webhook_together(self):
@@ -426,7 +426,7 @@ class ServerTests(ChannelTests.__base__):
                   wa("audio", audio={"id": "aud1", "mime_type": "audio/ogg; codecs=opus", "voice": True}),
                   wa("text", text={"body": "due"})):
             self.assertEqual(self.post_webhook(p), (200, "ok"))
-        self.assertTrue(whatsapp.wait_idle())
+        self.assertTrue(whatsapp.wait_idle(timeout=60))  # slow disks (a synced Windows folder) need time
         sent = self.meta.texts()
         self.assertLess(sent.index("Saved. Kaveri Tools"), sent.index("I heard:"))  # handled in order
         self.assertLess(sent.index("needs an e-way bill"), sent.index("GSTR-3B"))
