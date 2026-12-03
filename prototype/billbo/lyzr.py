@@ -123,9 +123,11 @@ def chat(agent, message, session_id=None, assets=None):
 
 # ---------- photos and PDFs: Lyzr's multimodal chat ----------
 # Upload the file to POST /v3/assets/upload, then pass the returned asset ID in the chat's "assets" list.
-# Lyzr's docs do not show the upload's form field or answer, so the field is a setting
-# (LYZR_UPLOAD_FIELD, default "files") and the asset ID is looked for under the usual names.
-# `python -m billbo.lyzr photo.jpg` prints Lyzr's raw answer, to check both.
+# Checked against Lyzr Studio's own Playground on 4 Dec 2026: multipart field "files", the same upload
+# settings as below, answer {"results": [{"success": true, "asset_id": "...", ...}], "total_files": 1, ...}.
+# `python -m billbo.lyzr photo.jpg` prints Lyzr's raw answer and the Photo Reader's text.
+UPLOAD_QUERY = ("parser_provider=lyzr_parse&parsing_mode=full&enable_vlm=false&vlm_provider=openai&vlm_model=gpt-4o"
+                "&extract_tables=true&describe_images=false&chunking_strategy=hybrid")
 
 _EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic",
         "application/pdf": "pdf"}
@@ -173,7 +175,7 @@ def upload_asset(data, mime):
     body, ctype = multipart(_setting("LYZR_UPLOAD_FIELD", "files"), f"bill.{_EXT.get(mime, 'jpg')}", mime, data)
     STATS["calls"] += 1
     try:
-        ans = _upload_transport(c["base_url"].rstrip("/") + "/v3/assets/upload",
+        ans = _upload_transport(c["base_url"].rstrip("/") + "/v3/assets/upload?" + UPLOAD_QUERY,
                                 {"Content-Type": ctype, "x-api-key": c["api_key"]}, body)
     except urllib.error.HTTPError as e:
         STATS["failures"] += 1
@@ -181,6 +183,10 @@ def upload_asset(data, mime):
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
         STATS["failures"] += 1
         raise LyzrError(f"upload {type(e).__name__}")
+    results = ans.get("results") if isinstance(ans, dict) else None
+    if isinstance(results, list) and results and isinstance(results[0], dict) and results[0].get("success") is False:
+        STATS["failures"] += 1
+        raise LyzrError("upload failed: " + str(results[0].get("error"))[:120])
     asset = find_asset_id(ans)
     if not asset:
         STATS["failures"] += 1
@@ -277,7 +283,7 @@ def _check_photo(path):
     c = config()
     body, ctype = multipart(_setting("LYZR_UPLOAD_FIELD", "files"), Path(path).name, mime, raw)
     try:
-        ans = _upload_transport(c["base_url"].rstrip("/") + "/v3/assets/upload",
+        ans = _upload_transport(c["base_url"].rstrip("/") + "/v3/assets/upload?" + UPLOAD_QUERY,
                                 {"Content-Type": ctype, "x-api-key": c["api_key"]}, body)
     except urllib.error.HTTPError as e:
         print("Upload refused:", e.code, e.read()[:400].decode("utf-8", "replace"))

@@ -11,9 +11,8 @@ What you need: a Facebook account, a phone with WhatsApp, the laptop running Bil
 2. Put its ID in `prototype/.env` as `LYZR_AGENT_READER_ID=...`.
 3. Check: `cd prototype` then `python -m billbo.lyzr path/to/bill.jpg`. It should print the bill's text.
 
-**Voice notes (free Whisper).** Any one of these:
+**Voice notes (free Whisper on Hugging Face).** https://huggingface.co/settings/tokens, create a token that can make calls to Inference Providers, put it in `HF_TOKEN=`. Backups, used only if Hugging Face fails:
 - Groq: https://console.groq.com, then **API Keys** → **Create**. Put it in `GROQ_API_KEY=` (free, no card).
-- Hugging Face: https://huggingface.co/settings/tokens, create a **Read** token, put it in `HF_TOKEN=`.
 - Offline: `pip install faster-whisper`. No key; the first voice note downloads the model (about 500 MB).
 
 Check: `python -m billbo.media path/to/voice.ogg` (send yourself a WhatsApp voice note and save it, or record a .wav).

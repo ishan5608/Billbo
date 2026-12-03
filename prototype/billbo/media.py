@@ -10,8 +10,8 @@ Photos (and PDF bills), first one that is set up and answers:
      (LYZR_API_KEY + the reader agent's ID; see lyzr/AGENTS.md section 8)
   2. Gemini (GEMINI_API_KEY), as a fallback
 Voice notes (Lyzr's voice agents are for live calls, not recorded clips), first that is set up and answers:
-  1. Groq, Whisper large v3 (GROQ_API_KEY; free tier, no card)
-  2. Hugging Face Inference, openai/whisper-large-v3 (HF_TOKEN; free monthly credits)
+  1. Hugging Face Inference, openai/whisper-large-v3 (HF_TOKEN; free monthly credits) - the team's choice
+  2. Groq, Whisper large v3 (GROQ_API_KEY; free tier, no card)
   3. Whisper on this laptop, offline (pip install faster-whisper; no key, no internet)
   4. Gemini (GEMINI_API_KEY)
 BILLBO_STT=groq|hf|local|gemini uses only that one. BILLBO_MEDIA_AI=off switches all of this off.
@@ -105,7 +105,7 @@ def voice_readers():
     only = _setting("BILLBO_STT").lower()
     if only in available:
         return [only] if available[only] else []
-    return [k for k in ("groq", "hf", "local", "gemini") if available[k]]
+    return [k for k in ("hf", "groq", "local", "gemini") if available[k]]
 
 
 def photos_enabled():
@@ -135,7 +135,7 @@ def _http_raw(url, headers, data):
 
 
 _transport = _http_json      # Gemini (JSON body)
-_raw_transport = _http_raw   # Groq (multipart) and Hugging Face (raw audio bytes)
+_raw_transport = _http_raw   # Hugging Face (raw audio bytes) and Groq (multipart)
 STATS = {"calls": 0, "failures": 0, "seconds": 0.0, "last_photo": None, "last_voice": None}
 
 

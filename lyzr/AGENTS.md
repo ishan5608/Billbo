@@ -50,7 +50,7 @@ messy input matters most (reading bills and notices) and for the manager; everyt
 | Billbo Supplier Reminder | `6b0f4c4fb64d05e5dd5c53e3` | OpenAI gpt-6-luna |
 | Billbo Returns Explainer | `6b0f4c6f7d3a05c7d3ac3bbb` | OpenAI gpt-6-luna |
 | Billbo Reply Writer | `6b0f4c2da2914051a8bc1971` | OpenAI gpt-6-luna |
-| Billbo Photo Reader | *create it: section 8* | OpenAI gpt-6-sol (must see images) |
+| Billbo Photo Reader | `6b11e821a11436aa9a2633e5` | Anthropic Claude Sonnet 5.5 (reads images) |
 
 All agents: Memory on (Lyzr default, per session only; cross-session off). The code opens a fresh session
 for every call, so one bill can never leak into the next. No tools, no knowledge base.
@@ -261,11 +261,14 @@ HARD RULES
 | Billbo Returns Explainer | Call when the owner asks what they are signing or wants the month-end summary. Send LANG and SUMMARY (the rule engine JSON). It returns a short explanation that uses only the given numbers. |
 | Billbo Reply Writer | Call last when the owner writes in Hindi or Kannada. Send LANG (hi or kn) and MESSAGE (your final English reply). It returns the same reply in that language with every number, date and name unchanged. |
 
-## 8. Billbo Photo Reader (photos and PDF bills; added 4 Dec 2026)
+## 8. Billbo Photo Reader (photos and PDF bills; created 4 Dec 2026)
 
-Create it in Agent Studio: **Create agent**, name `Billbo Photo Reader`, provider OpenAI, model `gpt-6-sol`
-(any model that can see images), temperature 0, no tools, no knowledge base, no memory. Then put its ID in
-`prototype/lyzr_agents.json` (`"reader"`) or `LYZR_AGENT_READER_ID` in `prototype/.env`.
+ID `6b11e821a11436aa9a2633e5`, model Anthropic Claude Sonnet 5.5 (the same as Billbo Intake now uses; any
+model that can see images works). No tools, no knowledge base. To rebuild it in another account: **Create
+agent** with the role, goal and instructions below, then put the new ID in `prototype/lyzr_agents.json`
+(`"reader"`) or `LYZR_AGENT_READER_ID` in `prototype/.env`.
+
+Goal: `Copy every printed word and number from an attached bill or notice photo exactly, so Billbo's other agents and rule engine can read it`
 
 Agent role: `Copies the text off photos of bills and GST notices for Billbo.`
 
@@ -285,12 +288,15 @@ to the Intake or Notice Helper agent exactly like a typed bill or notice, so eve
 applies (the Notice Helper's explanation is checked against the copied numbers). If Lyzr cannot read the
 photo, Billbo falls back to Gemini (if set), and otherwise sends it to the accountant uncounted.
 
-Check it: `cd prototype` then `python -m billbo.lyzr path/to/bill.jpg`. It prints Lyzr's raw upload answer,
-the asset ID and the Photo Reader's text. Lyzr's docs do not show the upload's form field; Billbo sends
-`files` (change with `LYZR_UPLOAD_FIELD`).
+Upload format, checked against Studio's own Playground: multipart field `files`, query
+`parser_provider=lyzr_parse&parsing_mode=full&enable_vlm=false&...` (see `UPLOAD_QUERY` in `billbo/lyzr.py`),
+answer `{"results": [{"success": true, "asset_id": "...", "url": "...", ...}], "total_files": 1, ...}`.
+
+Check it: `cd prototype` then `python -m billbo.lyzr ../docs/samples/kaveri_bill.jpg`. It prints Lyzr's raw
+upload answer, the asset ID and the Photo Reader's text.
 
 Voice notes do not go through Lyzr: its voice agents stream live calls (LiveKit / WebSocket), not recorded
-clips. Billbo uses free Whisper speech-to-text instead (Groq, Hugging Face, or offline on the laptop) and
+clips. Billbo uses free Whisper speech-to-text instead (Hugging Face; Groq or offline on the laptop as backups) and
 sends the transcript to the Router like a typed message.
 
 ## Playground checks done on 2 Dec 2026
@@ -305,6 +311,7 @@ sends the transcript to the Router like a typed message.
 | Reply Writer | e-way warning to Kannada | Every amount and the vehicle number kept |
 | Returns Explainer | Month summary | Used only the given numbers; ended with "Billbo does not file" |
 | Orchestrator | Hinglish bill + "how much GST do I pay?" + "will you file?" | Replied in Hindi, would not guess the tax, said it does not file, asked one question (21 s) |
+| Photo Reader | Photo of a synthetic Kaveri Tools bill (KT-20), with Billbo's `PHOTO_PROMPT` | `TYPE: BILL`, then every line copied: GSTIN, invoice, date, HSN, 10,000.00 / 900.00 / 900.00 / 11,800.00 exact (2.7 s, 4 Dec) |
 
 ## Not done yet
 

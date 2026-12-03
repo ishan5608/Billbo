@@ -39,13 +39,14 @@ class FakeUpload:
         self.files, self.fail = [], None
 
     def __call__(self, url, headers, body):
-        assert url.endswith("/v3/assets/upload") and headers["x-api-key"] == "test-key"
+        assert "/v3/assets/upload?" in url and "parser_provider=lyzr_parse" in url and headers["x-api-key"] == "test-key"
         assert headers["Content-Type"].startswith("multipart/form-data; boundary=")
         assert b'name="files"' in body
         if self.fail:
             raise self.fail
         self.files.append(body)
-        return {"results": [{"asset_id": f"asset-{len(self.files)}", "status": "processed"}]}
+        return {"results": [{"success": True, "asset_id": f"asset-{len(self.files)}", "file_name": "bill.jpg"}],
+                "total_files": 1, "successful_uploads": 1, "failed_uploads": 0}
 
 
 class FakeSTT:
@@ -183,6 +184,14 @@ class ChannelTests(unittest.TestCase):
         self.assertIn(b'filename="bill.pdf"', self.upload.files[0])
         self.assertIn(b"Content-Type: application/pdf", self.upload.files[0])
 
+    def test_lyzr_upload_refused_falls_back_to_gemini(self):
+        self.upload.__class__ = type("Refusing", (FakeUpload,), {"__call__": lambda self, u, h, b: {
+            "results": [{"success": False, "asset_id": "", "error": {"msg": "bad file"}}], "failed_uploads": 1}})
+        self.lyzr.handlers["intake"] = lambda m: KAVERI
+        whatsapp.process(wa("image", image={"id": "img1", "mime_type": "image/jpeg"}))
+        self.assertIn("Saved. Kaveri Tools", self.meta.texts())
+        self.assertEqual((self.gemini.calls, self.lyzr.agents_called()), (["image/jpeg"], ["intake"]))
+
     def test_lyzr_upload_down_falls_back_to_gemini(self):
         self.upload.fail = urllib.error.URLError("down")
         self.lyzr.handlers["intake"] = lambda m: KAVERI
@@ -255,29 +264,28 @@ class ChannelTests(unittest.TestCase):
         sent = [t for _, t in self.meta.sent]
         self.assertEqual(sent[0], f'I heard: "{VOICE}"')  # the owner sees what was heard first
         self.assertIn("needs an e-way bill", " ".join(sent[1:]))
-        self.assertEqual(self.stt.calls, ["groq"])  # free Whisper on Groq is tried first
+        self.assertEqual(self.stt.calls, ["hf:audio/ogg"])  # Hugging Face Whisper is tried first
         self.assertEqual(self.lyzr.calls[0], ("router", VOICE))
-        self.assertTrue(db.one("SELECT * FROM audit WHERE action='voice note transcribed by groq'"))
+        self.assertTrue(db.one("SELECT * FROM audit WHERE action='voice note transcribed by hf'"))
         d = json.loads(db.one("SELECT payload FROM drafts WHERE kind='eway'")["payload"])
         self.assertEqual((d["value"], d["route"]), (200000, "inter"))
         owner_msgs = db.rows("SELECT * FROM messages WHERE owner_id=? AND sender='owner'", (RAMESH,))
         self.assertEqual([m["text"] for m in owner_msgs], ["Voice note (transcript): " + VOICE])
         self.assertNothingFiled()
 
-    def test_voice_falls_back_from_groq_to_hugging_face(self):
-        self.stt.text = None
+    def test_voice_falls_back_from_hugging_face_to_groq(self):
         def flaky(url, headers, data):
-            if url == media.GROQ_URL:
-                raise urllib.error.URLError("rate limited")
+            if url != media.GROQ_URL:
+                raise urllib.error.HTTPError(url, 503, "model loading", {}, None)
             return {"text": VOICE}
         media._raw_transport = flaky
         self.assertEqual(media.transcribe(OGG, "audio/ogg; codecs=opus"), VOICE)
-        self.assertEqual(media.STATS["last_voice"], "hf")
+        self.assertEqual(media.STATS["last_voice"], "groq")
 
     def test_each_speech_to_text_can_be_chosen(self):
-        os.environ["BILLBO_STT"] = "hf"
+        os.environ["BILLBO_STT"] = "groq"
         self.assertEqual(media.transcribe(OGG, "audio/ogg"), VOICE)
-        self.assertEqual(self.stt.calls, ["hf:audio/ogg"])
+        self.assertEqual(self.stt.calls, ["groq"])
         os.environ["BILLBO_STT"] = "gemini"
         self.assertEqual(media.transcribe(OGG, "audio/ogg"), VOICE)
         self.assertEqual(self.gemini.calls, ["audio/ogg"])
@@ -441,7 +449,7 @@ class ServerTests(ChannelTests.__base__):
                             "data": base64.b64encode(b"RIFF fake wav").decode()}).encode()
         code, body = self.call("/api/media", voice, {"Content-Type": "application/json"}, "POST")
         self.assertIn("I heard", body)
-        self.assertEqual((len(self.upload.files), self.stt.calls), (1, ["groq"]))
+        self.assertEqual((len(self.upload.files), self.stt.calls), (1, ["hf:audio/wav"]))
         self.assertEqual(self.meta.sent, [])  # web chat replies stay in the web chat
         bad = json.dumps({"owner_id": RAMESH, "kind": "photo", "data": "not base64!"}).encode()
         self.assertEqual(self.call("/api/media", bad, {"Content-Type": "application/json"}, "POST")[0], 400)
@@ -450,7 +458,7 @@ class ServerTests(ChannelTests.__base__):
         s = json.loads(self.call("/api/ai")[1])
         self.assertTrue(s["enabled"] and s["whatsapp"]["enabled"])
         self.assertEqual(s["media"]["photos"], ["lyzr", "gemini"])
-        self.assertEqual(s["media"]["voice"][:2], ["groq", "hf"])
+        self.assertEqual(s["media"]["voice"][:2], ["hf", "groq"])
         self.assertEqual(s["whatsapp"]["numbers"], 2)
 
 
