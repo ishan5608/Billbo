@@ -45,7 +45,7 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 8. Photos and voice notes are only *copied* to text (`billbo/media.py`): photos by the Lyzr Photo Reader agent (Gemini as fallback), voice notes by free Whisper on Hugging Face (`openai/whisper-large-v3`; backups: Groq, offline faster-whisper, Gemini). The Lyzr agents and the rule engine then treat that text like a typed bill or message. Nothing that copies text ever fills in fields or numbers. Tests use fakes for all of them and for Meta.
 
 ## Working agreement with Ishan
-- Commit changes on your own as the project is refined; don't wait to be asked. Push them too, so the GitHub repo stays current.
+- Ishan has given full access for this project: commit and push on your own as the project is refined; don't wait to be asked.
 - Commit only after the tests pass. Write clear commit messages.
 - Commits go under Ishan's name only (Ishan Ahirwar <ishan5608@users.noreply.github.com>). No co-author or session lines in commit messages.
 
@@ -71,18 +71,18 @@ Check both light and dark themes after any change to `prototype/web/`.
 
 ## Open items
 - The Billbo Photo Reader agent exists (`6b11e821a11436aa9a2633e5`) and read a sample bill photo exactly in the Playground. Confirm the API path once from the laptop: `python -m billbo.lyzr ../docs/samples/kaveri_bill.jpg`.
-- The agents' playground checks in `lyzr/AGENTS.md` were run on the old OpenAI models. Re-run a few on the Anthropic models (Hinglish bill, Kannada dispatch, ASMT-10 notice, Kannada reply).
-- `HF_TOKEN` (fine-grained, Inference Providers only, named billbo-whisper) is in `prototype/.env` with `BILLBO_STT=hf`. Double-click `prototype/check_live.bat` to confirm photos and voice on the real services.
+- Playground checks on the Anthropic models passed on 4 Dec for Intake, Router, Notice Helper, Reply Writer and Photo Reader (`lyzr/AGENTS.md`). Supplier Reminder, Returns Explainer and Orchestrator are not re-checked yet.
+- `HF_TOKEN` (fine-grained, Inference Providers only, named billbo-whisper) is in `prototype/.env` with `BILLBO_STT=hf`; Hugging Face lists "HF Inference API" as a provider for whisper-large-v3. Ishan: double-click `prototype/check_live.bat` once to confirm the Python code path on the real services (an assistant may not run scripts on the laptop).
 - Add the `WHATSAPP_*` settings (`docs/WHATSAPP_SETUP.md`), then try a real bill photo, a notice photo and a Hindi or Kannada voice note from a phone.
 - Whisper's Kannada is weaker than its Hindi and English. If Kannada voice notes come out poorly, AI4Bharat's Indic speech models are the next thing to try.
 - The HackCulture form is not confirmed as filled and saved. Paste from `SUBMISSION.md`, upload `Billbo_Deck.pdf`, save before 20 Nov.
-- Keep GitHub up to date: push new local commits, and add https://github.com/ishan5608/Billbo to the form's links field.
+- Keep GitHub up to date (pushed through 4 Dec), and add https://github.com/ishan5608/Billbo to the form's links field.
 - Field interviews (3 owners, 1 accountant) to replace target numbers with real ones: prices, hours saved, clients per accountant.
 - Rule cards, GST rates and notice explanations are illustrative; an accountant must review them.
 - Numbers labelled "target" (Rs 99, Rs 149, "under 3 hours") are assumptions. Keep them labelled as targets.
 - Known git quirk when an assistant commits through the desktop bridge: lock files under `.git` cannot be deleted, so move them aside (`stale-*`) after each commit.
-- An assistant working through the desktop bridge can commit but cannot push (GitHub push is blocked there). Ishan pushes from his own terminal: `git push origin main`.
-- Put the Lyzr API key in `prototype/.env` (Ishan's Lyzr account) and run `python -m billbo.lyzr` once to confirm the live agents answer. Never commit `.env`.
+- Pushing: the desktop bridge cannot reach GitHub, so an assistant commits locally, makes a bundle (`git bundle create .git/push-<sha>.bundle origin/main..main`), and pushes it from its cloud workspace with Ishan's GitHub connection (Ishan asked for this on 4 Dec). Commits stay under Ishan's name. Scan for secrets and run the tests before every push.
+- The Lyzr API key is in `prototype/.env` (Ishan's Lyzr account). Never commit `.env`.
 - Native speakers should check the Reply Writer's Hindi and Kannada on a few real replies.
 - Lyzr Responsible AI guardrail policies are not set up (none existed in the account); the safety checks live in code.
 

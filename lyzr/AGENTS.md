@@ -39,8 +39,7 @@ because that is faster (about 2 to 5 seconds instead of about 20) and lets the c
 
 Anthropic models only (team decision, 4 Dec 2026). Claude Sonnet 5.5 where reading or judgement matters
 (Intake, Router, Notice Helper, Orchestrator, Photo Reader); Claude Haiku 5.5, the cheaper model, for writing
-from given facts (Reply Writer, Supplier Reminder, Returns Explainer). The playground checks below were run on
-the earlier OpenAI models, except the Photo Reader's; repeat them after any model change.
+from given facts (Reply Writer, Supplier Reminder, Returns Explainer). Re-run the playground checks below after any model change.
 
 | Agent | ID | Model |
 |---|---|---|
@@ -300,7 +299,19 @@ Voice notes do not go through Lyzr: its voice agents stream live calls (LiveKit 
 clips. Billbo uses free Whisper speech-to-text instead (Hugging Face; Groq or offline on the laptop as backups) and
 sends the transcript to the Router like a typed message.
 
-## Playground checks done on 2 Dec 2026
+## Playground checks on the Anthropic models (4 Dec 2026)
+
+| Agent (model) | Input | Result |
+|---|---|---|
+| Intake (Sonnet 5.5) | Hinglish voice note: Kaveri Tools, KT-20, "taxable das hazaar, CGST nau sau, SGST nau sau" | taxable 10000, CGST 900, SGST 900, GSTIN exact, asked for the missing total (5.5 s) |
+| Router (Sonnet 5.5) | Kannada: two lakh of goods going to Ram Traders in Goa tomorrow | dispatch, 200000, Ram Traders, buyer_state other, reply_language kn (1.5 s) |
+| Notice Helper (Sonnet 5.5) | Synthetic ASMT-10 text (ITC gap Rs. 18,450, reply by 20/12/2026) | form, reference, both dates and 18450 exact; meaning says "explanation, not yet a demand"; passes the code's no-new-numbers check (4.5 s) |
+| Reply Writer (Haiku 5.5) | e-way warning to Kannada (₹2,00,000, ₹50,000, KA19AB1234, INV-112, 04/12/2026) | every number kept; passes the code's same-numbers check (4.1 s) |
+| Photo Reader (Sonnet 5.5) | Photo of a synthetic Kaveri Tools bill (`docs/samples/kaveri_bill.jpg`) | every line copied exactly (2.7 s) |
+
+Not re-run on the Anthropic models yet: Supplier Reminder, Returns Explainer, Orchestrator.
+
+## Earlier playground checks (2 Dec 2026, on the old OpenAI models)
 
 | Agent | Input | Result |
 |---|---|---|
@@ -312,7 +323,6 @@ sends the transcript to the Router like a typed message.
 | Reply Writer | e-way warning to Kannada | Every amount and the vehicle number kept |
 | Returns Explainer | Month summary | Used only the given numbers; ended with "Billbo does not file" |
 | Orchestrator | Hinglish bill + "how much GST do I pay?" + "will you file?" | Replied in Hindi, would not guess the tax, said it does not file, asked one question (21 s) |
-| Photo Reader | Photo of a synthetic Kaveri Tools bill (KT-20), with Billbo's `PHOTO_PROMPT` | `TYPE: BILL`, then every line copied: GSTIN, invoice, date, HSN, 10,000.00 / 900.00 / 900.00 / 11,800.00 exact (2.7 s, 4 Dec) |
 
 ## Not done yet
 
