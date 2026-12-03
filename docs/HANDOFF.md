@@ -52,7 +52,7 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 ## How to check your work
 ```
 cd prototype
-python -m unittest discover -s tests      # 64 tests must pass (no network, no credits used)
+python -m unittest discover -s tests      # 65 tests must pass (no network, no credits used)
 python -m billbo.lyzr                      # optional: checks the real Lyzr connection if prototype/.env has a key
 python -m billbo.lyzr bill.jpg             # optional: checks Lyzr photo upload + the Photo Reader agent
 python -m billbo.media voice.ogg           # optional: checks speech-to-text (offline Whisper first)
@@ -71,7 +71,7 @@ Check both light and dark themes after any change to `prototype/web/`.
 
 ## Open items
 - Playground checks on the Anthropic models passed on 4 Dec for Intake, Router, Notice Helper, Reply Writer and Photo Reader (`lyzr/AGENTS.md`). Supplier Reminder, Returns Explainer and Orchestrator are not re-checked yet.
-- Live check on 4 Dec (`check_live.bat`): Lyzr photo upload + Photo Reader and the Lyzr text agents work from Billbo's own code. Hosted Hugging Face Whisper answered HTTP 402 (the free account has $0.00 inference credits), so voice moved to offline Whisper. Ishan: double-click `prototype/setup_voice.bat` once (installs faster-whisper, downloads the model, runs a test voice note). The `HF_TOKEN` (billbo-whisper, inference only) stays in `.env` as a backup that works only if credits are added.
+- Live check on 4 Dec (`check_live.bat`): Lyzr photo upload + Photo Reader and the Lyzr text agents work from Billbo's own code. Hosted Hugging Face Whisper answered HTTP 402 (the free account has $0.00 inference credits), so voice moved to offline Whisper. `setup_voice.bat` installed faster-whisper 1.2.1 and the Whisper small model on the laptop (4 Dec). Its first test failed because faster-whisper's own audio decoder breaks on PyAV 19, so Billbo now decodes audio itself (`media._decode_16k`); re-run `setup_voice.bat` to confirm. The `HF_TOKEN` (billbo-whisper, inference only) stays in `.env` as a backup that works only if credits are added.
 - Add the `WHATSAPP_*` settings (`docs/WHATSAPP_SETUP.md`), then try a real bill photo, a notice photo and a Hindi or Kannada voice note from a phone.
 - Whisper's Kannada is weaker than its Hindi and English. If Kannada voice notes come out poorly, AI4Bharat's Indic speech models are the next thing to try.
 - The HackCulture form is not confirmed as filled and saved. Paste from `SUBMISSION.md`, upload `Billbo_Deck.pdf`, save before 20 Nov.

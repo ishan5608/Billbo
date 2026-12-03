@@ -205,20 +205,43 @@ def _hf(data, mime):
 _local_model = None
 
 
-def _local(data, mime):
-    """Whisper on this laptop (faster-whisper decodes .ogg/.wav itself). First use downloads the model."""
-    global _local_model
+def _decode_16k(data):
+    """Audio bytes (.ogg/opus from WhatsApp, .wav from the browser, .mp3, .m4a ...) -> 16 kHz mono float32.
+    Done here with PyAV (installed with faster-whisper) rather than by faster-whisper itself: faster-whisper
+    1.2.1's decoder passes an option that PyAV 19 removed (TypeError, seen on 4 Dec 2026)."""
     import io
+    import av
+    import numpy as np
+    chunks = []
+    with av.open(io.BytesIO(data), mode="r") as container:
+        stream = next(s for s in container.streams if s.type == "audio")
+        resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
+        for frame in container.decode(stream):
+            for out in resampler.resample(frame):
+                chunks.append(out.to_ndarray().reshape(-1))
+        for out in resampler.resample(None):  # flush what the resampler still holds
+            chunks.append(out.to_ndarray().reshape(-1))
+    if not chunks:
+        return np.zeros(0, dtype=np.float32)
+    return np.concatenate(chunks).astype(np.float32) / 32768.0
+
+
+def _local(data, mime):
+    """Whisper on this laptop. First use loads (or downloads) the model."""
+    global _local_model
     try:
         from faster_whisper import WhisperModel
         if _local_model is None:
             _local_model = WhisperModel(_setting("LOCAL_STT_MODEL", DEFAULTS["LOCAL_STT_MODEL"]), device="cpu",
                                         compute_type="int8")
-        segments, _ = _local_model.transcribe(io.BytesIO(data), task="transcribe", beam_size=1,
+        audio = _decode_16k(data)
+        if not len(audio):
+            return ""
+        segments, _ = _local_model.transcribe(audio, task="transcribe", beam_size=1,
                                               initial_prompt=WHISPER_HINT, vad_filter=True)
         return " ".join(s.text.strip() for s in segments).strip()
-    except Exception as e:  # missing model download, bad audio, ...
-        raise MediaError(f"local Whisper: {type(e).__name__}")
+    except Exception as e:  # missing model download, unreadable audio, ...
+        raise MediaError(f"local Whisper: {type(e).__name__}: {str(e)[:120]}")
 
 
 def warm_up():

@@ -301,14 +301,16 @@ class ChannelTests(unittest.TestCase):
         class Model:
             def __init__(self, size, **kw):
                 self.size = size
-            def transcribe(self, f, **kw):
-                assert f.read() == OGG and kw["task"] == "transcribe"
+            def transcribe(self, audio, **kw):
+                assert list(audio) == [0.5, -0.25] and kw["task"] == "transcribe"
                 return [Seg()], None
         fake = type(sys)("faster_whisper")
         fake.WhisperModel = Model
         sys.modules["faster_whisper"] = fake
         media._local_whisper_installed = lambda: True
         media._local_model = None
+        decode = media._decode_16k
+        media._decode_16k = lambda data: [0.5, -0.25] if data == OGG else []  # PyAV decoding is tested on its own
         try:
             self.assertEqual(media.voice_readers()[:2], ["local", "hf"])  # offline Whisper comes first
             self.assertEqual(media.transcribe(OGG, "audio/ogg"), "kal do lakh ka maal")
@@ -316,6 +318,28 @@ class ChannelTests(unittest.TestCase):
         finally:
             del sys.modules["faster_whisper"]
             media._local_model = None
+            media._decode_16k = decode
+
+    def test_audio_decoding_for_whisper(self):
+        try:
+            import av  # noqa: F401  (comes with faster-whisper; skip where it is not installed)
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("PyAV not installed")
+        import io
+        import math
+        import struct
+        import wave
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:  # 1 s of stereo 22.05 kHz, like an odd recorder might send
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(22050)
+            w.writeframes(b"".join(struct.pack("<hh", int(8000 * math.sin(i / 8)), 0) for i in range(22050)))
+        audio = media._decode_16k(buf.getvalue())
+        self.assertEqual(str(audio.dtype), "float32")
+        self.assertTrue(15900 <= len(audio) <= 16100)  # 1 s at 16 kHz, mono
+        self.assertLessEqual(float(abs(audio).max()), 1.0)
 
     def test_hugging_face_402_is_explained_and_falls_back(self):
         def no_credits(url, headers, data):
