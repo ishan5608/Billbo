@@ -43,7 +43,8 @@ Then open http://127.0.0.1:8000. There are three screens:
 The home page has a 2-minute demo script. `python run.py --reset` reloads the demo data.
 
 **What is real:** the six agents, the orchestrator and its routing, the rule engine, credit matching, the Free / Plus plan limits, accountant billing, the audit trail, and (with a key) seven AI agents on Lyzr.
-**What is simulated:** the sample bill photos and voice notes, the chat (standing in for WhatsApp) and the GST portal (a mock with synthetic data).
+**Also real, with keys in `prototype/.env`:** WhatsApp (Cloud API test number), bill and notice photos (and PDF bills), and voice notes in any language. Setup: [`docs/WHATSAPP_SETUP.md`](docs/WHATSAPP_SETUP.md).
+**What is simulated:** the GST portal (a mock with synthetic data). The sample bill and voice-note buttons stay for demos with no keys or no internet.
 
 ### Switch on the AI agents (Lyzr)
 
@@ -90,10 +91,10 @@ Prices live in `rules/rule_cards.json` and are targets to test in field intervie
 ```
 Owner (WhatsApp: photo / voice / text)
         │
-WhatsApp Cloud API webhook ──► FastAPI gateway
+WhatsApp Cloud API webhook ──► /webhook/whatsapp (signature checked, linked numbers only)
         │
    Orchestrator ──► Lyzr Router (any language) ──► Reply Writer (Hindi / Kannada)
-   ├── Intake Agent ──► Lyzr Intake (bill text) + vision / ASR later
+   ├── Intake Agent ──► Gemini copies photo text / transcribes voice ──► Lyzr Intake
    ├── Ledger Agent ──► PostgreSQL (registers, audit log)
    ├── ITC Guard ─────► Mock GST portal (GSTR-2B / IMS sandbox)
    ├── Dispatch Agent ► Mock e-way bill sandbox

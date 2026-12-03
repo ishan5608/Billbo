@@ -1,4 +1,6 @@
 """HTTP server: owner chat, accountant dashboard and mock GST portal. Standard library only."""
+import base64
+import binascii
 import csv
 import io
 import json
@@ -7,13 +9,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import db, lyzr, plans, rules
+from . import db, lyzr, media, plans, rules, whatsapp
 from .agents import intake, itc_guard, ledger, orchestrator, returns
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 PAGES = {"/": "index.html", "/chat": "chat.html", "/dashboard": "dashboard.html", "/portal": "portal.html",
          "/style.css": "style.css", "/common.js": "common.js"}
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "application/javascript"}
+MAX_BODY = 24 * 1024 * 1024  # a base64 photo or voice note from the web chat; WhatsApp media is fetched
 
 
 def drafts_for(owner_id):
@@ -118,7 +121,12 @@ class Handler(BaseHTTPRequestHandler):
                 d = client_detail(oid)
                 return self._json(d) if d else self._json({"error": "unknown client"}, 404)
             if u.path == "/api/ai":
-                return self._json(lyzr.status())
+                return self._json(dict(lyzr.status(), media=media.status(), whatsapp=whatsapp.status()))
+            if u.path == "/webhook/whatsapp":
+                challenge = whatsapp.verify(q)
+                if challenge is None:
+                    return self._send(403, "verification failed", "text/plain")
+                return self._send(200, challenge, "text/plain")
             if u.path == "/api/rules":
                 return self._json(rules.all_cards())
             if u.path == "/api/pack.csv":
@@ -132,8 +140,15 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         try:
             n = int(self.headers.get("Content-Length", 0) or 0)
-            body = json.loads(self.rfile.read(n) or b"{}")
+            if n > MAX_BODY:
+                return self._json({"error": "too large"}, 413)
+            raw = self.rfile.read(n)
+            if u.path == "/webhook/whatsapp":
+                return self._whatsapp(raw)
+            body = json.loads(raw or b"{}")
             oid = int(body.get("owner_id", 0) or 0)
+            if u.path == "/api/media":
+                return self._media(oid, body)
             if u.path == "/api/send":
                 kind = body.get("kind", "text")
                 if kind not in ("text", "voice", "bill", "notice"):
@@ -177,11 +192,45 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": str(e)}, 500)
 
 
+    def _whatsapp(self, raw):
+        if not whatsapp.enabled():
+            return self._send(503, "WhatsApp is not configured", "text/plain")
+        if not whatsapp.signature_ok(raw, self.headers.get("X-Hub-Signature-256", "")):
+            db.audit(None, whatsapp.AGENT, "webhook rejected: bad signature", "")
+            return self._send(403, "bad signature", "text/plain")
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            return self._send(400, "bad json", "text/plain")
+        whatsapp.enqueue(payload)  # answer Meta at once; the worker thread does the slow part
+        return self._send(200, "ok", "text/plain")
+
+    def _media(self, oid, body):
+        """A real photo or voice note from the web chat's upload and record buttons."""
+        kind = body.get("kind")
+        try:
+            data = base64.b64decode(str(body.get("data", "")), validate=True)
+        except (binascii.Error, ValueError):
+            return self._json({"error": "bad file"}, 400)
+        if kind == "photo":
+            return self._json({"replies": orchestrator.handle_photo(oid, data, str(body.get("mime", "")),
+                                                                   str(body.get("caption", "")))})
+        if kind == "audio":
+            return self._json({"replies": orchestrator.handle_voice_note(oid, data, str(body.get("mime", "")))})
+        return self._json({"error": "bad kind"}, 400)
+
+
 def serve(port=8000, host="127.0.0.1"):
     if not db.one("SELECT id FROM owners LIMIT 1"):
         db.reset()
     httpd = ThreadingHTTPServer((host, port), Handler)
     print(f"Billbo prototype running: http://{host}:{port}  (Ctrl+C to stop)")
+    print("  AI agents (Lyzr):      " + ("on" if lyzr.enabled() else "off"))
+    print("  Photos + voice notes:  " + ("on (" + media.config()["model"] + ")" if media.enabled() else
+                                         "off (add GEMINI_API_KEY to prototype/.env)"))
+    w = whatsapp.status()
+    print("  WhatsApp:              " + (f"on, webhook at /webhook/whatsapp, {w['numbers']} linked number(s)"
+                                         if w["enabled"] else "off (missing " + ", ".join(w["missing"]) + ")"))
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

@@ -3,7 +3,7 @@ the plan (Free or Plus). Nothing here files a return or generates a real e-way b
 import json
 import re
 
-from .. import db, lyzr, plans
+from .. import db, lyzr, media, plans
 from ..i18n import t
 from ..util import find_amount, find_vehicle, inr, route_for
 from . import dispatch, intake, itc_guard, ledger, notice, returns
@@ -50,8 +50,9 @@ def say(owner_id, text, agent=AGENT, translate=True):
     return {"text": text, "agent": agent}
 
 
-def handle(owner_id, kind, text="", sample_id=None):
-    """Entry point for every incoming message. Returns the list of replies Billbo sent."""
+def handle(owner_id, kind, text="", sample_id=None, log=True):
+    """Entry point for every incoming message. Returns the list of replies Billbo sent.
+    log=False when the caller has already recorded the owner's message (real voice notes)."""
     owner = owner_row(owner_id)
     if not owner:
         raise ValueError("unknown owner")
@@ -64,9 +65,10 @@ def handle(owner_id, kind, text="", sample_id=None):
         label = n["label"] if n and n.get("form") else ("Notice (text): " + text if text.strip() else "Notice photo")
     elif kind == "voice":
         label = "Voice note (transcript): " + text
-    db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
-           (owner_id, "owner", kind, label, None, db.now()))
-    db.audit(owner_id, AGENT, f"received {kind}", label[:120])
+    if log:
+        db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
+               (owner_id, "owner", kind, label, None, db.now()))
+        db.audit(owner_id, AGENT, f"received {kind}", label[:120])
 
     if kind == "bill":
         return _on_bill_photo(owner, sample_id)
@@ -436,3 +438,85 @@ def supplier_reported(owner_id, bill_id):
         return say(owner_id, t(owner["lang"], "credit_safe", supplier=b["party"], invoice=b["invoice"],
                                amount=inr(b["gst"])), itc_guard.AGENT)
     return None
+
+
+# ---------- real photos and voice notes (WhatsApp or the web chat's upload buttons) ----------
+
+MEDIA_OFF = ("I cannot read real photos or voice notes on this setup yet (GEMINI_API_KEY is not set). "
+             "Please type the bill, or paste the notice text, and I will take it from there.")
+
+
+def _log_owner(owner_id, kind, label):
+    db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
+           (owner_id, "owner", kind, label, None, db.now()))
+    db.audit(owner_id, AGENT, f"received {kind}", label[:120])
+
+
+def handle_photo(owner_id, data, mime, caption=""):
+    """A real photo of a bill or a notice. The media reader only copies its text; the same Lyzr agents
+    and rule checks as for a typed bill or notice then decide what it is and whether it counts."""
+    owner = owner_row(owner_id)
+    if not owner:
+        raise ValueError("unknown owner")
+    caption = (caption or "").strip()[:300]
+    if not media.enabled():
+        _log_owner(owner_id, "bill", "Photo" + (f" ({caption})" if caption else ""))
+        return [say(owner_id, MEDIA_OFF, intake.AGENT)]
+    try:
+        r = media.read_photo(data, mime)
+    except media.MediaError as e:
+        _log_owner(owner_id, "bill", "Photo (could not be read)")
+        db.audit(owner_id, intake.AGENT, "photo could not be read", str(e))
+        return [say(owner_id, "I could not read that photo. Please send it again in good light, flat, with the "
+                    "whole bill in the frame.", intake.AGENT)]
+    text = r["text"] + (f"\nOwner's note with the photo: {caption}" if caption else "")
+    if r["type"] == "other" or not r["text"].strip():
+        _log_owner(owner_id, "bill", "Photo")
+        what = r["what"] or "something else"
+        return [say(owner_id, f"This photo looks like {what}, not a bill or a GST notice. Please send a photo of "
+                    "the bill or the notice.", intake.AGENT)]
+    if r["type"] == "notice":
+        _log_owner(owner_id, "notice", "Notice photo (text read from the photo):\n" + r["text"][:600])
+        return [_notice_text(owner, text)]
+    _log_owner(owner_id, "bill", "Bill photo (text read from the photo):\n" + r["text"][:600])
+    if db.get_pending(owner_id) and db.get_pending(owner_id).get("type") == "clarify":
+        db.set_pending(owner_id, None)  # a new bill replaces an unanswered question about the last one
+    out = None
+    if lyzr.enabled():
+        out = _on_ai_bill(owner, "Bill photo. Text copied from the photo by OCR:\n" + text)
+    if out is None:
+        parsed = intake.parse_text(text)
+        if parsed:
+            return _post_bill(owner, parsed)
+        db.run("INSERT INTO drafts(owner_id,kind,payload,status,ts) VALUES(?,?,?,?,?)",
+               (owner_id, "bill_photo", json.dumps({"text": text[:3000]}), "sent_to_accountant", db.now()))
+        db.audit(owner_id, intake.AGENT, "bill photo text sent to accountant to enter", text[:80])
+        return [say(owner_id, "I read the text on this bill but could not fill in the fields myself just now. I "
+                    "have sent it to your accountant to enter. It is not counted yet.", intake.AGENT)]
+    return out
+
+
+def handle_voice_note(owner_id, data, mime):
+    """A real voice note: transcribed word for word, shown back to the owner, then handled exactly like
+    a typed message (bills, dispatch, questions, yes/no answers, in any language)."""
+    owner = owner_row(owner_id)
+    if not owner:
+        raise ValueError("unknown owner")
+    if not media.enabled():
+        _log_owner(owner_id, "voice", "Voice note")
+        return [say(owner_id, MEDIA_OFF, "Voice")]
+    try:
+        transcript = media.transcribe(data, mime)
+    except media.MediaError as e:
+        _log_owner(owner_id, "voice", "Voice note (could not be heard)")
+        db.audit(owner_id, "Voice", "voice note could not be transcribed", str(e))
+        return [say(owner_id, "I could not hear that voice note. Please send it again, or type the message.",
+                    "Voice")]
+    if not transcript:
+        _log_owner(owner_id, "voice", "Voice note (nothing heard)")
+        return [say(owner_id, "I could not hear anything in that voice note. Please speak close to the phone "
+                    "and send it again.", "Voice")]
+    _log_owner(owner_id, "voice", "Voice note (transcript): " + transcript)
+    # Echo what was heard so the owner can catch a mishearing before anything is counted.
+    heard = say(owner_id, f'I heard: "{transcript[:500]}"', "Voice", translate=False)
+    return [heard] + handle(owner_id, "voice", transcript, log=False)

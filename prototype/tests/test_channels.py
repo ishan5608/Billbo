@@ -1,0 +1,338 @@
+"""Tests of the real channels: WhatsApp, bill/notice photos and voice notes, end to end.
+Meta, Gemini and Lyzr are all fakes: no network, no credits. Run from the prototype folder:
+    python -m unittest discover -s tests"""
+import base64
+import hashlib
+import hmac
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+os.environ.setdefault("BILLBO_DB", os.path.join(tempfile.mkdtemp(), "test.db"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from billbo import db, lyzr, media, server, whatsapp  # noqa: E402
+from billbo.agents import orchestrator as orch  # noqa: E402
+from test_lyzr import KAVERI, FakeLyzr, route  # noqa: E402
+
+RAMESH, FATHIMA = 1, 2
+RAMESH_PHONE, FATHIMA_PHONE, STRANGER = "919800000001", "919800000002", "919811111111"
+SECRET = "test-app-secret"
+JPEG, OGG, PDF = b"\xff\xd8\xff fake jpeg", b"OggS fake voice", b"%PDF-1.7 fake"
+BILL_OCR = ("TYPE: BILL\nKAVERI TOOLS, Mangaluru\nGSTIN 29KLMNO9876P1Z3\nTax Invoice No KT-20  Date 02-12-2026\n"
+            "Taxable value 10,000.00\nCGST 9% 900.00\nSGST 9% 900.00\nTotal 11,800.00")
+NOTICE_OCR = ("TYPE: NOTICE\nGovernment of India, Goods and Services Tax\nFORM GST ASMT-10\nNotice for "
+              "scrutiny of returns for the period October 2026. Reply within 30 days.")
+VOICE = "kal do lakh ka maal Ram Traders Goa ja raha hai"
+
+
+class FakeGemini:
+    """Stands in for the Gemini API: answers the photo prompt or the voice prompt."""
+
+    def __init__(self):
+        self.photo, self.voice, self.calls = BILL_OCR, VOICE, []
+
+    def __call__(self, url, headers, body):
+        assert url.endswith(":generateContent") and headers["x-goog-api-key"] == "test-gemini"
+        prompt, blob = body["contents"][0]["parts"]
+        self.calls.append(blob["inline_data"]["mime_type"])
+        base64.b64decode(blob["inline_data"]["data"], validate=True)
+        if isinstance(self.photo, Exception):
+            raise self.photo
+        text = self.voice if prompt["text"] == media.VOICE_PROMPT else self.photo
+        return {"candidates": [{"content": {"parts": [{"text": text}]}}]}
+
+
+class FakeMeta:
+    """Stands in for the Graph API: serves media and records every message sent."""
+
+    def __init__(self):
+        self.media = {"img1": (JPEG, "image/jpeg"), "aud1": (OGG, "audio/ogg; codecs=opus"),
+                      "pdf1": (PDF, "application/pdf")}
+        self.sent = []
+
+    def __call__(self, method, url, headers, body=None):
+        assert headers["Authorization"] == "Bearer test-token"
+        if method == "POST" and url.endswith("/PNID/messages"):
+            self.sent.append((body["to"], body["text"]["body"]))
+            return {"messages": [{"id": "wamid.out"}]}
+        if method == "GET" and url.startswith(whatsapp.GRAPH):
+            mid = url.split("/")[-1].split("?")[0]
+            data, mime = self.media[mid]
+            return {"url": f"https://lookaside.example/{mid}", "mime_type": mime, "file_size": len(data)}
+        if method == "GET" and url.startswith("https://lookaside.example/"):
+            return self.media[url.rsplit("/", 1)[1]][0]
+        raise AssertionError(f"unexpected call {method} {url}")
+
+    def texts(self, to=RAMESH_PHONE):
+        return " | ".join(t for p, t in self.sent if p == to)
+
+
+def wa(msg_type, sender=RAMESH_PHONE, msg_id=None, **content):
+    m = {"from": sender, "id": msg_id or f"wamid.{os.urandom(6).hex()}", "timestamp": "1764800000",
+         "type": msg_type}
+    m.update(content)
+    return {"object": "whatsapp_business_account", "entry": [{"id": "WABA", "changes": [{"field": "messages",
+            "value": {"messaging_product": "whatsapp", "metadata": {"phone_number_id": "PNID"},
+                      "contacts": [{"wa_id": sender}], "messages": [m]}}]}]}
+
+
+ENV = {"BILLBO_AI": "on", "LYZR_API_KEY": "test-key", "GEMINI_API_KEY": "test-gemini", "BILLBO_MEDIA_AI": "on",
+       "WHATSAPP_TOKEN": "test-token", "WHATSAPP_PHONE_NUMBER_ID": "PNID", "WHATSAPP_VERIFY_TOKEN": "verify-me",
+       "WHATSAPP_APP_SECRET": SECRET, "WHATSAPP_NUMBERS": f"{RAMESH_PHONE}={RAMESH}, +{FATHIMA_PHONE}={FATHIMA}"}
+
+
+class ChannelTests(unittest.TestCase):
+    def setUp(self):
+        self._env = {k: os.environ.get(k) for k in ENV}
+        os.environ.update(ENV)
+        self.lyzr, self.gemini, self.meta = FakeLyzr(), FakeGemini(), FakeMeta()
+        lyzr._transport, media._transport, whatsapp._transport = self.lyzr, self.gemini, self.meta
+        self._sleep = lyzr.time.sleep
+        lyzr.time.sleep = lambda s: None
+        db.reset()
+
+    def tearDown(self):
+        lyzr._transport, media._transport, whatsapp._transport = lyzr._http_post, media._http_post, whatsapp._http
+        lyzr.time.sleep = self._sleep
+        for k, v in self._env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def assertNothingFiled(self):
+        self.assertEqual(db.rows("SELECT * FROM filings"), [])
+
+    # ---------- photos ----------
+
+    def test_whatsapp_bill_photo_is_read_checked_and_saved(self):
+        self.lyzr.handlers["intake"] = lambda m: KAVERI
+        whatsapp.process(wa("image", image={"id": "img1", "mime_type": "image/jpeg", "caption": "Kaveri bill"}))
+        self.assertIn("Saved. Kaveri Tools, ₹11,800", self.meta.texts())
+        b = db.one("SELECT * FROM bills WHERE invoice='KT-20'")
+        self.assertEqual((b["gst"], b["status"]), (1800, "posted"))  # 900 + 900 added up in code
+        agent, msg = self.lyzr.calls[0]
+        self.assertEqual(agent, "intake")  # the photo's text goes to the same Lyzr Intake agent
+        self.assertIn("Taxable value 10,000.00", msg)
+        self.assertIn("Owner's note with the photo: Kaveri bill", msg)
+        self.assertEqual(self.gemini.calls, ["image/jpeg"])
+        self.assertNothingFiled()
+
+    def test_misread_photo_number_is_caught_by_the_rules(self):
+        self.lyzr.handlers["intake"] = lambda m: dict(KAVERI, cgst=1000, sgst=1000)  # 20%: not a GST rate
+        whatsapp.process(wa("image", image={"id": "img1", "mime_type": "image/jpeg"}))
+        self.assertIn("not a known GST rate", self.meta.texts())
+        self.assertEqual(db.one("SELECT status FROM bills WHERE invoice='KT-20'")["status"], "needs_review")
+
+    def test_pdf_bill_sent_as_a_document_is_read_too(self):
+        self.lyzr.handlers["intake"] = lambda m: KAVERI
+        whatsapp.process(wa("document", document={"id": "pdf1", "mime_type": "application/pdf"}))
+        self.assertIn("Saved. Kaveri Tools", self.meta.texts())
+        self.assertEqual(self.gemini.calls, ["application/pdf"])
+
+    def test_notice_photo_without_lyzr_goes_straight_to_the_accountant(self):
+        os.environ["BILLBO_AI"] = "off"
+        self.gemini.photo = NOTICE_OCR
+        whatsapp.process(wa("image", image={"id": "img1", "mime_type": "image/jpeg"}))
+        self.assertIn("sent this notice to your accountant", self.meta.texts())
+        d = db.one("SELECT * FROM drafts WHERE kind='notice_pack'")
+        self.assertIn("ASMT-10", json.loads(d["payload"])["text"])
+        self.assertEqual(self.lyzr.calls, [])
+
+    def test_bill_photo_without_lyzr_is_sent_to_the_accountant_not_counted(self):
+        os.environ["BILLBO_AI"] = "off"
+        whatsapp.process(wa("image", image={"id": "img1", "mime_type": "image/jpeg"}))
+        self.assertIn("sent it to your accountant to enter. It is not counted yet", self.meta.texts())
+        self.assertIsNone(db.one("SELECT * FROM bills WHERE invoice='KT-20'"))
+        self.assertEqual(db.one("SELECT status FROM drafts WHERE kind='bill_photo'")["status"], "sent_to_accountant")
+
+    def test_photo_of_something_else_is_politely_refused(self):
+        self.gemini.photo = "TYPE: OTHER: a cat on a scooter"
+        whatsapp.process(wa("image", image={"id": "img1", "mime_type": "image/jpeg"}))
+        self.assertIn("looks like a cat on a scooter, not a bill", self.meta.texts())
+        self.assertEqual(self.lyzr.calls, [])
+
+    def test_photo_reader_down_asks_for_the_photo_again(self):
+        self.gemini.photo = urllib.error.URLError("down")
+        whatsapp.process(wa("image", image={"id": "img1", "mime_type": "image/jpeg"}))
+        self.assertIn("could not read that photo", self.meta.texts())
+        self.assertEqual(db.one("SELECT COUNT(*) n FROM bills WHERE invoice='KT-20'")["n"], 0)
+
+    def test_media_switched_off_says_so_and_calls_nothing(self):
+        os.environ["BILLBO_MEDIA_AI"] = "off"
+        whatsapp.process(wa("image", image={"id": "img1", "mime_type": "image/jpeg"}))
+        whatsapp.process(wa("audio", audio={"id": "aud1", "mime_type": "audio/ogg; codecs=opus", "voice": True}))
+        self.assertEqual(self.meta.texts().count("GEMINI_API_KEY is not set"), 2)
+        self.assertEqual(self.gemini.calls, [])
+
+    # ---------- voice notes ----------
+
+    def test_whatsapp_voice_note_is_transcribed_echoed_and_acted_on(self):
+        self.lyzr.handlers["router"] = route("dispatch", amount=200000, buyer="Ram Traders", buyer_state="other")
+        whatsapp.process(wa("audio", audio={"id": "aud1", "mime_type": "audio/ogg; codecs=opus", "voice": True}))
+        sent = [t for _, t in self.meta.sent]
+        self.assertEqual(sent[0], f'I heard: "{VOICE}"')  # the owner sees what was heard first
+        self.assertIn("needs an e-way bill", " ".join(sent[1:]))
+        self.assertEqual(self.gemini.calls, ["audio/ogg"])
+        self.assertEqual(self.lyzr.calls[0], ("router", VOICE))
+        d = json.loads(db.one("SELECT payload FROM drafts WHERE kind='eway'")["payload"])
+        self.assertEqual((d["value"], d["route"]), (200000, "inter"))
+        owner_msgs = db.rows("SELECT * FROM messages WHERE owner_id=? AND sender='owner'", (RAMESH,))
+        self.assertEqual([m["text"] for m in owner_msgs], ["Voice note (transcript): " + VOICE])
+        self.assertNothingFiled()
+
+    def test_silent_voice_note_asks_again(self):
+        self.gemini.voice = "[inaudible]"
+        whatsapp.process(wa("audio", audio={"id": "aud1", "mime_type": "audio/ogg"}))
+        self.assertIn("could not hear anything", self.meta.texts())
+        self.assertEqual(self.lyzr.calls, [])
+
+    def test_voice_answer_resolves_a_pending_question(self):
+        self.lyzr.handlers["intake"] = lambda m: dict(KAVERI, confidence=0.6, unclear=["cgst"])
+        whatsapp.process(wa("image", image={"id": "img1", "mime_type": "image/jpeg"}))
+        self.assertIn("I read the GST amount on KT-20 from Kaveri Tools as ₹1,800", self.meta.texts())
+        self.gemini.voice = "haan bhai sahi hai"
+        self.lyzr.handlers["router"] = route("confirm_yes")
+        whatsapp.process(wa("audio", audio={"id": "aud1", "mime_type": "audio/ogg"}))
+        self.assertIn("Saved. Kaveri Tools", self.meta.texts())
+        self.assertEqual(db.one("SELECT status FROM bills WHERE invoice='KT-20'")["status"], "posted")
+
+    # ---------- WhatsApp rules ----------
+
+    def test_text_message_gets_the_same_answer_as_the_web_chat(self):
+        whatsapp.process(wa("text", text={"body": "due"}))
+        self.assertIn("GSTR-3B", self.meta.texts())
+        self.assertEqual(self.lyzr.calls, [])  # one-word commands stay instant and free
+
+    def test_second_linked_number_reaches_its_own_owner(self):
+        whatsapp.process(wa("text", sender=FATHIMA_PHONE, text={"body": "plan"}))
+        self.assertTrue(self.meta.texts(FATHIMA_PHONE))
+        self.assertTrue(db.rows("SELECT * FROM messages WHERE owner_id=? AND sender='owner'", (FATHIMA,)))
+
+    def test_unknown_number_is_ignored_and_never_answered(self):
+        whatsapp.process(wa("text", sender=STRANGER, text={"body": "hello"}))
+        self.assertEqual(self.meta.sent, [])
+        self.assertTrue(db.one("SELECT * FROM audit WHERE action LIKE 'ignored message%'"))
+
+    def test_meta_retry_of_the_same_message_is_handled_once(self):
+        self.lyzr.handlers["intake"] = lambda m: KAVERI
+        p = wa("image", msg_id="wamid.same", image={"id": "img1", "mime_type": "image/jpeg"})
+        whatsapp.process(p)
+        whatsapp.process(p)
+        self.assertEqual(self.meta.texts().count("Saved. Kaveri Tools"), 1)
+        self.assertEqual(len(self.gemini.calls), 1)
+
+    def test_delivery_receipts_and_stickers(self):
+        receipt = {"entry": [{"changes": [{"value": {"statuses": [{"id": "wamid.out", "status": "read"}]}}]}]}
+        self.assertEqual(whatsapp.process(receipt), [])
+        whatsapp.process(wa("sticker", sticker={"id": "s1"}))
+        whatsapp.process(wa("document", document={"id": "x", "mime_type": "application/zip"}))
+        self.assertEqual(self.meta.texts().count("I can read bill photos"), 2)
+
+    def test_long_reply_is_split_for_whatsapp(self):
+        whatsapp.send_text(RAMESH_PHONE, "x" * 9000)
+        self.assertEqual([len(t) for _, t in self.meta.sent], [4000, 4000, 1000])
+
+    def test_webhook_signature_and_verification(self):
+        raw = b'{"entry": []}'
+        good = "sha256=" + hmac.new(SECRET.encode(), raw, hashlib.sha256).hexdigest()
+        self.assertTrue(whatsapp.signature_ok(raw, good))
+        self.assertFalse(whatsapp.signature_ok(raw + b" ", good))
+        self.assertFalse(whatsapp.signature_ok(raw, ""))
+        ok = {"hub.mode": "subscribe", "hub.verify_token": "verify-me", "hub.challenge": "42"}
+        self.assertEqual(whatsapp.verify(ok), "42")
+        self.assertIsNone(whatsapp.verify(dict(ok, **{"hub.verify_token": "wrong"})))
+
+
+class ServerTests(ChannelTests.__base__):
+    """The real HTTP server on a free port: Meta's webhook calls and the web chat's upload button."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.httpd = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        cls.url = f"http://127.0.0.1:{cls.httpd.server_address[1]}"
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+
+    setUp, tearDown = ChannelTests.setUp, ChannelTests.tearDown
+
+    def call(self, path, body=None, headers=None, method=None):
+        req = urllib.request.Request(self.url + path, data=body, headers=headers or {}, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return r.status, r.read().decode()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode()
+
+    def post_webhook(self, payload, secret=SECRET):
+        raw = json.dumps(payload).encode()
+        sig = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+        return self.call("/webhook/whatsapp", raw, {"Content-Type": "application/json",
+                                                    "X-Hub-Signature-256": sig}, "POST")
+
+    def test_meta_subscription_check(self):
+        self.assertEqual(self.call("/webhook/whatsapp?hub.mode=subscribe&hub.verify_token=verify-me"
+                                   "&hub.challenge=1158201444"), (200, "1158201444"))
+        self.assertEqual(self.call("/webhook/whatsapp?hub.mode=subscribe&hub.verify_token=nope&hub.challenge=1")[0],
+                         403)
+
+    def test_forged_webhook_is_rejected(self):
+        code, _ = self.post_webhook(wa("text", text={"body": "due"}), secret="not-the-secret")
+        self.assertEqual(code, 403)
+        whatsapp.wait_idle()
+        self.assertEqual(self.meta.sent, [])
+
+    def test_photo_voice_and_text_through_the_webhook_together(self):
+        self.lyzr.handlers.update(intake=lambda m: KAVERI,
+                                  router=route("dispatch", amount=200000, buyer="Ram Traders", buyer_state="other"))
+        for p in (wa("image", image={"id": "img1", "mime_type": "image/jpeg"}),
+                  wa("audio", audio={"id": "aud1", "mime_type": "audio/ogg; codecs=opus", "voice": True}),
+                  wa("text", text={"body": "due"})):
+            self.assertEqual(self.post_webhook(p), (200, "ok"))
+        self.assertTrue(whatsapp.wait_idle())
+        sent = self.meta.texts()
+        self.assertLess(sent.index("Saved. Kaveri Tools"), sent.index("I heard:"))  # handled in order
+        self.assertLess(sent.index("needs an e-way bill"), sent.index("GSTR-3B"))
+        # The web chat and the accountant's dashboard see the same conversation and bill.
+        code, body = self.call(f"/api/messages?owner_id={RAMESH}&after=0")
+        self.assertIn("Bill photo (text read from the photo)", body)
+        self.assertIn("Voice note (transcript)", body)
+        detail = json.loads(self.call(f"/api/client?owner_id={RAMESH}")[1])
+        self.assertTrue(any(b["invoice"] == "KT-20" for b in detail["purchases"]))
+        self.assertEqual(detail["filings"], [])
+
+    def test_web_chat_upload_and_recording(self):
+        self.lyzr.handlers.update(intake=lambda m: KAVERI, router=route("due"))
+        photo = json.dumps({"owner_id": RAMESH, "kind": "photo", "mime": "image/jpeg",
+                            "data": base64.b64encode(JPEG).decode()}).encode()
+        code, body = self.call("/api/media", photo, {"Content-Type": "application/json"}, "POST")
+        self.assertEqual(code, 200)
+        self.assertIn("Saved. Kaveri Tools", body)
+        voice = json.dumps({"owner_id": RAMESH, "kind": "audio", "mime": "audio/wav",
+                            "data": base64.b64encode(b"RIFF fake wav").decode()}).encode()
+        code, body = self.call("/api/media", voice, {"Content-Type": "application/json"}, "POST")
+        self.assertIn("I heard", body)
+        self.assertEqual(self.gemini.calls, ["image/jpeg", "audio/wav"])
+        self.assertEqual(self.meta.sent, [])  # web chat replies stay in the web chat
+        bad = json.dumps({"owner_id": RAMESH, "kind": "photo", "data": "not base64!"}).encode()
+        self.assertEqual(self.call("/api/media", bad, {"Content-Type": "application/json"}, "POST")[0], 400)
+
+    def test_status_shows_all_three_channels(self):
+        s = json.loads(self.call("/api/ai")[1])
+        self.assertTrue(s["enabled"] and s["media"]["enabled"] and s["whatsapp"]["enabled"])
+        self.assertEqual(s["whatsapp"]["numbers"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

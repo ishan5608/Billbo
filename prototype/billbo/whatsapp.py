@@ -1,0 +1,278 @@
+"""WhatsApp Cloud API channel: the owner chats with Billbo on real WhatsApp.
+
+    Meta  --webhook-->  POST /webhook/whatsapp  -->  orchestrator (same agents as the web chat)
+    Meta  <--Graph API--  replies sent back to the same owner
+
+* Only numbers listed in WHATSAPP_NUMBERS are served (each mapped to a demo owner). Anyone else is
+  ignored and logged: the prototype keeps to synthetic businesses and the team's own phones.
+* Every webhook must carry Meta's X-Hub-Signature-256, checked with WHATSAPP_APP_SECRET.
+* Meta retries a webhook it thinks failed, so message IDs are remembered and handled once.
+* The webhook answers 200 at once; messages are handled one by one on a worker thread (Lyzr and the
+  photo reader can take several seconds, and Meta expects a quick answer).
+* Billbo only ever replies to the owner who wrote. Messages to suppliers stay drafts the owner forwards.
+
+Settings (prototype/.env): WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_VERIFY_TOKEN,
+WHATSAPP_APP_SECRET, WHATSAPP_NUMBERS (e.g. 919876543210=1,919812345678=2), WHATSAPP_GRAPH_VERSION.
+Setup steps: docs/WHATSAPP_SETUP.md. Check sending with:  python -m billbo.whatsapp 919876543210
+Standard library only.
+"""
+import hashlib
+import hmac
+import json
+import queue
+import re
+import threading
+import time
+import urllib.error
+import urllib.request
+
+from . import db
+from .lyzr import _setting
+
+GRAPH = "https://graph.facebook.com/"
+DEFAULT_VERSION = "v26.0"
+TIMEOUT = 30
+MAX_TEXT = 4000            # WhatsApp allows 4096 characters per text message
+MAX_MEDIA = 16 * 1024 * 1024
+AGENT = "WhatsApp"
+UNSUPPORTED = ("I can read bill photos (or PDF bills), notice photos, voice notes and text messages. "
+               "Please send one of those.")
+
+
+def config():
+    numbers = {}
+    for pair in re.split(r"[,\s]+", _setting("WHATSAPP_NUMBERS")):
+        if "=" in pair:
+            phone, oid = pair.split("=", 1)
+            phone = re.sub(r"\D", "", phone)
+            if phone and oid.strip().isdigit():
+                numbers[phone] = int(oid.strip())
+    return {"token": _setting("WHATSAPP_TOKEN"), "phone_number_id": _setting("WHATSAPP_PHONE_NUMBER_ID"),
+            "verify_token": _setting("WHATSAPP_VERIFY_TOKEN"), "app_secret": _setting("WHATSAPP_APP_SECRET"),
+            "version": _setting("WHATSAPP_GRAPH_VERSION", DEFAULT_VERSION), "numbers": numbers}
+
+
+def enabled():
+    c = config()
+    return all(c[k] for k in ("token", "phone_number_id", "verify_token", "app_secret")) and bool(c["numbers"])
+
+
+def status():
+    c = config()
+    return {"enabled": enabled(), "numbers": len(c["numbers"]),
+            "missing": [k.upper() for k in ("token", "phone_number_id", "verify_token", "app_secret")
+                        if not c[k]] + ([] if c["numbers"] else ["NUMBERS"])}
+
+
+# ---------- webhook checks ----------
+
+def verify(params):
+    """Meta's one-time subscription check (GET). Returns the challenge to echo back, or None."""
+    c = config()
+    if (params.get("hub.mode") == "subscribe" and c["verify_token"]
+            and hmac.compare_digest(params.get("hub.verify_token", ""), c["verify_token"])):
+        return params.get("hub.challenge", "")
+    return None
+
+
+def signature_ok(raw_body, header):
+    """X-Hub-Signature-256 is 'sha256=' + HMAC-SHA256 of the raw body with the app secret."""
+    secret = config()["app_secret"]
+    if not secret or not header or not header.startswith("sha256="):
+        return False
+    expected = hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, header[7:])
+
+
+def incoming(payload):
+    """The owner messages in a webhook payload (delivery receipts and other events are skipped)."""
+    out = []
+    for entry in payload.get("entry") or []:
+        for change in entry.get("changes") or []:
+            value = change.get("value") or {}
+            for m in value.get("messages") or []:
+                if isinstance(m, dict) and m.get("id") and m.get("from"):
+                    out.append(m)
+    return out
+
+
+def _first_time(msg_id):
+    with db._lock:
+        if db.one("SELECT 1 FROM wa_seen WHERE msg_id=?", (msg_id,)):
+            return False
+        db.run("INSERT INTO wa_seen(msg_id,ts) VALUES(?,?)", (msg_id, db.now()))
+        return True
+
+
+# ---------- Graph API calls ----------
+
+def _http(method, url, headers, body=None):
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        raw = r.read(MAX_MEDIA + 1)
+        if len(raw) > MAX_MEDIA:
+            raise ValueError("media too large")
+        if "json" in (r.headers.get("Content-Type") or ""):
+            return json.loads(raw.decode("utf-8"))
+        return raw
+
+
+# Tests replace this with a fake so they never touch the network.
+_transport = _http
+
+
+def _auth():
+    return {"Authorization": "Bearer " + config()["token"]}
+
+
+def send_text(to, text):
+    """Send one reply (split if longer than WhatsApp allows). Returns True if Meta accepted every part."""
+    c = config()
+    parts = [text[i:i + MAX_TEXT] for i in range(0, len(text), MAX_TEXT)] or [""]
+    ok = True
+    for part in parts:
+        body = {"messaging_product": "whatsapp", "recipient_type": "individual", "to": to, "type": "text",
+                "text": {"preview_url": False, "body": part}}
+        try:
+            _transport("POST", f"{GRAPH}{c['version']}/{c['phone_number_id']}/messages",
+                       dict(_auth(), **{"Content-Type": "application/json"}), body)
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+            ok = False
+            db.audit(c["numbers"].get(to), AGENT, "reply could not be sent", f"{type(e).__name__}: {e}"[:200])
+    return ok
+
+
+def download_media(media_id):
+    """Two steps: ask Graph for the media's short-lived URL, then fetch it with the same token."""
+    c = config()
+    meta = _transport("GET", f"{GRAPH}{c['version']}/{media_id}?phone_number_id={c['phone_number_id']}",
+                      _auth())
+    if not isinstance(meta, dict) or not meta.get("url"):
+        raise ValueError("no media URL")
+    if int(meta.get("file_size") or 0) > MAX_MEDIA:
+        raise ValueError("media too large")
+    data = _transport("GET", meta["url"], _auth())
+    if not isinstance(data, (bytes, bytearray)):
+        raise ValueError("media download failed")
+    return bytes(data), meta.get("mime_type", "")
+
+
+# ---------- handling one message ----------
+
+def handle_message(m):
+    """Handle one incoming WhatsApp message and send Billbo's replies. Returns the replies sent."""
+    from .agents import orchestrator  # imported here: the orchestrator imports half of Billbo
+    phone = re.sub(r"\D", "", str(m.get("from", "")))
+    owner_id = config()["numbers"].get(phone)
+    if owner_id is None or not orchestrator.owner_row(owner_id):
+        db.audit(None, AGENT, "ignored message from a number that is not linked", phone[-4:].rjust(10, "*"))
+        return []
+    if not _first_time(m["id"]):
+        return []
+    kind = m.get("type")
+    try:
+        if kind == "text":
+            replies = orchestrator.handle(owner_id, "text", str(m.get("text", {}).get("body", ""))[:4000])
+        elif kind in ("interactive", "button"):
+            it = m.get("interactive") or {}
+            choice = (it.get("button_reply") or it.get("list_reply") or m.get("button") or {})
+            replies = orchestrator.handle(owner_id, "text", str(choice.get("title") or choice.get("text") or ""))
+        elif kind in ("image", "document"):
+            item = m.get(kind) or {}
+            mime = item.get("mime_type", "")
+            if kind == "document" and not (mime.startswith("image/") or mime == "application/pdf"):
+                replies = [orchestrator.say(owner_id, UNSUPPORTED, AGENT)]
+            else:
+                data, got_mime = download_media(item["id"])
+                replies = orchestrator.handle_photo(owner_id, data, mime or got_mime, item.get("caption", ""))
+        elif kind == "audio":
+            item = m.get("audio") or {}
+            data, got_mime = download_media(item["id"])
+            replies = orchestrator.handle_voice_note(owner_id, data, item.get("mime_type") or got_mime)
+        else:
+            db.audit(owner_id, AGENT, f"unsupported message type {kind}", "")
+            replies = [orchestrator.say(owner_id, UNSUPPORTED, AGENT)]
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError) as e:
+        db.audit(owner_id, AGENT, "could not fetch the photo or voice note", f"{type(e).__name__}: {e}"[:200])
+        replies = [orchestrator.say(owner_id, "That did not come through. Please send it again.", AGENT)]
+    for r in replies:
+        send_text(phone, r["text"])
+    return replies
+
+
+def process(payload):
+    """Handle every owner message in a webhook payload, in order."""
+    out = []
+    for m in incoming(payload):
+        try:
+            out += handle_message(m)
+        except Exception as e:  # one bad message must not stop the rest
+            db.audit(None, AGENT, "message failed", f"{type(e).__name__}: {e}"[:200])
+    return out
+
+
+_queue = queue.Queue()
+_worker = None
+_worker_lock = threading.Lock()
+
+
+def _work():
+    while True:
+        payload = _queue.get()
+        try:
+            process(payload)
+        finally:
+            _queue.task_done()
+
+
+def enqueue(payload):
+    """Called by the webhook: hand the payload to the worker thread and return at once."""
+    global _worker
+    with _worker_lock:
+        if _worker is None or not _worker.is_alive():
+            _worker = threading.Thread(target=_work, name="whatsapp-worker", daemon=True)
+            _worker.start()
+    _queue.put(payload)
+
+
+def wait_idle(timeout=10):
+    """Tests and the demo script: wait until queued messages are handled."""
+    end = time.time() + timeout
+    while _queue.unfinished_tasks and time.time() < end:
+        time.sleep(0.02)
+    return not _queue.unfinished_tasks
+
+
+if __name__ == "__main__":
+    import sys
+    s = status()
+    if not s["enabled"]:
+        print("WhatsApp is OFF. Missing in prototype/.env:", ", ".join(s["missing"]))
+        print("Setup steps: docs/WHATSAPP_SETUP.md")
+        raise SystemExit(1)
+    if len(sys.argv) < 2:
+        print("Usage: python -m billbo.whatsapp <your WhatsApp number with country code, e.g. 919876543210>")
+        raise SystemExit(1)
+    to = re.sub(r"\D", "", sys.argv[1])
+    c = config()
+    # A free text message only reaches someone who wrote in the last 24 hours, so the check uses the
+    # hello_world template that Meta adds to every test number.
+    try:
+        _transport("POST", f"{GRAPH}{c['version']}/{c['phone_number_id']}/messages",
+                   dict(_auth(), **{"Content-Type": "application/json"}),
+                   {"messaging_product": "whatsapp", "to": to, "type": "template",
+                    "template": {"name": "hello_world", "language": {"code": "en_US"}}})
+        ok = True
+    except urllib.error.HTTPError as e:
+        print("Meta answered", e.code, e.read()[:300].decode("utf-8", "replace"))
+        ok = False
+    except (urllib.error.URLError, OSError) as e:
+        print("Could not reach Meta:", e)
+        ok = False
+    if ok:
+        print("Sent. Check WhatsApp on", to, "- then reply to it with a bill photo or a voice note.")
+    else:
+        print("Meta refused the message. Check WHATSAPP_TOKEN (temporary tokens last 24 hours), "
+              "WHATSAPP_PHONE_NUMBER_ID, and that this number is added as a test recipient.")
+        raise SystemExit(2)

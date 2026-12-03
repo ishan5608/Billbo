@@ -38,9 +38,10 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 2. No AI arithmetic on tax. Numbers come from `rules/rule_cards.json` through `prototype/billbo/rules.py`.
 3. Anything that leaves the chat needs the owner's approval (for example supplier reminders are drafted, the owner forwards them).
 4. Free-plan owners still get safety warnings (e-way limit, notice deadline); only the convenience features are held back.
-5. Standard library only in the prototype, so it runs with plain Python and no installs.
-6. Synthetic data only.
+5. Standard library only in the prototype, so it runs with plain Python and no installs (WhatsApp, Gemini and Lyzr are all called with `urllib`).
+6. Synthetic data only. On WhatsApp, only the team's own phones listed in `WHATSAPP_NUMBERS` are answered.
 7. AI is optional and checked. With no `LYZR_API_KEY` (or `BILLBO_AI=off`) Billbo runs on its own rules. Every Lyzr answer goes through `billbo/lyzr.py` checks: JSON validated, rewrites keep exactly the same numbers, summaries invent none, and anything doubtful goes to the owner or the accountant. Tests use a fake Lyzr and must never call the real one.
+8. Photos and voice notes are only *copied* to text (Gemini, `billbo/media.py`); the Lyzr agents and the rule engine then treat that text like a typed bill or message. Gemini never fills in fields or numbers. Tests use fake Gemini and fake Meta.
 
 ## Working agreement with Ishan
 - Commit changes on your own as the project is refined; don't wait to be asked. Push them too, so the GitHub repo stays current.
@@ -50,18 +51,23 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 ## How to check your work
 ```
 cd prototype
-python -m unittest discover -s tests      # 33 tests must pass (no network, no Lyzr credits used)
+python -m unittest discover -s tests      # 56 tests must pass (no network, no credits used)
 python -m billbo.lyzr                      # optional: checks the real Lyzr connection if prototype/.env has a key
+python -m billbo.media bill.jpg            # optional: checks photo / voice-note reading if GEMINI_API_KEY is set
+python -m billbo.whatsapp 9198XXXXXXXX     # optional: sends Meta's hello_world to a linked phone
 python run.py --reset                      # then click through the demo script on the home page
 ```
 Check both light and dark themes after any change to `prototype/web/`.
 
 ## What is simulated in the prototype
-- Bill photos and voice notes are samples from `prototype/data/samples.json`. Bills and notices pasted as text (OCR, typed or voice transcript) are read for real by the Lyzr agents when a key is set. Sending an actual photo through Lyzr's API is not done yet: its docs don't describe image upload. Photos can be tried in the Lyzr Playground.
-- The chat stands in for WhatsApp; the GST portal is a mock.
+- Real WhatsApp (Cloud API test number), real bill/notice photos (also PDF bills) and real voice notes all work when their keys are in `prototype/.env`: see `docs/WHATSAPP_SETUP.md`. Lyzr's API takes text only, so Gemini copies the photo's text or transcribes the voice note first, and the Lyzr agents read that text.
+- The sample buttons in the web chat (`prototype/data/samples.json`) stay for a demo with no keys or no internet. The web chat also has real photo-upload and voice-record buttons.
+- The GST portal is a mock. Nothing is filed.
 - Hindi and Kannada replies in `prototype/billbo/i18n.py` cover only the most common messages and need a native speaker's review.
 
 ## Open items
+- Fill in `prototype/.env`: `GEMINI_API_KEY` and the `WHATSAPP_*` settings (steps in `docs/WHATSAPP_SETUP.md`), then try a real bill photo, a notice photo and a Hindi or Kannada voice note from a phone. The live services have only been tested against fakes so far.
+- `GEMINI_MODEL` defaults to `gemini-3.8-flash`; if Google answers 404, set it to a current Flash model name.
 - The HackCulture form is not confirmed as filled and saved. Paste from `SUBMISSION.md`, upload `Billbo_Deck.pdf`, save before 20 Nov.
 - Keep GitHub up to date: push new local commits, and add https://github.com/ishan5608/Billbo to the form's links field.
 - Field interviews (3 owners, 1 accountant) to replace target numbers with real ones: prices, hours saved, clients per accountant.
@@ -74,7 +80,6 @@ Check both light and dark themes after any change to `prototype/web/`.
 - Lyzr Responsible AI guardrail policies are not set up (none existed in the account); the safety checks live in code.
 
 ## Next build steps (from PLAN.md)
-1. Connect the orchestrator to a WhatsApp Cloud API test number.
-2. Real bill photos and speech into the Lyzr Intake agent (text bills already work).
-3. Extend rule cards; accountant review of every card.
-4. Field test and a 3-minute demo video.
+1. ~~WhatsApp Cloud API test number~~ and ~~real bill photos and speech~~: built (Dec 2026); needs the live keys and a phone test.
+2. Extend rule cards; accountant review of every card.
+3. Field test and a 3-minute demo video (record it on real WhatsApp, with the web chat as backup).

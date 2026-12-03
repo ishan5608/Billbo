@@ -63,3 +63,5 @@ textarea { width:100%; box-sizing:border-box; resize:vertical; }
 .samples button:hover { border-color:var(--green); }
 @media (max-width: 860px) { .chatwrap { grid-template-columns:1fr; height:auto; } .phone { height:70vh; }
   .g3, .g4, .g2 { grid-template-columns:1fr; } }
+label.btnlike { display:inline-block; background:var(--green); color:var(--on-green); border-radius:10px; padding:4px 10px; font-size:13px; font-weight:600; cursor:pointer; margin-right:6px; }
+label.btnlike:hover { filter:brightness(1.08); }
