@@ -60,6 +60,7 @@ class LyzrWorkflowTests(unittest.TestCase):
     def setUp(self):
         self._env = {k: os.environ.get(k) for k in ("BILLBO_AI", "LYZR_API_KEY")}
         os.environ["BILLBO_AI"], os.environ["LYZR_API_KEY"] = "on", "test-key"
+        self._env_file, lyzr.ENV_FILE = lyzr.ENV_FILE, Path(tempfile.mkdtemp()) / "none.env"  # never the real .env
         self.fake, lyzr._transport = FakeLyzr(), None
         lyzr._transport = self.fake
         self._sleep = lyzr.time.sleep
@@ -67,6 +68,7 @@ class LyzrWorkflowTests(unittest.TestCase):
         db.reset()
 
     def tearDown(self):
+        lyzr.ENV_FILE = self._env_file
         lyzr._transport, lyzr.time.sleep = lyzr._http_post, self._sleep
         for k, v in self._env.items():
             if v is None:

@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 .env
 *.db
+live_check.log
+docs/samples/voice_test.wav

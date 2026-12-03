@@ -21,7 +21,7 @@ GitHub: https://github.com/ishan5608/Billbo (public; renamed by Ishan, the local
 | `docs/PLAN.md` | Week-by-week plan, roles, risks |
 | `prototype/` | Working prototype (run `python run.py`, open http://127.0.0.1:8000) |
 | `rules/rule_cards.json` | Every limit, due date, GST rate, price and notice explanation |
-| `lyzr/AGENTS.md` | The seven AI agents on Lyzr Agent Studio: IDs, models, exact instructions, test results |
+| `lyzr/AGENTS.md` | The eight AI agents on Lyzr Agent Studio: IDs, models, exact instructions, test results |
 | `prototype/billbo/lyzr.py` | Lyzr client plus the checks every AI answer must pass |
 | `demo/` | Small command-line demo of the rule engine |
 
@@ -31,7 +31,8 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 - Name Billbo; palette "Ledger green" (cream `#FAF6EE`, ink `#1E2B25`, green `#1F7A5A`, amber `#F2B441`), with a matching dark theme.
 - Business model: Free for owners; Accountant plan at a target of Rs 99 per client per month (main revenue); Billbo Plus for owners at a target of Rs 149 per month. First town: Mangaluru.
 - Six agents: Intake, Ledger, ITC Guard, Dispatch, Returns & Deadlines, Notice Helper, plus an orchestrator.
-- AI runs on Lyzr Agent Studio (the team got $100 of Lyzr credits on being shortlisted). Seven Lyzr agents: Router, Intake, Notice Helper, Supplier Reminder, Returns Explainer, Reply Writer, and a manager Orchestrator. Models: gpt-6-sol for Intake, Notice Helper and Orchestrator; gpt-6-luna (about a twentieth of the per-token cost) for the rest. The code calls the specialists directly; the manager agent is for demos inside Lyzr Studio.
+- AI runs on Lyzr Agent Studio (the team got $100 of Lyzr credits on being shortlisted). Eight Lyzr agents: Router, Intake, Notice Helper, Photo Reader, Supplier Reminder, Returns Explainer, Reply Writer, and a manager Orchestrator. **Anthropic models only** (decided 4 Dec): Claude Sonnet 5.5 for Intake, Router, Notice Helper, Photo Reader and Orchestrator; Claude Haiku 5.5 for Reply Writer, Supplier Reminder and Returns Explainer. The code calls the specialists directly; the manager agent is for demos inside Lyzr Studio.
+- Speech-to-text for voice notes: Hugging Face Inference, `openai/whisper-large-v3` (Lyzr's voice agents only handle live calls).
 
 ## Rules the code must keep
 1. Prepare, never file. No agent code may write to `filings` or generate a real e-way bill; only a person on the mock portal does. A test enforces this.
@@ -58,6 +59,8 @@ python -m billbo.media voice.ogg           # optional: checks speech-to-text (Hu
 python -m billbo.whatsapp 9198XXXXXXXX     # optional: sends Meta's hello_world to a linked phone
 python run.py --reset                      # then click through the demo script on the home page
 ```
+On Windows, double-click `prototype/check_live.bat` to test the real services in one go (Lyzr photo reading, Hugging Face voice, Lyzr text agents); it writes `prototype/live_check.log` (git-ignored).
+
 Check both light and dark themes after any change to `prototype/web/`.
 
 ## What is simulated in the prototype
@@ -68,7 +71,7 @@ Check both light and dark themes after any change to `prototype/web/`.
 
 ## Open items
 - The Billbo Photo Reader agent exists (`6b11e821a11436aa9a2633e5`) and read a sample bill photo exactly in the Playground. Confirm the API path once from the laptop: `python -m billbo.lyzr ../docs/samples/kaveri_bill.jpg`.
-- Billbo Intake now runs on Anthropic Claude Sonnet 5.5 in Lyzr Studio (changed on 4 Dec, not by the code); `lyzr/AGENTS.md` still lists the older models for the other agents.
+- The agents' playground checks in `lyzr/AGENTS.md` were run on the old OpenAI models. Re-run a few on the Anthropic models (Hinglish bill, Kannada dispatch, ASMT-10 notice, Kannada reply).
 - Add `HF_TOKEN` for voice notes (Hugging Face Whisper) and the `WHATSAPP_*` settings (`docs/WHATSAPP_SETUP.md`), then try a real bill photo, a notice photo and a Hindi or Kannada voice note from a phone. The live services have only been tested against fakes so far.
 - Whisper's Kannada is weaker than its Hindi and English. If Kannada voice notes come out poorly, AI4Bharat's Indic speech models are the next thing to try.
 - The HackCulture form is not confirmed as filled and saved. Paste from `SUBMISSION.md`, upload `Billbo_Deck.pdf`, save before 20 Nov.

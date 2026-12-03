@@ -37,19 +37,20 @@ because that is faster (about 2 to 5 seconds instead of about 20) and lets the c
 
 ## Models and cost
 
-Models were chosen by job. Lyzr charges model use at the provider's per-token rates, and on OpenAI's
-rate card GPT-6 Sol costs about 20 times GPT-6 Luna per token. So Sol is used only where accuracy on
-messy input matters most (reading bills and notices) and for the manager; everything else uses Luna.
+Anthropic models only (team decision, 4 Dec 2026). Claude Sonnet 5.5 where reading or judgement matters
+(Intake, Router, Notice Helper, Orchestrator, Photo Reader); Claude Haiku 5.5, the cheaper model, for writing
+from given facts (Reply Writer, Supplier Reminder, Returns Explainer). The playground checks below were run on
+the earlier OpenAI models, except the Photo Reader's; repeat them after any model change.
 
 | Agent | ID | Model |
 |---|---|---|
-| Billbo Orchestrator (manager) | `6b0f4ceaa2914051a8bc1987` | OpenAI gpt-6-sol |
-| Billbo Router | `6b0f4b8f71b8212fe93721fe` | OpenAI gpt-6-luna |
-| Billbo Intake | `6b0f4a09a2914051a8bc1949` | OpenAI gpt-6-sol |
-| Billbo Notice Helper | `6b0f4c0fa2914051a8bc196d` | OpenAI gpt-6-sol |
-| Billbo Supplier Reminder | `6b0f4c4fb64d05e5dd5c53e3` | OpenAI gpt-6-luna |
-| Billbo Returns Explainer | `6b0f4c6f7d3a05c7d3ac3bbb` | OpenAI gpt-6-luna |
-| Billbo Reply Writer | `6b0f4c2da2914051a8bc1971` | OpenAI gpt-6-luna |
+| Billbo Orchestrator (manager) | `6b0f4ceaa2914051a8bc1987` | Anthropic Claude Sonnet 5.5 |
+| Billbo Router | `6b0f4b8f71b8212fe93721fe` | Anthropic Claude Sonnet 5.5 |
+| Billbo Intake | `6b0f4a09a2914051a8bc1949` | Anthropic Claude Sonnet 5.5 |
+| Billbo Notice Helper | `6b0f4c0fa2914051a8bc196d` | Anthropic Claude Sonnet 5.5 |
+| Billbo Supplier Reminder | `6b0f4c4fb64d05e5dd5c53e3` | Anthropic Claude Haiku 5.5 |
+| Billbo Returns Explainer | `6b0f4c6f7d3a05c7d3ac3bbb` | Anthropic Claude Haiku 5.5 |
+| Billbo Reply Writer | `6b0f4c2da2914051a8bc1971` | Anthropic Claude Haiku 5.5 |
 | Billbo Photo Reader | `6b11e821a11436aa9a2633e5` | Anthropic Claude Sonnet 5.5 (reads images) |
 
 All agents: Memory on (Lyzr default, per session only; cross-session off). The code opens a fresh session

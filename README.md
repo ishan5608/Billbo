@@ -42,7 +42,7 @@ Then open http://127.0.0.1:8000. There are three screens:
 
 The home page has a 2-minute demo script. `python run.py --reset` reloads the demo data.
 
-**What is real:** the six agents, the orchestrator and its routing, the rule engine, credit matching, the Free / Plus plan limits, accountant billing, the audit trail, and (with a key) seven AI agents on Lyzr.
+**What is real:** the six agents, the orchestrator and its routing, the rule engine, credit matching, the Free / Plus plan limits, accountant billing, the audit trail, and (with a key) eight AI agents on Lyzr, all on Anthropic Claude models.
 **Also real, with keys in `prototype/.env`:** WhatsApp (Cloud API test number), bill and notice photos (and PDF bills), and voice notes in any language. Setup: [`docs/WHATSAPP_SETUP.md`](docs/WHATSAPP_SETUP.md).
 **What is simulated:** the GST portal (a mock with synthetic data). The sample bill and voice-note buttons stay for demos with no keys or no internet.
 
@@ -59,13 +59,14 @@ With AI on, the owner can write or speak in English, Hindi, Kannada or Hinglish,
 
 | Lyzr agent | Model | Job |
 |---|---|---|
-| Router | gpt-6-luna | Understands free-form messages in any of the four languages: intent, amount, buyer, vehicle |
-| Intake | gpt-6-sol | Reads a bill from OCR text, a typed note or a voice transcript into JSON; asks back when unsure |
-| Notice Helper | gpt-6-sol | Reads a GST notice, copies its dates and amounts, explains it in plain words |
-| Supplier Reminder | gpt-6-luna | Drafts a polite reminder for the owner to forward |
-| Returns Explainer | gpt-6-luna | Explains the month's draft return using only the rule engine's numbers |
-| Reply Writer | gpt-6-luna | Rewrites replies in Hindi or Kannada without changing a single number |
-| Orchestrator | gpt-6-sol | Lyzr manager agent that ties all six together, for demos inside Lyzr Studio |
+| Router | Claude Sonnet 5.5 | Understands free-form messages in any of the four languages: intent, amount, buyer, vehicle |
+| Intake | Claude Sonnet 5.5 | Reads a bill from a photo's copied text, a typed note or a voice transcript into JSON; asks back when unsure |
+| Notice Helper | Claude Sonnet 5.5 | Reads a GST notice, copies its dates and amounts, explains it in plain words |
+| Supplier Reminder | Claude Haiku 5.5 | Drafts a polite reminder for the owner to forward |
+| Returns Explainer | Claude Haiku 5.5 | Explains the month's draft return using only the rule engine's numbers |
+| Reply Writer | Claude Haiku 5.5 | Rewrites replies in Hindi or Kannada without changing a single number |
+| Orchestrator | Claude Sonnet 5.5 | Lyzr manager agent that ties the specialists together, for demos inside Lyzr Studio |
+| Photo Reader | Claude Sonnet 5.5 | Copies the text off bill and notice photos (and PDF bills) for the agents above |
 
 Tests (33, including the rule that no agent code can file a return; the AI tests use a fake Lyzr, so they cost no credits):
 

@@ -129,6 +129,7 @@ class ChannelTests(unittest.TestCase):
     def setUp(self):
         self._env = {k: os.environ.get(k) for k in ENV}
         os.environ.update(ENV)
+        self._env_file, lyzr.ENV_FILE = lyzr.ENV_FILE, Path(tempfile.mkdtemp()) / "none.env"  # never the real .env
         self.lyzr, self.gemini, self.meta = FakeLyzr(), FakeGemini(), FakeMeta()
         self.upload, self.stt = FakeUpload(), FakeSTT()
         self.lyzr.handlers["reader"] = lambda m: self.reader_answer
@@ -140,6 +141,7 @@ class ChannelTests(unittest.TestCase):
         db.reset()
 
     def tearDown(self):
+        lyzr.ENV_FILE = self._env_file
         lyzr._transport, media._transport, whatsapp._transport = lyzr._http_post, media._http_json, whatsapp._http
         lyzr._upload_transport, media._raw_transport = lyzr._http_upload, media._http_raw
         lyzr.time.sleep = self._sleep
