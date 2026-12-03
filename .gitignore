@@ -5,3 +5,4 @@ __pycache__/
 live_check.log
 docs/samples/voice_test.wav
 voice_setup.log
+tunnel.log

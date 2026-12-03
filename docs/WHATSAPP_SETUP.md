@@ -22,6 +22,8 @@ These alone also switch on the web chat's **Photo of a bill or notice** and **Re
 
 ## 2. Meta app and test number
 
+Meta first asks you to register as a developer, then to link a **business portfolio** (a free Meta Business account). A brand-new Facebook account must wait about an hour before it can create one.
+
 1. Go to https://developers.facebook.com → **My Apps** → **Create app**. Choose the **Connect with customers through WhatsApp** use case (type Business), name it "Billbo", and create it.
 2. In the app, open **WhatsApp → API Setup**. Meta gives you a test number. Copy into `prototype/.env`:
    - **Temporary access token** → `WHATSAPP_TOKEN=` (it lasts 24 hours; for the finale, make a permanent one, see step 6)
@@ -38,6 +40,8 @@ Check sending: `python -m billbo.whatsapp 919876543210`. Your phone gets Meta's 
 ## 3. A public address for the webhook
 
 Meta must reach the laptop over HTTPS. Use a free tunnel:
+
+**Easiest on Windows:** double-click `prototype\start_whatsapp.bat`. It installs cloudflared the first time, starts Billbo in a second window and opens the tunnel; the address is printed and saved in `prototype\tunnel.log`. Or by hand:
 
 ```
 cd prototype
