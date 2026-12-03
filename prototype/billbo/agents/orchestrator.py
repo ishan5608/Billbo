@@ -442,8 +442,10 @@ def supplier_reported(owner_id, bill_id):
 
 # ---------- real photos and voice notes (WhatsApp or the web chat's upload buttons) ----------
 
-MEDIA_OFF = ("I cannot read real photos or voice notes on this setup yet (GEMINI_API_KEY is not set). "
-             "Please type the bill, or paste the notice text, and I will take it from there.")
+PHOTO_OFF = ("I cannot read real photos on this setup yet (no photo reader is set up: the Lyzr Photo Reader "
+             "agent or GEMINI_API_KEY). Please type the bill, or paste the notice text, and I will take it from there.")
+VOICE_OFF = ("I cannot listen to voice notes on this setup yet (no speech-to-text is set up: GROQ_API_KEY, HF_TOKEN, "
+             "faster-whisper or GEMINI_API_KEY). Please type the message instead.")
 
 
 def _log_owner(owner_id, kind, label):
@@ -459,9 +461,9 @@ def handle_photo(owner_id, data, mime, caption=""):
     if not owner:
         raise ValueError("unknown owner")
     caption = (caption or "").strip()[:300]
-    if not media.enabled():
+    if not media.photos_enabled():
         _log_owner(owner_id, "bill", "Photo" + (f" ({caption})" if caption else ""))
-        return [say(owner_id, MEDIA_OFF, intake.AGENT)]
+        return [say(owner_id, PHOTO_OFF, intake.AGENT)]
     try:
         r = media.read_photo(data, mime)
     except media.MediaError as e:
@@ -469,6 +471,7 @@ def handle_photo(owner_id, data, mime, caption=""):
         db.audit(owner_id, intake.AGENT, "photo could not be read", str(e))
         return [say(owner_id, "I could not read that photo. Please send it again in good light, flat, with the "
                     "whole bill in the frame.", intake.AGENT)]
+    db.audit(owner_id, intake.AGENT, f"photo text copied by {r['by']}", f"{r['type']}: {r['text'][:80]}")
     text = r["text"] + (f"\nOwner's note with the photo: {caption}" if caption else "")
     if r["type"] == "other" or not r["text"].strip():
         _log_owner(owner_id, "bill", "Photo")
@@ -502,9 +505,9 @@ def handle_voice_note(owner_id, data, mime):
     owner = owner_row(owner_id)
     if not owner:
         raise ValueError("unknown owner")
-    if not media.enabled():
+    if not media.voice_enabled():
         _log_owner(owner_id, "voice", "Voice note")
-        return [say(owner_id, MEDIA_OFF, "Voice")]
+        return [say(owner_id, VOICE_OFF, "Voice")]
     try:
         transcript = media.transcribe(data, mime)
     except media.MediaError as e:
@@ -517,6 +520,7 @@ def handle_voice_note(owner_id, data, mime):
         return [say(owner_id, "I could not hear anything in that voice note. Please speak close to the phone "
                     "and send it again.", "Voice")]
     _log_owner(owner_id, "voice", "Voice note (transcript): " + transcript)
+    db.audit(owner_id, "Voice", f"voice note transcribed by {media.STATS['last_voice']}", transcript[:80])
     # Echo what was heard so the owner can catch a mishearing before anything is counted.
     heard = say(owner_id, f'I heard: "{transcript[:500]}"', "Voice", translate=False)
     return [heard] + handle(owner_id, "voice", transcript, log=False)

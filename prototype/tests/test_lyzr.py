@@ -25,13 +25,14 @@ class FakeLyzr:
     """Stands in for Lyzr: each agent is a function from the message to the answer text."""
 
     def __init__(self):
-        self.handlers, self.calls = {}, []
+        self.handlers, self.calls, self.bodies = {}, [], []
         self.ids = {a["id"]: k for k, a in lyzr.config()["agents"].items()}
 
     def __call__(self, url, headers, body):
         assert url.endswith("/v3/inference/chat/") and headers["x-api-key"] == "test-key"
         agent = self.ids[body["agent_id"]]
         self.calls.append((agent, body["message"]))
+        self.bodies.append(body)
         h = self.handlers.get(agent)
         if h is None:
             raise urllib.error.URLError("agent not faked")

@@ -47,7 +47,10 @@ def _setting(name, default=""):
 
 def config():
     data = json.loads(AGENTS_FILE.read_text(encoding="utf-8"))
-    return {"base_url": data["base_url"], "agents": data["agents"],
+    agents = data["agents"]
+    for key, a in agents.items():  # LYZR_AGENT_READER_ID=... in .env fills or replaces an agent's ID
+        a["id"] = _setting(f"LYZR_AGENT_{key.upper()}_ID", a.get("id", ""))
+    return {"base_url": data["base_url"], "agents": agents,
             "api_key": _setting("LYZR_API_KEY"), "user_id": _setting("LYZR_USER_ID", "billbo-prototype"),
             "off": _setting("BILLBO_AI", "on").lower() in ("off", "0", "false", "no")}
 
@@ -72,8 +75,16 @@ _transport = _http_post
 STATS = {"calls": 0, "failures": 0, "seconds": 0.0}
 
 
-def chat(agent, message, session_id=None):
-    """Send one message to a Billbo agent on Lyzr and return its text answer. Raises LyzrError."""
+def has_agent(agent):
+    try:
+        return enabled() and bool(config()["agents"].get(agent, {}).get("id"))
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+def chat(agent, message, session_id=None, assets=None):
+    """Send one message to a Billbo agent on Lyzr and return its text answer. Raises LyzrError.
+    assets: asset IDs from upload_asset() (bill or notice photos, PDFs) for the agent to look at."""
     c = config()
     if not c["api_key"] or c["off"]:
         raise LyzrError("Lyzr is not configured")
@@ -82,6 +93,8 @@ def chat(agent, message, session_id=None):
         raise LyzrError(f"unknown agent {agent!r}")
     body = {"user_id": c["user_id"], "agent_id": a["id"], "message": message,
             "session_id": session_id or f"{a['id']}-{uuid.uuid4().hex[:10]}"}
+    if assets:
+        body["assets"] = list(assets)
     headers = {"Content-Type": "application/json", "x-api-key": c["api_key"]}
     last = None
     for attempt in range(RETRIES + 1):
@@ -106,6 +119,73 @@ def chat(agent, message, session_id=None):
             STATS["failures"] += 1
         time.sleep(0.5 * (attempt + 1))
     raise last
+
+
+# ---------- photos and PDFs: Lyzr's multimodal chat ----------
+# Upload the file to POST /v3/assets/upload, then pass the returned asset ID in the chat's "assets" list.
+# Lyzr's docs do not show the upload's form field or answer, so the field is a setting
+# (LYZR_UPLOAD_FIELD, default "files") and the asset ID is looked for under the usual names.
+# `python -m billbo.lyzr photo.jpg` prints Lyzr's raw answer, to check both.
+
+_EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic",
+        "application/pdf": "pdf"}
+
+
+def _http_upload(url, headers, data):
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+_upload_transport = _http_upload  # tests replace this too
+
+
+def multipart(field, filename, mime, data):
+    boundary = "billbo" + uuid.uuid4().hex
+    head = (f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; filename="{filename}"\r\n'
+            f"Content-Type: {mime}\r\n\r\n").encode()
+    return head + data + f"\r\n--{boundary}--\r\n".encode(), f"multipart/form-data; boundary={boundary}"
+
+
+def find_asset_id(answer):
+    """The asset ID in an upload answer, wherever Lyzr puts it ({"asset_id"}, {"results": [{"id"}]}, ...)."""
+    if isinstance(answer, dict):
+        for k in ("asset_id", "assetId", "asset_ids", "id", "_id"):
+            v = answer.get(k)
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+            if isinstance(v, list) and v and isinstance(v[0], str):
+                return v[0]
+        answer = [v for v in answer.values() if isinstance(v, (dict, list))]
+    if isinstance(answer, list):
+        for item in answer:
+            found = find_asset_id(item)
+            if found:
+                return found
+    return None
+
+
+def upload_asset(data, mime):
+    """Upload a photo or PDF for an agent to look at. Returns the asset ID. Raises LyzrError."""
+    c = config()
+    if not c["api_key"] or c["off"]:
+        raise LyzrError("Lyzr is not configured")
+    body, ctype = multipart(_setting("LYZR_UPLOAD_FIELD", "files"), f"bill.{_EXT.get(mime, 'jpg')}", mime, data)
+    STATS["calls"] += 1
+    try:
+        ans = _upload_transport(c["base_url"].rstrip("/") + "/v3/assets/upload",
+                                {"Content-Type": ctype, "x-api-key": c["api_key"]}, body)
+    except urllib.error.HTTPError as e:
+        STATS["failures"] += 1
+        raise LyzrError(f"upload HTTP {e.code}")
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        STATS["failures"] += 1
+        raise LyzrError(f"upload {type(e).__name__}")
+    asset = find_asset_id(ans)
+    if not asset:
+        STATS["failures"] += 1
+        raise LyzrError("upload answer had no asset ID")
+    return asset
 
 
 # ---------- checking what comes back ----------
@@ -189,6 +269,34 @@ def status():
                                             for k, v in c["agents"].items()}, "stats": dict(STATS)}
 
 
+def _check_photo(path):
+    """python -m billbo.lyzr photo.jpg : upload a photo, show Lyzr's raw answer, then have the Photo Reader read it."""
+    import mimetypes
+    mime = mimetypes.guess_type(path)[0] or "image/jpeg"
+    raw = Path(path).read_bytes()
+    c = config()
+    body, ctype = multipart(_setting("LYZR_UPLOAD_FIELD", "files"), Path(path).name, mime, raw)
+    try:
+        ans = _upload_transport(c["base_url"].rstrip("/") + "/v3/assets/upload",
+                                {"Content-Type": ctype, "x-api-key": c["api_key"]}, body)
+    except urllib.error.HTTPError as e:
+        print("Upload refused:", e.code, e.read()[:400].decode("utf-8", "replace"))
+        print("If Lyzr says a field is missing, set LYZR_UPLOAD_FIELD=file in prototype/.env and try again.")
+        raise SystemExit(2)
+    print("Upload answer from Lyzr:", json.dumps(ans, ensure_ascii=False)[:600])
+    asset = find_asset_id(ans)
+    print("Asset ID found:", asset)
+    if not asset:
+        raise SystemExit(2)
+    if not c["agents"].get("reader", {}).get("id"):
+        print("The Billbo Photo Reader agent has no ID yet: create it (lyzr/AGENTS.md, section 8) and put its ID in "
+              "prototype/lyzr_agents.json or LYZR_AGENT_READER_ID in .env.")
+        raise SystemExit(1)
+    from .media import PHOTO_PROMPT
+    print("Photo Reader answered:\n" + chat("reader", PHOTO_PROMPT, assets=[asset]))
+    print("Photos through Lyzr are ON and working.")
+
+
 if __name__ == "__main__":
     import sys
     try:  # Windows consoles may not print Hindi or Kannada
@@ -198,6 +306,9 @@ if __name__ == "__main__":
     if not enabled():
         print("Lyzr is OFF. Put LYZR_API_KEY=... in prototype/.env (see .env.example), then run this again.")
         raise SystemExit(1)
+    if len(sys.argv) > 1:
+        _check_photo(sys.argv[1])
+        raise SystemExit(0)
     try:
         ans = chat("router", "kal 2 lakh ka maal Ram Traders Goa ja raha hai")
         print("Router answered:", ans)

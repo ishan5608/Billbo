@@ -8,6 +8,7 @@
     "notice": {"name": "Billbo Notice Helper", "id": "6b0f4c0fa2914051a8bc196d", "model": "gpt-6-sol"},
     "reminder": {"name": "Billbo Supplier Reminder", "id": "6b0f4c4fb64d05e5dd5c53e3", "model": "gpt-6-luna"},
     "returns": {"name": "Billbo Returns Explainer", "id": "6b0f4c6f7d3a05c7d3ac3bbb", "model": "gpt-6-luna"},
-    "writer": {"name": "Billbo Reply Writer", "id": "6b0f4c2da2914051a8bc1971", "model": "gpt-6-luna"}
+    "writer": {"name": "Billbo Reply Writer", "id": "6b0f4c2da2914051a8bc1971", "model": "gpt-6-luna"},
+    "reader": {"name": "Billbo Photo Reader", "id": "", "model": "gpt-6-sol"}
   }
 }

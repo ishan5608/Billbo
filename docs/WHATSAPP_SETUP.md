@@ -2,15 +2,23 @@
 
 About 20 minutes the first time. You get a Meta test number that the team's own phones (up to 5) can chat with. Billbo then answers on WhatsApp with the same agents as the web chat, and the web chat and accountant dashboard show the same conversation live.
 
-What you need: a Facebook account, a phone with WhatsApp, the laptop running Billbo, and a Gemini API key so real photos and voice notes can be read.
+What you need: a Facebook account, a phone with WhatsApp, the laptop running Billbo, the Lyzr key you already have, and a free Groq or Hugging Face key for voice notes.
 
-## 1. Gemini key (photos and voice notes)
+## 1. Photos and voice notes
 
-1. Go to https://aistudio.google.com, sign in, then **Get API key** → **Create API key**.
-2. In `prototype/.env` put `GEMINI_API_KEY=...`.
-3. Check it: `cd prototype` then `python -m billbo.media path/to/any_bill_photo.jpg`. It should print the bill's text. A voice note works the same way: `python -m billbo.media note.ogg`.
+**Photos (Lyzr).** With `LYZR_API_KEY` already in `prototype/.env`:
+1. In Lyzr Agent Studio, create the **Billbo Photo Reader** agent (settings in `lyzr/AGENTS.md`, section 8).
+2. Put its ID in `prototype/.env` as `LYZR_AGENT_READER_ID=...`.
+3. Check: `cd prototype` then `python -m billbo.lyzr path/to/bill.jpg`. It should print the bill's text.
 
-This step alone also switches on the web chat's **Photo of a bill or notice** and **Record voice note** buttons, which is the fallback if WhatsApp or the venue Wi-Fi fails on stage.
+**Voice notes (free Whisper).** Any one of these:
+- Groq: https://console.groq.com, then **API Keys** → **Create**. Put it in `GROQ_API_KEY=` (free, no card).
+- Hugging Face: https://huggingface.co/settings/tokens, create a **Read** token, put it in `HF_TOKEN=`.
+- Offline: `pip install faster-whisper`. No key; the first voice note downloads the model (about 500 MB).
+
+Check: `python -m billbo.media path/to/voice.ogg` (send yourself a WhatsApp voice note and save it, or record a .wav).
+
+These alone also switch on the web chat's **Photo of a bill or notice** and **Record voice note** buttons, the fallback if WhatsApp or the venue Wi-Fi fails on stage. A Gemini key (`GEMINI_API_KEY`) is optional: Billbo uses it only if Lyzr or Whisper cannot answer.
 
 ## 2. Meta app and test number
 
@@ -69,4 +77,4 @@ Open http://127.0.0.1:8000/chat on the laptop with the same owner selected: the 
 - Every webhook is checked against Meta's signature (`X-Hub-Signature-256`, using the app secret); forged calls are refused.
 - Only linked numbers are answered. Meta's retries of the same message are handled once.
 - Billbo only replies to the owner who wrote. Supplier reminders are still drafts the owner forwards.
-- Photos and voice notes: Gemini only copies the text or the spoken words. The Lyzr agents read that text, and the rule engine checks every number (GST rate, totals, GSTIN). Anything doubtful is asked back or sent to the accountant. Nothing is filed.
+- Photos and voice notes are only copied to text (the Lyzr Photo Reader; Whisper for voice). The Lyzr agents read that text, and the rule engine checks every number (GST rate, totals, GSTIN). Voice notes are echoed back to the owner before anything is counted. Anything doubtful is asked back or sent to the accountant. Nothing is filed.

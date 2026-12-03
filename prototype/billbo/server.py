@@ -226,8 +226,10 @@ def serve(port=8000, host="127.0.0.1"):
     httpd = ThreadingHTTPServer((host, port), Handler)
     print(f"Billbo prototype running: http://{host}:{port}  (Ctrl+C to stop)")
     print("  AI agents (Lyzr):      " + ("on" if lyzr.enabled() else "off"))
-    print("  Photos + voice notes:  " + ("on (" + media.config()["model"] + ")" if media.enabled() else
-                                         "off (add GEMINI_API_KEY to prototype/.env)"))
+    print("  Photos read by:        " + (", then ".join(media.photo_readers()) or
+                                         "nobody (set up the Lyzr Photo Reader or GEMINI_API_KEY)"))
+    print("  Voice notes heard by:  " + (", then ".join(media.voice_readers()) or
+                                         "nobody (add GROQ_API_KEY or HF_TOKEN to prototype/.env)"))
     w = whatsapp.status()
     print("  WhatsApp:              " + (f"on, webhook at /webhook/whatsapp, {w['numbers']} linked number(s)"
                                          if w["enabled"] else "off (missing " + ", ".join(w["missing"]) + ")"))

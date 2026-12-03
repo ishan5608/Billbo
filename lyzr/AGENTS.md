@@ -1,6 +1,6 @@
 # Billbo agents on Lyzr Agent Studio
 
-Seven agents live in Ishan's Lyzr Agent Studio account (studio.lyzr.ai → Agent Registry). This file is the
+Seven agents (eight with the Photo Reader, section 8) live in Ishan's Lyzr Agent Studio account (studio.lyzr.ai → Agent Registry). This file is the
 source of truth for how they are set up, so anyone can check them or rebuild them in another account.
 Agent IDs are also in `prototype/lyzr_agents.json`, which is what the code reads.
 
@@ -50,6 +50,7 @@ messy input matters most (reading bills and notices) and for the manager; everyt
 | Billbo Supplier Reminder | `6b0f4c4fb64d05e5dd5c53e3` | OpenAI gpt-6-luna |
 | Billbo Returns Explainer | `6b0f4c6f7d3a05c7d3ac3bbb` | OpenAI gpt-6-luna |
 | Billbo Reply Writer | `6b0f4c2da2914051a8bc1971` | OpenAI gpt-6-luna |
+| Billbo Photo Reader | *create it: section 8* | OpenAI gpt-6-sol (must see images) |
 
 All agents: Memory on (Lyzr default, per session only; cross-session off). The code opens a fresh session
 for every call, so one bill can never leak into the next. No tools, no knowledge base.
@@ -259,6 +260,38 @@ HARD RULES
 | Billbo Supplier Reminder | Call when a supplier has not reported invoices and credit is at risk. Send LANG, OWNER, SUPPLIER and ISSUES (invoice, GST amount, problem). It returns a polite message draft for the owner to forward himself. |
 | Billbo Returns Explainer | Call when the owner asks what they are signing or wants the month-end summary. Send LANG and SUMMARY (the rule engine JSON). It returns a short explanation that uses only the given numbers. |
 | Billbo Reply Writer | Call last when the owner writes in Hindi or Kannada. Send LANG (hi or kn) and MESSAGE (your final English reply). It returns the same reply in that language with every number, date and name unchanged. |
+
+## 8. Billbo Photo Reader (photos and PDF bills; added 4 Dec 2026)
+
+Create it in Agent Studio: **Create agent**, name `Billbo Photo Reader`, provider OpenAI, model `gpt-6-sol`
+(any model that can see images), temperature 0, no tools, no knowledge base, no memory. Then put its ID in
+`prototype/lyzr_agents.json` (`"reader"`) or `LYZR_AGENT_READER_ID` in `prototype/.env`.
+
+Agent role: `Copies the text off photos of bills and GST notices for Billbo.`
+
+Agent instructions:
+```
+You are the eyes of Billbo, an assistant for small Indian shops. You receive a photo or PDF of a bill or
+a notice as an attached file. Follow the instructions in the message exactly.
+Your only job is to copy what is printed. Never work out, total, round, correct or translate anything,
+never fill in a value you cannot see, and never add advice. Write [unclear] for anything you cannot read.
+Answer in plain text, never JSON.
+```
+
+How Billbo calls it (`prototype/billbo/media.py`): the photo is uploaded to `POST /v3/assets/upload`, then
+sent to `/v3/inference/chat/` with `"assets": ["<asset id>"]` and the copy prompt (`PHOTO_PROMPT`). Its
+answer starts with `TYPE: BILL`, `TYPE: NOTICE` or `TYPE: OTHER: ...`, then the copied text. That text goes
+to the Intake or Notice Helper agent exactly like a typed bill or notice, so every existing check still
+applies (the Notice Helper's explanation is checked against the copied numbers). If Lyzr cannot read the
+photo, Billbo falls back to Gemini (if set), and otherwise sends it to the accountant uncounted.
+
+Check it: `cd prototype` then `python -m billbo.lyzr path/to/bill.jpg`. It prints Lyzr's raw upload answer,
+the asset ID and the Photo Reader's text. Lyzr's docs do not show the upload's form field; Billbo sends
+`files` (change with `LYZR_UPLOAD_FIELD`).
+
+Voice notes do not go through Lyzr: its voice agents stream live calls (LiveKit / WebSocket), not recorded
+clips. Billbo uses free Whisper speech-to-text instead (Groq, Hugging Face, or offline on the laptop) and
+sends the transcript to the Router like a typed message.
 
 ## Playground checks done on 2 Dec 2026
 

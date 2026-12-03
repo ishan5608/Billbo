@@ -116,8 +116,10 @@ async function init() {
   $("#rec").onclick = () => rec ? stopRec() : startRec().catch(err => note("Microphone not available: " + err.message));
   try {
     const ai = await api("/api/ai");
-    note(ai.media.enabled ? `Photos and voice notes are read for real (${ai.media.model}).`
-      : "Real photos and voice notes need GEMINI_API_KEY in prototype/.env. Until then Billbo will say so in the chat.");
+    const names = { lyzr: "Lyzr", gemini: "Gemini", groq: "Groq Whisper", hf: "Hugging Face Whisper", local: "Whisper on this laptop" };
+    const list = a => a.map(x => names[x] || x).join(", then ");
+    note((ai.media.photos.length ? `Photos read by ${list(ai.media.photos)}. ` : "Photos: no reader set up yet (see prototype/.env.example). ") +
+         (ai.media.voice.length ? `Voice notes heard by ${list(ai.media.voice)}.` : "Voice notes: no speech-to-text set up yet."));
     if (ai.whatsapp.enabled) $("#mediaNote").insertAdjacentHTML("beforeend", ` WhatsApp is on: ${ai.whatsapp.numbers} linked number(s); their messages show up here too.`);
     $("#ai").innerHTML = ai.enabled
       ? `AI agents: <b>on</b> (Lyzr). Messages in English, Hindi, Kannada or Hinglish are understood; replies marked "· Lyzr" were written by an agent and checked by Billbo's rules.`

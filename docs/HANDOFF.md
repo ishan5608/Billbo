@@ -38,10 +38,10 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 2. No AI arithmetic on tax. Numbers come from `rules/rule_cards.json` through `prototype/billbo/rules.py`.
 3. Anything that leaves the chat needs the owner's approval (for example supplier reminders are drafted, the owner forwards them).
 4. Free-plan owners still get safety warnings (e-way limit, notice deadline); only the convenience features are held back.
-5. Standard library only in the prototype, so it runs with plain Python and no installs (WhatsApp, Gemini and Lyzr are all called with `urllib`).
+5. Standard library only in the prototype, so it runs with plain Python and no installs (WhatsApp, Lyzr, Groq, Hugging Face and Gemini are all called with `urllib`; offline Whisper is an optional install).
 6. Synthetic data only. On WhatsApp, only the team's own phones listed in `WHATSAPP_NUMBERS` are answered.
 7. AI is optional and checked. With no `LYZR_API_KEY` (or `BILLBO_AI=off`) Billbo runs on its own rules. Every Lyzr answer goes through `billbo/lyzr.py` checks: JSON validated, rewrites keep exactly the same numbers, summaries invent none, and anything doubtful goes to the owner or the accountant. Tests use a fake Lyzr and must never call the real one.
-8. Photos and voice notes are only *copied* to text (Gemini, `billbo/media.py`); the Lyzr agents and the rule engine then treat that text like a typed bill or message. Gemini never fills in fields or numbers. Tests use fake Gemini and fake Meta.
+8. Photos and voice notes are only *copied* to text (`billbo/media.py`): photos by the Lyzr Photo Reader agent (Gemini as fallback), voice notes by free Whisper (Groq, then Hugging Face, then offline faster-whisper, then Gemini). The Lyzr agents and the rule engine then treat that text like a typed bill or message. Nothing that copies text ever fills in fields or numbers. Tests use fakes for all of them and for Meta.
 
 ## Working agreement with Ishan
 - Commit changes on your own as the project is refined; don't wait to be asked. Push them too, so the GitHub repo stays current.
@@ -51,23 +51,25 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 ## How to check your work
 ```
 cd prototype
-python -m unittest discover -s tests      # 56 tests must pass (no network, no credits used)
+python -m unittest discover -s tests      # 62 tests must pass (no network, no credits used)
 python -m billbo.lyzr                      # optional: checks the real Lyzr connection if prototype/.env has a key
-python -m billbo.media bill.jpg            # optional: checks photo / voice-note reading if GEMINI_API_KEY is set
+python -m billbo.lyzr bill.jpg             # optional: checks Lyzr photo upload + the Photo Reader agent
+python -m billbo.media voice.ogg           # optional: checks speech-to-text (Groq / Hugging Face / offline)
 python -m billbo.whatsapp 9198XXXXXXXX     # optional: sends Meta's hello_world to a linked phone
 python run.py --reset                      # then click through the demo script on the home page
 ```
 Check both light and dark themes after any change to `prototype/web/`.
 
 ## What is simulated in the prototype
-- Real WhatsApp (Cloud API test number), real bill/notice photos (also PDF bills) and real voice notes all work when their keys are in `prototype/.env`: see `docs/WHATSAPP_SETUP.md`. Lyzr's API takes text only, so Gemini copies the photo's text or transcribes the voice note first, and the Lyzr agents read that text.
+- Real WhatsApp (Cloud API test number), real bill/notice photos (also PDF bills) and real voice notes all work when their keys are in `prototype/.env`: see `docs/WHATSAPP_SETUP.md`. Photos go to Lyzr as assets (multimodal chat, `/v3/assets/upload`) and the Photo Reader agent copies their text; voice notes are transcribed by free Whisper, because Lyzr's voice agents only stream live calls.
 - The sample buttons in the web chat (`prototype/data/samples.json`) stay for a demo with no keys or no internet. The web chat also has real photo-upload and voice-record buttons.
 - The GST portal is a mock. Nothing is filed.
 - Hindi and Kannada replies in `prototype/billbo/i18n.py` cover only the most common messages and need a native speaker's review.
 
 ## Open items
-- Fill in `prototype/.env`: `GEMINI_API_KEY` and the `WHATSAPP_*` settings (steps in `docs/WHATSAPP_SETUP.md`), then try a real bill photo, a notice photo and a Hindi or Kannada voice note from a phone. The live services have only been tested against fakes so far.
-- `GEMINI_MODEL` defaults to `gemini-3.8-flash`; if Google answers 404, set it to a current Flash model name.
+- Create the Billbo Photo Reader agent in Lyzr Studio (`lyzr/AGENTS.md`, section 8), put its ID in `.env`, and run `python -m billbo.lyzr bill.jpg`. Lyzr's docs don't show the upload's form field: Billbo sends `files`; if Lyzr refuses, set `LYZR_UPLOAD_FIELD=file`.
+- Add `GROQ_API_KEY` (or `HF_TOKEN`) for voice notes and the `WHATSAPP_*` settings (`docs/WHATSAPP_SETUP.md`), then try a real bill photo, a notice photo and a Hindi or Kannada voice note from a phone. The live services have only been tested against fakes so far.
+- Whisper's Kannada is weaker than its Hindi and English. If Kannada voice notes come out poorly, AI4Bharat's Indic speech models are the next thing to try.
 - The HackCulture form is not confirmed as filled and saved. Paste from `SUBMISSION.md`, upload `Billbo_Deck.pdf`, save before 20 Nov.
 - Keep GitHub up to date: push new local commits, and add https://github.com/ishan5608/Billbo to the form's links field.
 - Field interviews (3 owners, 1 accountant) to replace target numbers with real ones: prices, hours saved, clients per accountant.

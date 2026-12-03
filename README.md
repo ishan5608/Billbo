@@ -94,7 +94,7 @@ Owner (WhatsApp: photo / voice / text)
 WhatsApp Cloud API webhook ──► /webhook/whatsapp (signature checked, linked numbers only)
         │
    Orchestrator ──► Lyzr Router (any language) ──► Reply Writer (Hindi / Kannada)
-   ├── Intake Agent ──► Gemini copies photo text / transcribes voice ──► Lyzr Intake
+   ├── Intake Agent ──► Lyzr Photo Reader (photos) / Whisper (voice) ──► Lyzr Intake
    ├── Ledger Agent ──► PostgreSQL (registers, audit log)
    ├── ITC Guard ─────► Mock GST portal (GSTR-2B / IMS sandbox)
    ├── Dispatch Agent ► Mock e-way bill sandbox
