@@ -88,6 +88,6 @@ Open http://127.0.0.1:8000/chat on the laptop with the same owner selected: the 
 - Brand-new Facebook account: Meta refused to create the business portfolio for about an hour.
 - Cloudflare quick tunnel hung on the campus network: use `start_whatsapp_backup.bat`.
 - The tunnel must forward to `127.0.0.1:8000`, not `localhost:8000` (on Windows `localhost` can mean IPv6 `::1`, and Billbo listens on IPv4 only; the symptom is "no tunnel").
-- Webhook verified and `messages` subscribed, but a message from a verified test phone never arrived: Meta delivers only dashboard test webhooks while the app is **unpublished**. Publishing needs a privacy policy URL.
+- Webhook verified and `messages` subscribed, but a message from a verified test phone never arrived: Meta delivers only dashboard test webhooks while the app is **unpublished**. Publishing needs a privacy policy URL: https://github.com/ishan5608/Billbo/blob/main/docs/PRIVACY.md (App settings > Basic).
 - Meta then asked to confirm the developer account ("unusual activity"); only the account owner can do that.
 - The temporary access token lasts 24 hours; make a permanent one (step 6) before the demo.
