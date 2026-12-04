@@ -41,7 +41,7 @@ Check sending: `python -m billbo.whatsapp 919876543210`. Your phone gets Meta's 
 
 Meta must reach the laptop over HTTPS. Use a free tunnel:
 
-**Easiest on Windows:** double-click `prototype\start_whatsapp.bat`. It installs cloudflared the first time, starts Billbo in a second window and opens the tunnel; the address is printed and saved in `prototype\tunnel.log`. Or by hand:
+**Easiest on Windows:** double-click `prototype\start_whatsapp.bat`. If its Cloudflare tunnel hangs at "Requesting new quick Tunnel" (it did on the NITK network, 4 Dec), close it and double-click `prototype\start_whatsapp_backup.bat` instead: it uses localhost.run over Windows' built-in SSH and prints an `https://….lhr.life` address. Each run gives a new address, so update Meta's callback URL each time. It installs cloudflared the first time, starts Billbo in a second window and opens the tunnel; the address is printed and saved in `prototype\tunnel.log`. Or by hand:
 
 ```
 cd prototype
@@ -82,3 +82,12 @@ Open http://127.0.0.1:8000/chat on the laptop with the same owner selected: the 
 - Only linked numbers are answered. Meta's retries of the same message are handled once.
 - Billbo only replies to the owner who wrote. Supplier reminders are still drafts the owner forwards.
 - Photos and voice notes are only copied to text (the Lyzr Photo Reader; Whisper for voice). The Lyzr agents read that text, and the rule engine checks every number (GST rate, totals, GSTIN). Voice notes are echoed back to the owner before anything is counted. Anything doubtful is asked back or sent to the accountant. Nothing is filed.
+
+## Things that went wrong on 4 Dec (and the fixes)
+
+- Brand-new Facebook account: Meta refused to create the business portfolio for about an hour.
+- Cloudflare quick tunnel hung on the campus network: use `start_whatsapp_backup.bat`.
+- The tunnel must forward to `127.0.0.1:8000`, not `localhost:8000` (on Windows `localhost` can mean IPv6 `::1`, and Billbo listens on IPv4 only; the symptom is "no tunnel").
+- Webhook verified and `messages` subscribed, but a message from a verified test phone never arrived: Meta delivers only dashboard test webhooks while the app is **unpublished**. Publishing needs a privacy policy URL.
+- Meta then asked to confirm the developer account ("unusual activity"); only the account owner can do that.
+- The temporary access token lasts 24 hours; make a permanent one (step 6) before the demo.
