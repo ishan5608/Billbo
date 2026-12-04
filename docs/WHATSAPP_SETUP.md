@@ -6,6 +6,8 @@ About 20 minutes the first time. You get a Meta test number that the team's own 
 
 ## 0. Twilio WhatsApp Sandbox (no business verification)
 
+**Needs an upgraded (paid) Twilio account.** A free trial account ("Try out WhatsApp", number +1 737 221 2163) delivers incoming messages to Billbo, but sends only Twilio's pre-made templates: free text through the API is refused (21654 "ContentSid Required") and a reply in the webhook answer is silently dropped (both tested on 5 Dec). After upgrading, use the classic Sandbox number below with `TWILIO_REPLY=api`. On a trial, the webhook is set in **Home → Send a WhatsApp message → Receive a message → Custom**.
+
 1. Sign up at https://www.twilio.com/try-twilio (free trial; verify your email and phone).
 2. Console → **Messaging → Try it out → Send a WhatsApp message**. It shows the sandbox number (+1 415 523 8886) and a code like `join some-words`. From every phone that will demo, send that exact text to the sandbox number on WhatsApp. (The join lasts 72 hours; send it again after that.)
 3. On the same page, **Sandbox settings → When a message comes in**: `https://satiable-drove-rubbed.ngrok-free.dev/webhook/twilio`, method **POST**. Save.
@@ -111,4 +113,5 @@ Open http://127.0.0.1:8000/chat on the laptop with the same owner selected: the 
 
 - Messages never reached the webhook although it was verified: the WhatsApp Business Account was not subscribed to the app. Fixed in Graph API Explorer with `POST /<WABA id>/subscribed_apps` → `{"success": true}`.
 - localhost.run free tunnels dropped after about 10 minutes and came back with a new address: switched to ngrok's fixed free domain (`start_whatsapp_ngrok.bat`).
+- Twilio trial account: incoming messages reached Billbo (signature checked, reply composed), but no reply was ever delivered, by API or by TwiML. Trial accounts only send Twilio templates.
 - Replies were accepted by Meta but never arrived. Meta's delivery report said `131031 Business Account locked`; WhatsApp Manager showed "Account restricted: verify your business". A new portfolio cannot send until business verification. Billbo now logs such reports in the audit log ("Meta could not deliver a reply"). Workaround: the Twilio route (section 0).

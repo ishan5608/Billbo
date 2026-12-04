@@ -8,8 +8,11 @@ usable yet (a new Meta business portfolio cannot send until the business is veri
 * The same WHATSAPP_NUMBERS list decides who Billbo serves; anyone else is ignored and logged.
 * Every webhook must carry a valid X-Twilio-Signature (HMAC-SHA1 with TWILIO_AUTH_TOKEN over the
   public URL plus the sorted form fields), so nobody else can post to it.
-* The webhook answers an empty TwiML at once; the shared worker thread does the slow part and sends
-  replies through Twilio's Messages API.
+* Replies go back INSIDE the webhook answer (TwiML <Message>) when Billbo finishes within about
+  12 seconds (Twilio waits 15). A Twilio trial account refuses free text sent through the Messages
+  API (error 21654 "ContentSid Required") but delivers webhook replies. A slower answer is kept and
+  delivered with the reply to the owner's next message (they are told to send "ok"). With
+  TWILIO_REPLY=api (a paid account) replies go through the Messages API instead.
 
 Settings (prototype/.env): TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM (the sandbox
 number, default whatsapp:+14155238886), TWILIO_WEBHOOK_URL (optional: the exact public URL set in
@@ -22,6 +25,7 @@ import hashlib
 import hmac
 import json
 import re
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -36,12 +40,18 @@ MAX_TEXT = 1500            # Twilio caps a WhatsApp body at 1600 characters
 MAX_MEDIA = whatsapp.MAX_MEDIA
 AGENT = "WhatsApp (Twilio)"
 EMPTY_TWIML = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>'
+TWIML_BUDGET = 12          # seconds; Twilio gives a webhook 15
+STILL_WORKING = ("Working on it. Send 'ok' in a minute and I will reply with the answer.")
+_pending = {}              # phone -> replies that missed their webhook answer
+_pending_lock = threading.Lock()
+_phone_locks = {}
 
 
 def config():
     return {"sid": _setting("TWILIO_ACCOUNT_SID"), "token": _setting("TWILIO_AUTH_TOKEN"),
             "from": _setting("TWILIO_WHATSAPP_FROM", SANDBOX) or SANDBOX,
-            "url": _setting("TWILIO_WEBHOOK_URL"), "numbers": whatsapp.config()["numbers"]}
+            "url": _setting("TWILIO_WEBHOOK_URL"), "numbers": whatsapp.config()["numbers"],
+            "reply": "api" if _setting("TWILIO_REPLY").lower() == "api" else "twiml"}
 
 
 def enabled():
@@ -202,6 +212,63 @@ def process(fields):
 
 def enqueue(fields):
     whatsapp.enqueue(lambda: process(fields))
+
+
+def _escape(t):
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def twiml(texts):
+    parts = [t[i:i + MAX_TEXT] for t in texts for i in range(0, max(len(t), 1), MAX_TEXT)]
+    return ('<?xml version="1.0" encoding="UTF-8"?><Response>'
+            + "".join(f"<Message>{_escape(p)}</Message>" for p in parts) + "</Response>")
+
+
+def _keep(phone, text):
+    with _pending_lock:
+        _pending.setdefault(phone, []).append(text)
+
+
+def answer(fields, budget=None):
+    """The webhook in reply mode 'twiml': handle the message and return the TwiML to answer with.
+    Replies that are not ready within the budget are kept for the owner's next message."""
+    if config()["reply"] == "api":
+        enqueue(fields)
+        return EMPTY_TWIML
+    phone = re.sub(r"\D", "", fields.get("From", "").replace("whatsapp:", ""))
+    out, late = [], {"on": False}
+
+    def collect(to, text):
+        with _pending_lock:
+            if late["on"]:
+                _pending.setdefault(to, []).append(text)
+            else:
+                out.append(text)
+
+    def work():
+        with _phone_locks.setdefault(phone, threading.Lock()):  # one message at a time per phone
+            if fields.get("MessageStatus") in ("failed", "undelivered"):
+                process(fields)
+                return
+            for m in to_messages(fields):
+                try:
+                    whatsapp.handle_message(m, send=collect, fetch=download_media)
+                except Exception as e:
+                    db.audit(None, AGENT, "message failed", f"{type(e).__name__}: {e}"[:200])
+
+    t = threading.Thread(target=work, name="twilio-reply", daemon=True)
+    t.start()
+    t.join(TWIML_BUDGET if budget is None else budget)
+    with _pending_lock:
+        if t.is_alive():
+            late["on"] = True
+            ready = _pending.pop(phone, []) + out
+            out.clear()
+            ready.append(STILL_WORKING)
+            db.audit(config()["numbers"].get(phone), AGENT, "answer took too long; kept for the next message", "")
+        else:
+            ready = _pending.pop(phone, []) + out
+    return twiml(ready) if ready else EMPTY_TWIML
 
 
 if __name__ == "__main__":

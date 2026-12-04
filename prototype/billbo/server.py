@@ -217,8 +217,7 @@ class Handler(BaseHTTPRequestHandler):
         if not twilio_wa.signature_ok(url, fields, self.headers.get("X-Twilio-Signature", "")):
             db.audit(None, twilio_wa.AGENT, "webhook rejected: bad signature", url[:120])
             return self._send(403, "bad signature", "text/plain")
-        twilio_wa.enqueue(fields)  # answer Twilio at once; the worker thread does the slow part
-        return self._send(200, twilio_wa.EMPTY_TWIML, "text/xml")
+        return self._send(200, twilio_wa.answer(fields), "text/xml")  # replies ride on the answer
 
     def _media(self, oid, body):
         """A real photo or voice note from the web chat's upload and record buttons."""

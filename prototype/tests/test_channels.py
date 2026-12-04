@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.parse
@@ -158,7 +159,7 @@ ENV = {"BILLBO_AI": "on", "LYZR_API_KEY": "test-key", "LYZR_AGENT_READER_ID": "t
        "WHATSAPP_TOKEN": "test-token", "WHATSAPP_PHONE_NUMBER_ID": "PNID", "WHATSAPP_VERIFY_TOKEN": "verify-me",
        "WHATSAPP_APP_SECRET": SECRET, "WHATSAPP_NUMBERS": f"{RAMESH_PHONE}={RAMESH}, +{FATHIMA_PHONE}={FATHIMA}",
        "TWILIO_ACCOUNT_SID": "ACtest", "TWILIO_AUTH_TOKEN": "tw-token", "TWILIO_WHATSAPP_FROM": "",
-       "TWILIO_WEBHOOK_URL": ""}
+       "TWILIO_WEBHOOK_URL": "", "TWILIO_REPLY": ""}
 
 
 class ChannelTests(unittest.TestCase):
@@ -591,11 +592,44 @@ class ServerTests(ChannelTests.__base__):
                                                   "X-Twilio-Signature": sig, "Host": host,
                                                   "X-Forwarded-Proto": "https"}, "POST")
 
-    def test_twilio_webhook_end_to_end(self):
+    def test_twilio_replies_ride_on_the_webhook_answer(self):
+        # A Twilio trial account refuses free text through the API (21654), so replies go in the TwiML.
+        self.lyzr.handlers.update(intake=lambda m: KAVERI, router=route("due"))
+        code, body = self.post_twilio(tw("Kaveri bill", media=[("ME1", "image/jpeg")]))
+        self.assertEqual(code, 200)
+        self.assertIn("<Message>Saved. Kaveri Tools", body)
+        code, body = self.post_twilio(tw("due & <soon>"))
+        self.assertIn("GSTR-3B", body)
+        self.assertEqual(self.twilio.sent, [])  # nothing through the Messages API
+        self.assertEqual(self.post_twilio(tw("due"), token="forged")[0], 403)
+
+    def test_slow_answer_is_kept_for_the_next_message(self):
+        gate, real = threading.Event(), orch.handle
+        self.lyzr.handlers["router"] = route("due")
+
+        def slow(*a, **k):
+            gate.wait(5)
+            return real(*a, **k)
+        orch.handle = slow
+        try:
+            body = twilio_wa.answer(tw("due"), budget=0.2)
+            self.assertIn("Working on it", body)
+            self.assertNotIn("GSTR-3B", body)
+            orch.handle = real
+            gate.set()
+            time.sleep(1)
+        finally:
+            orch.handle = real
+        body = twilio_wa.answer(tw("ok"))
+        self.assertLess(body.index("GSTR-3B"), body.rindex("<Message>"))  # the late answer comes first
+        self.assertEqual(twilio_wa.twiml(["a < b & c"]),
+                         '<?xml version="1.0" encoding="UTF-8"?><Response><Message>a &lt; b &amp; c</Message></Response>')
+
+    def test_twilio_api_reply_mode_for_paid_accounts(self):
+        os.environ["TWILIO_REPLY"] = "api"
         self.lyzr.handlers.update(intake=lambda m: KAVERI, router=route("due"))
         code, body = self.post_twilio(tw(media=[("ME1", "image/jpeg")]))
-        self.assertEqual(code, 200)
-        self.assertIn("<Response>", body)
+        self.assertEqual((code, "<Message>" in body), (200, False))
         self.assertEqual(self.post_twilio(tw("due"))[0], 200)
         self.assertTrue(whatsapp.wait_idle(timeout=60))
         self.assertLess(self.twilio.texts().index("Saved. Kaveri Tools"), self.twilio.texts().index("GSTR-3B"))
