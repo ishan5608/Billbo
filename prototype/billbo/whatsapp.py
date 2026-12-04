@@ -160,8 +160,12 @@ def download_media(media_id):
 
 # ---------- handling one message ----------
 
-def handle_message(m):
-    """Handle one incoming WhatsApp message and send Billbo's replies. Returns the replies sent."""
+def handle_message(m, send=None, fetch=None):
+    """Handle one incoming WhatsApp message and send Billbo's replies. Returns the replies sent.
+
+    send(phone, text) and fetch(media_id) -> (bytes, mime) default to Meta's Graph API; the Twilio
+    route (twilio_wa.py) passes its own, so both routes share every rule below."""
+    send, fetch = send or send_text, fetch or download_media
     from .agents import orchestrator  # imported here: the orchestrator imports half of Billbo
     phone = re.sub(r"\D", "", str(m.get("from", "")))
     owner_id = config()["numbers"].get(phone)
@@ -184,11 +188,11 @@ def handle_message(m):
             if kind == "document" and not (mime.startswith("image/") or mime == "application/pdf"):
                 replies = [orchestrator.say(owner_id, UNSUPPORTED, AGENT)]
             else:
-                data, got_mime = download_media(item["id"])
+                data, got_mime = fetch(item["id"])
                 replies = orchestrator.handle_photo(owner_id, data, mime or got_mime, item.get("caption", ""))
         elif kind == "audio":
             item = m.get("audio") or {}
-            data, got_mime = download_media(item["id"])
+            data, got_mime = fetch(item["id"])
             replies = orchestrator.handle_voice_note(owner_id, data, item.get("mime_type") or got_mime)
         else:
             db.audit(owner_id, AGENT, f"unsupported message type {kind}", "")
@@ -197,12 +201,27 @@ def handle_message(m):
         db.audit(owner_id, AGENT, "could not fetch the photo or voice note", f"{type(e).__name__}: {e}"[:200])
         replies = [orchestrator.say(owner_id, "That did not come through. Please send it again.", AGENT)]
     for r in replies:
-        send_text(phone, r["text"])
+        send(phone, r["text"])
     return replies
+
+
+def failed_deliveries(payload):
+    """Meta's delivery reports that say a reply never reached the phone (e.g. 131031 account locked)."""
+    out = []
+    for entry in payload.get("entry") or []:
+        for change in entry.get("changes") or []:
+            for st in (change.get("value") or {}).get("statuses") or []:
+                if isinstance(st, dict) and st.get("status") == "failed":
+                    err = (st.get("errors") or [{}])[0] or {}
+                    out.append((re.sub(r"\D", "", str(st.get("recipient_id", ""))),
+                                f"{err.get('code', '?')} {err.get('title', '')}".strip()))
+    return out
 
 
 def process(payload):
     """Handle every owner message in a webhook payload, in order."""
+    for phone, why in failed_deliveries(payload):
+        db.audit(config()["numbers"].get(phone), AGENT, "Meta could not deliver a reply", why[:200])
     out = []
     for m in incoming(payload):
         try:
@@ -221,13 +240,14 @@ def _work():
     while True:
         payload = _queue.get()
         try:
-            process(payload)
+            payload() if callable(payload) else process(payload)
         finally:
             _queue.task_done()
 
 
 def enqueue(payload):
-    """Called by the webhook: hand the payload to the worker thread and return at once."""
+    """Called by a webhook: hand the payload (Meta JSON, or a ready job from the Twilio route) to the
+    worker thread and return at once. One worker keeps both routes' messages in order."""
     global _worker
     with _worker_lock:
         if _worker is None or not _worker.is_alive():

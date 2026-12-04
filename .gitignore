@@ -6,3 +6,5 @@ live_check.log
 docs/samples/voice_test.wav
 voice_setup.log
 tunnel.log
+ngrok.log
+ngrok.exe

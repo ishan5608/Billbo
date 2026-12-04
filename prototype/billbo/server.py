@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import db, lyzr, media, plans, rules, whatsapp
+from . import db, lyzr, media, plans, rules, twilio_wa, whatsapp
 from .agents import intake, itc_guard, ledger, orchestrator, returns
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -121,7 +121,7 @@ class Handler(BaseHTTPRequestHandler):
                 d = client_detail(oid)
                 return self._json(d) if d else self._json({"error": "unknown client"}, 404)
             if u.path == "/api/ai":
-                return self._json(dict(lyzr.status(), media=media.status(), whatsapp=whatsapp.status()))
+                return self._json(dict(lyzr.status(), media=media.status(), whatsapp=whatsapp.status(), twilio=twilio_wa.status()))
             if u.path == "/webhook/whatsapp":
                 challenge = whatsapp.verify(q)
                 if challenge is None:
@@ -145,6 +145,8 @@ class Handler(BaseHTTPRequestHandler):
             raw = self.rfile.read(n)
             if u.path == "/webhook/whatsapp":
                 return self._whatsapp(raw)
+            if u.path == "/webhook/twilio":
+                return self._twilio(raw)
             body = json.loads(raw or b"{}")
             oid = int(body.get("owner_id", 0) or 0)
             if u.path == "/api/media":
@@ -205,6 +207,19 @@ class Handler(BaseHTTPRequestHandler):
         whatsapp.enqueue(payload)  # answer Meta at once; the worker thread does the slow part
         return self._send(200, "ok", "text/plain")
 
+    def _twilio(self, raw):
+        if not twilio_wa.enabled():
+            return self._send(503, "Twilio WhatsApp is not configured", "text/plain")
+        fields = twilio_wa.parse_form(raw)
+        url = twilio_wa.config()["url"] or "{}://{}{}".format(
+            self.headers.get("X-Forwarded-Proto", "http").split(",")[0].strip(), self.headers.get("Host", ""),
+            self.path)
+        if not twilio_wa.signature_ok(url, fields, self.headers.get("X-Twilio-Signature", "")):
+            db.audit(None, twilio_wa.AGENT, "webhook rejected: bad signature", url[:120])
+            return self._send(403, "bad signature", "text/plain")
+        twilio_wa.enqueue(fields)  # answer Twilio at once; the worker thread does the slow part
+        return self._send(200, twilio_wa.EMPTY_TWIML, "text/xml")
+
     def _media(self, oid, body):
         """A real photo or voice note from the web chat's upload and record buttons."""
         kind = body.get("kind")
@@ -234,6 +249,9 @@ def serve(port=8000, host="127.0.0.1"):
     w = whatsapp.status()
     print("  WhatsApp:              " + (f"on, webhook at /webhook/whatsapp, {w['numbers']} linked number(s)"
                                          if w["enabled"] else "off (missing " + ", ".join(w["missing"]) + ")"))
+    t = twilio_wa.status()
+    print("  WhatsApp via Twilio:   " + (f"on, webhook at /webhook/twilio, {t['numbers']} linked number(s)"
+                                         if t["enabled"] else "off (missing " + ", ".join(t["missing"]) + ")"))
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

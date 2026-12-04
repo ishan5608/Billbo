@@ -11,13 +11,14 @@ import tempfile
 import threading
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
 os.environ.setdefault("BILLBO_DB", os.path.join(tempfile.mkdtemp(), "test.db"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from billbo import db, lyzr, media, server, whatsapp  # noqa: E402
+from billbo import db, lyzr, media, server, twilio_wa, whatsapp  # noqa: E402
 from billbo.agents import orchestrator as orch  # noqa: E402
 from test_lyzr import KAVERI, FakeLyzr, route  # noqa: E402
 
@@ -109,6 +110,39 @@ class FakeMeta:
         return " | ".join(t for p, t in self.sent if p == to)
 
 
+class FakeTwilio:
+    """Stands in for Twilio's REST API: media behind the account password, then a CDN redirect."""
+    MEDIA = "https://api.twilio.com/2010-04-01/Accounts/ACtest/Messages/MM1/Media/"
+
+    def __init__(self):
+        self.files = {"ME1": (JPEG, "image/jpeg"), "ME2": (OGG, "audio/ogg")}
+        self.sent, self.cdn_auth = [], []
+
+    def __call__(self, method, url, headers, form=None):
+        if url.startswith("https://cdn.example/"):
+            self.cdn_auth.append(headers.get("Authorization"))
+            return self.files[url.rsplit("/", 1)[1]][0]
+        assert headers["Authorization"] == "Basic " + base64.b64encode(b"ACtest:tw-token").decode()
+        if method == "POST" and url.endswith("/Accounts/ACtest/Messages.json"):
+            assert form["From"] == "whatsapp:+14155238886"
+            self.sent.append((form["To"].replace("whatsapp:+", ""), form["Body"]))
+            return {"sid": "SMout"}
+        if method == "GET" and url.startswith(self.MEDIA):
+            return ("redirect", "https://cdn.example/" + url.rsplit("/", 1)[1])
+        raise AssertionError(f"unexpected call {method} {url}")
+
+    def texts(self, to=RAMESH_PHONE):
+        return " | ".join(t for p, t in self.sent if p == to)
+
+
+def tw(body="", sender=RAMESH_PHONE, media=(), sid=None):
+    f = {"MessageSid": sid or "SM" + os.urandom(6).hex(), "AccountSid": "ACtest", "From": f"whatsapp:+{sender}",
+         "To": "whatsapp:+14155238886", "Body": body, "NumMedia": str(len(media)), "ProfileName": "Ramesh"}
+    for i, (mid, mime) in enumerate(media):
+        f[f"MediaUrl{i}"], f[f"MediaContentType{i}"] = FakeTwilio.MEDIA + mid, mime
+    return f
+
+
 def wa(msg_type, sender=RAMESH_PHONE, msg_id=None, **content):
     m = {"from": sender, "id": msg_id or f"wamid.{os.urandom(6).hex()}", "timestamp": "1764800000",
          "type": msg_type}
@@ -122,7 +156,9 @@ ENV = {"BILLBO_AI": "on", "LYZR_API_KEY": "test-key", "LYZR_AGENT_READER_ID": "t
        "GROQ_API_KEY": "test-groq", "HF_TOKEN": "test-hf", "GEMINI_API_KEY": "test-gemini", "BILLBO_MEDIA_AI": "on",
        "BILLBO_STT": "", "LYZR_UPLOAD_FIELD": "files",
        "WHATSAPP_TOKEN": "test-token", "WHATSAPP_PHONE_NUMBER_ID": "PNID", "WHATSAPP_VERIFY_TOKEN": "verify-me",
-       "WHATSAPP_APP_SECRET": SECRET, "WHATSAPP_NUMBERS": f"{RAMESH_PHONE}={RAMESH}, +{FATHIMA_PHONE}={FATHIMA}"}
+       "WHATSAPP_APP_SECRET": SECRET, "WHATSAPP_NUMBERS": f"{RAMESH_PHONE}={RAMESH}, +{FATHIMA_PHONE}={FATHIMA}",
+       "TWILIO_ACCOUNT_SID": "ACtest", "TWILIO_AUTH_TOKEN": "tw-token", "TWILIO_WHATSAPP_FROM": "",
+       "TWILIO_WEBHOOK_URL": ""}
 
 
 class ChannelTests(unittest.TestCase):
@@ -131,6 +167,7 @@ class ChannelTests(unittest.TestCase):
         os.environ.update(ENV)
         self._env_file, lyzr.ENV_FILE = lyzr.ENV_FILE, Path(tempfile.mkdtemp()) / "none.env"  # never the real .env
         self.lyzr, self.gemini, self.meta = FakeLyzr(), FakeGemini(), FakeMeta()
+        self.twilio = twilio_wa._transport = FakeTwilio()
         self.upload, self.stt = FakeUpload(), FakeSTT()
         self.lyzr.handlers["reader"] = lambda m: self.reader_answer
         self.reader_answer = BILL_OCR
@@ -145,6 +182,7 @@ class ChannelTests(unittest.TestCase):
     def tearDown(self):
         lyzr.ENV_FILE = self._env_file
         lyzr._transport, media._transport, whatsapp._transport = lyzr._http_post, media._http_json, whatsapp._http
+        twilio_wa._transport = twilio_wa._http
         lyzr._upload_transport, media._raw_transport = lyzr._http_upload, media._http_raw
         media._local_whisper_installed = self._local
         lyzr.time.sleep = self._sleep
@@ -414,6 +452,60 @@ class ChannelTests(unittest.TestCase):
         self.assertEqual(whatsapp.verify(ok), "42")
         self.assertIsNone(whatsapp.verify(dict(ok, **{"hub.verify_token": "wrong"})))
 
+    def test_meta_delivery_failure_is_logged(self):
+        locked = {"entry": [{"changes": [{"value": {"statuses": [{
+            "id": "wamid.out", "status": "failed", "recipient_id": RAMESH_PHONE,
+            "errors": [{"code": 131031, "title": "Business Account locked"}]}]}}]}]}
+        self.assertEqual(whatsapp.process(locked), [])
+        a = db.one("SELECT * FROM audit WHERE action='Meta could not deliver a reply'")
+        self.assertEqual((a["owner_id"], a["detail"]), (RAMESH, "131031 Business Account locked"))
+
+    # ---------- WhatsApp through Twilio ----------
+
+    def test_twilio_text_photo_and_voice_get_the_same_answers(self):
+        self.lyzr.handlers.update(intake=lambda m: KAVERI, router=route("due"))
+        twilio_wa.process(tw("Kaveri bill", media=[("ME1", "image/jpeg")]))
+        twilio_wa.process(tw(media=[("ME2", "audio/ogg")]))
+        twilio_wa.process(tw("due"))
+        sent = self.twilio.texts()
+        self.assertIn("Saved. Kaveri Tools, ₹11,800", sent)
+        self.assertIn("I heard:", sent)
+        self.assertIn("GSTR-3B", sent)
+        self.assertEqual(self.meta.sent, [])  # replies go back the way the message came
+        self.assertEqual(self.twilio.cdn_auth, [None, None])  # the Twilio password never goes to the CDN
+        self.assertEqual(self.lyzr.calls[1][0], "intake")
+        self.assertIn("Owner's note with the photo: Kaveri bill", self.lyzr.calls[1][1])
+
+    def test_twilio_unknown_number_retry_and_unsupported(self):
+        twilio_wa.process(tw("due", sender=STRANGER))
+        self.assertEqual(self.twilio.sent, [])
+        f = tw("hello")
+        twilio_wa.process(f)
+        twilio_wa.process(f)  # Twilio retried the same message
+        self.assertEqual(len(self.twilio.sent), 1)
+        twilio_wa.process(tw(media=[("ME9", "application/zip")]))
+        self.assertIn("I can read bill photos", self.twilio.texts())
+        twilio_wa.process({"MessageStatus": "undelivered", "To": f"whatsapp:+{RAMESH_PHONE}",
+                           "ErrorCode": "63016", "MessageSid": "SMx"})
+        self.assertTrue(db.one("SELECT 1 FROM audit WHERE action='Twilio could not deliver a reply'"))
+
+    def test_twilio_long_reply_is_split(self):
+        twilio_wa.send_text(RAMESH_PHONE, "y" * 3200)
+        self.assertEqual([len(t) for _, t in self.twilio.sent], [1500, 1500, 200])
+
+    def test_twilio_signature(self):
+        url, f = "https://example.ngrok-free.dev/webhook/twilio", tw("due")
+        good = twilio_wa.expected_signature(url, f, "tw-token")
+        self.assertTrue(twilio_wa.signature_ok(url, f, good))
+        self.assertFalse(twilio_wa.signature_ok(url, dict(f, Body="pay"), good))
+        self.assertFalse(twilio_wa.signature_ok(url + "x", f, good))
+        self.assertFalse(twilio_wa.signature_ok(url, f, ""))
+        # Twilio's own documented example
+        doc = {"CallSid": "CA1234567890ABCDE", "Caller": "+12349013030", "Digits": "1234", "From": "+12349013030",
+               "To": "+18005551212"}
+        self.assertEqual(twilio_wa.expected_signature("https://mycompany.com/myapp.php?foo=1&bar=2", doc,
+                                                      "12345"), "0/KCTR6DLpKmkAf8muzZqo1nDgQ=")
+
 
 class ServerTests(ChannelTests.__base__):
     """The real HTTP server on a free port: Meta's webhook calls and the web chat's upload button."""
@@ -492,12 +584,33 @@ class ServerTests(ChannelTests.__base__):
         bad = json.dumps({"owner_id": RAMESH, "kind": "photo", "data": "not base64!"}).encode()
         self.assertEqual(self.call("/api/media", bad, {"Content-Type": "application/json"}, "POST")[0], 400)
 
+    def post_twilio(self, fields, token="tw-token", host="demo.ngrok-free.dev"):
+        raw = urllib.parse.urlencode(fields).encode()
+        sig = twilio_wa.expected_signature(f"https://{host}/webhook/twilio", fields, token)
+        return self.call("/webhook/twilio", raw, {"Content-Type": "application/x-www-form-urlencoded",
+                                                  "X-Twilio-Signature": sig, "Host": host,
+                                                  "X-Forwarded-Proto": "https"}, "POST")
+
+    def test_twilio_webhook_end_to_end(self):
+        self.lyzr.handlers.update(intake=lambda m: KAVERI, router=route("due"))
+        code, body = self.post_twilio(tw(media=[("ME1", "image/jpeg")]))
+        self.assertEqual(code, 200)
+        self.assertIn("<Response>", body)
+        self.assertEqual(self.post_twilio(tw("due"))[0], 200)
+        self.assertTrue(whatsapp.wait_idle(timeout=60))
+        self.assertLess(self.twilio.texts().index("Saved. Kaveri Tools"), self.twilio.texts().index("GSTR-3B"))
+        before = len(self.twilio.sent)
+        self.assertEqual(self.post_twilio(tw("due"), token="forged")[0], 403)
+        whatsapp.wait_idle(timeout=60)
+        self.assertEqual(len(self.twilio.sent), before)
+
     def test_status_shows_all_three_channels(self):
         s = json.loads(self.call("/api/ai")[1])
         self.assertTrue(s["enabled"] and s["whatsapp"]["enabled"])
         self.assertEqual(s["media"]["photos"], ["lyzr", "gemini"])
         self.assertEqual(s["media"]["voice"][:2], ["hf", "groq"])
         self.assertEqual(s["whatsapp"]["numbers"], 2)
+        self.assertTrue(s["twilio"]["enabled"])
 
 
 if __name__ == "__main__":

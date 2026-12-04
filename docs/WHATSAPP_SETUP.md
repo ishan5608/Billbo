@@ -2,7 +2,20 @@
 
 About 20 minutes the first time. You get a Meta test number that the team's own phones (up to 5) can chat with. Billbo then answers on WhatsApp with the same agents as the web chat, and the web chat and accountant dashboard show the same conversation live.
 
-What you need: a Facebook account, a phone with WhatsApp, the laptop running Billbo, the Lyzr key you already have, and a free Groq or Hugging Face key for voice notes.
+> **For the demo, use the Twilio route (section 0).** A brand-new Meta business portfolio can receive messages but cannot send any until the business is verified (error 131031 "Business Account locked", 5 Dec). Twilio's WhatsApp Sandbox needs no business verification. Billbo runs both routes side by side with the same rules; sections 1 to 6 are the Meta route.
+
+## 0. Twilio WhatsApp Sandbox (no business verification)
+
+1. Sign up at https://www.twilio.com/try-twilio (free trial; verify your email and phone).
+2. Console → **Messaging → Try it out → Send a WhatsApp message**. It shows the sandbox number (+1 415 523 8886) and a code like `join some-words`. From every phone that will demo, send that exact text to the sandbox number on WhatsApp. (The join lasts 72 hours; send it again after that.)
+3. On the same page, **Sandbox settings → When a message comes in**: `https://satiable-drove-rubbed.ngrok-free.dev/webhook/twilio`, method **POST**. Save.
+4. In `prototype/.env`: `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` from the Console home page (Account Info). `WHATSAPP_NUMBERS` already lists which phones Billbo serves.
+5. Double-click `prototype\start_whatsapp_ngrok.bat` (close an old Billbo window first so the new settings load). The Billbo window should say `WhatsApp via Twilio: on`.
+6. Check sending: `python -m billbo.twilio_wa 919876543210`, then message the sandbox number `due`.
+
+Every Twilio webhook is checked against `X-Twilio-Signature` (the auth token signs the URL and fields). If a real message is refused with "bad signature" in the audit log, set `TWILIO_WEBHOOK_URL` to the exact URL from step 3.
+
+What you need for the Meta route: a Facebook account, a phone with WhatsApp, the laptop running Billbo, the Lyzr key you already have, and a free Groq or Hugging Face key for voice notes.
 
 ## 1. Photos and voice notes
 
@@ -39,7 +52,9 @@ Check sending: `python -m billbo.whatsapp 919876543210`. Your phone gets Meta's 
 
 ## 3. A public address for the webhook
 
-Meta must reach the laptop over HTTPS. Use a free tunnel:
+Meta must reach the laptop over HTTPS. **Best: ngrok's free fixed domain** (the address never changes, so Meta and Twilio are set up once): sign up at dashboard.ngrok.com, put `NGROK_AUTHTOKEN` and `NGROK_DOMAIN` (from dashboard → Domains) in `prototype/.env`, and double-click `prototype\start_whatsapp_ngrok.bat`. It installs ngrok, starts Billbo and opens the tunnel. Requests can be inspected at http://127.0.0.1:4040.
+
+Other free tunnels (their address changes every run):
 
 **Easiest on Windows:** double-click `prototype\start_whatsapp.bat`. If its Cloudflare tunnel hangs at "Requesting new quick Tunnel" (it did on the NITK network, 4 Dec), close it and double-click `prototype\start_whatsapp_backup.bat` instead: it uses localhost.run over Windows' built-in SSH and prints an `https://….lhr.life` address. Each run gives a new address, so update Meta's callback URL each time. It installs cloudflared the first time, starts Billbo in a second window and opens the tunnel; the address is printed and saved in `prototype\tunnel.log`. Or by hand:
 
@@ -91,3 +106,9 @@ Open http://127.0.0.1:8000/chat on the laptop with the same owner selected: the 
 - Webhook verified and `messages` subscribed, but a message from a verified test phone never arrived: Meta delivers only dashboard test webhooks while the app is **unpublished**. Publishing needs a privacy policy URL: https://github.com/ishan5608/Billbo/blob/main/docs/PRIVACY.md (App settings > Basic).
 - Meta then asked to confirm the developer account ("unusual activity"); only the account owner can do that.
 - The temporary access token lasts 24 hours; make a permanent one (step 6) before the demo.
+
+## Things that went wrong on 5 Dec (and the fixes)
+
+- Messages never reached the webhook although it was verified: the WhatsApp Business Account was not subscribed to the app. Fixed in Graph API Explorer with `POST /<WABA id>/subscribed_apps` → `{"success": true}`.
+- localhost.run free tunnels dropped after about 10 minutes and came back with a new address: switched to ngrok's fixed free domain (`start_whatsapp_ngrok.bat`).
+- Replies were accepted by Meta but never arrived. Meta's delivery report said `131031 Business Account locked`; WhatsApp Manager showed "Account restricted: verify your business". A new portfolio cannot send until business verification. Billbo now logs such reports in the audit log ("Meta could not deliver a reply"). Workaround: the Twilio route (section 0).
