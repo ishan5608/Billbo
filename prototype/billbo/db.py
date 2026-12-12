@@ -3,7 +3,9 @@ import json
 import os
 import sqlite3
 import threading
+import calendar
 import time
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -120,6 +122,19 @@ def welcome(name):
             "paperwork ready. I prepare, you or your accountant file.")
 
 
+def demo_period(today=None):
+    """The month whose returns fall due this month (the due dates Billbo shows are this month's).
+    The seed's bills are moved into it, so the demo always reads as one consistent month."""
+    first = (today or date.today()).replace(day=1)
+    return first - timedelta(days=1)  # last day of the previous month
+
+
+def _in_period(iso, period_end):
+    """Keep the seed bill's day of the month, in the demo period's month."""
+    day = min(int(iso[8:10]), calendar.monthrange(period_end.year, period_end.month)[1])
+    return period_end.replace(day=day).isoformat()
+
+
 def reset():
     """Drop the demo data (not sign-ins or linked phones) and load the seed: synthetic businesses only."""
     with _lock:
@@ -128,7 +143,8 @@ def reset():
             c.execute(f"DELETE FROM {t}")
         c.commit()
     seed = json.loads((ROOT / "data" / "seed.json").read_text(encoding="utf-8"))
-    run("INSERT INTO meta(key,value) VALUES('period',?)", (seed["period"],))
+    period_end = demo_period()
+    run("INSERT INTO meta(key,value) VALUES('period',?)", (period_end.strftime("%B %Y"),))
     firms = []
     for a in seed["accountants"]:
         firms.append(run("INSERT INTO accountants(name,person,city,phone,email) VALUES(?,?,?,?,?)",
@@ -153,7 +169,7 @@ def reset():
         owner_gstin = seed["owners"][b.get("owner", 0)]["gstin"]
         run("INSERT INTO bills(owner_id,direction,party,party_gstin,invoice,date,taxable,gst,route,status,"
             "confidence,problems,ts,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (oid, b["direction"], b["party"], b["party_gstin"], b["invoice"], b["date"], b["taxable"],
+            (oid, b["direction"], b["party"], b["party_gstin"], b["invoice"], _in_period(b["date"], period_end), b["taxable"],
              b["gst"], "intra" if owner_gstin[:2] == b["party_gstin"][:2] else "inter",
              b.get("status", "posted"), 0.99, json.dumps(b.get("problems", [])), now(), b.get("source", "seed")))
     for oid in ids:

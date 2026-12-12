@@ -56,7 +56,7 @@ def facts(owner, deep=False):
     for b in waiting:
         lines.append(f"  REVIEW: {b['party']} {b['invoice']} {inr(b['taxable'] + b['gst'])}: "
                      + "; ".join(json.loads(b["problems"] or "[]")))
-    lines.append("DUE DATES THIS MONTH:")
+    lines.append(f"DUE DATES THIS MONTH (for the {s['period']} returns):")
     for d in rules.deadlines():
         n = abs(d["days_left"])
         days = f"{n} day" + ("" if n == 1 else "s")

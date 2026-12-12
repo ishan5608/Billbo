@@ -40,6 +40,15 @@ class AdvisorTests(unittest.TestCase):
             else:
                 os.environ[k] = v
 
+    def test_demo_month_matches_the_due_dates(self):
+        from datetime import date
+        self.assertEqual(db.demo_period(date(2026, 12, 12)), date(2026, 11, 30))
+        self.assertEqual(db.demo_period(date(2027, 1, 3)), date(2026, 12, 31))
+        period = db.meta("period")
+        months = {b["date"][:7] for b in db.rows("SELECT date FROM bills")}
+        self.assertEqual(len(months), 1)  # every seed bill sits in the demo month
+        self.assertEqual(date.fromisoformat(next(iter(months)) + "-01").strftime("%B %Y"), period)
+
     def test_ultra_is_a_priced_plan(self):
         self.assertEqual(rules.value("PRICE-ULTRA"), 399)
         anil = orch.owner_row(ANIL)

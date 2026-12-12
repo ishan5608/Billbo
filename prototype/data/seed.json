@@ -1,5 +1,5 @@
 {
-  "period": "October 2026",
+  "period": "previous month (set when the demo data is loaded, see db.demo_period)",
   "owners": [
     {
       "name": "Ramesh",
