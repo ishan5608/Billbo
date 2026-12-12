@@ -530,6 +530,37 @@ class ChannelTests(unittest.TestCase):
         self.assertEqual(twilio_wa.expected_signature("https://mycompany.com/myapp.php?foo=1&bar=2", doc,
                                                       "12345"), "0/KCTR6DLpKmkAf8muzZqo1nDgQ=")
 
+    def test_short_typed_notice_naming_its_form_is_read_at_once(self):
+        self.lyzr.handlers["router"] = route("notice")
+        self.lyzr.handlers["notice"] = lambda m: {
+            "is_gst_notice": True, "form": "ASMT-10", "issue_date": None, "reply_by": None,
+            "amount_demanded": None, "plain_meaning": "The officer wants to check your October return.",
+            "papers_needed": []}
+        dialog360.process(wa("text", text={"body": "GST notice aaya hai, FORM GST ASMT-10, October return, "
+                                                   "30 din mein reply. Kya karu?"}))
+        out = self.d360.sent[0][1]
+        self.assertNotIn("Please send the notice", out)
+        self.assertIn("ASMT-10", out)
+        self.assertEqual(self.lyzr.agents_called(), ["router", "notice"])
+
+    def test_after_asking_for_the_notice_the_next_message_is_the_notice(self):
+        self.lyzr.handlers["router"] = route("notice")
+        self.lyzr.handlers["notice"] = lambda m: {
+            "is_gst_notice": True, "form": "DRC-01", "issue_date": None, "reply_by": None,
+            "amount_demanded": None, "plain_meaning": "A demand notice.", "papers_needed": []}
+        dialog360.process(wa("text", text={"body": "notice aaya hai"}))
+        self.assertIn("Please send the notice", self.d360.sent[0][1])
+        self.assertEqual(db.get_pending(RAMESH), {"type": "notice_text"})
+        dialog360.process(wa("text", text={"body": "Form GST DRC-01, summary of show cause notice, tax 12000"}))
+        self.assertIn("DRC-01", self.d360.sent[1][1])
+        self.assertIsNone(db.get_pending(RAMESH))
+        # a short reply after the question is routed as usual and the question is dropped
+        dialog360.process(wa("text", text={"body": "notice aaya hai"}))
+        self.lyzr.handlers["router"] = route("due")
+        dialog360.process(wa("text", text={"body": "due"}))
+        self.assertIn("GSTR-3B", self.d360.sent[3][1])
+        self.assertIsNone(db.get_pending(RAMESH))
+
     # ---------- WhatsApp through the 360dialog sandbox ----------
 
     def test_360dialog_text_gets_one_combined_message(self):

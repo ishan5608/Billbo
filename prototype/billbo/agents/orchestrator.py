@@ -20,6 +20,8 @@ def owner_row(owner_id):
 
 _ENGLISH_RUN = re.compile(r"[A-Za-z]{2,}(?:[ ,]+[A-Za-z']{2,}){3,}")
 AI = " \u00b7 Lyzr"  # shown after the agent name in the chat when a Lyzr agent did the work
+# A typed message that names a GST notice form is the notice itself, however short (ASMT-10, DRC-01, ...).
+NOTICE_FORM = re.compile(r"\b(ASMT|DRC|REG|RFD|ADT|CMP|GSTR)[-\s]?\d{1,2}[A-Z]?\b", re.I)
 
 
 def _in_owner_language(owner_id, text, agent):
@@ -210,6 +212,11 @@ def _resolve_pending(owner, text):
             db.audit(oid, intake.AGENT, "owner confirmed unclear field", bill["invoice"])
             return _post_bill(owner, bill)
         return None
+    if state["type"] == "notice_text":
+        db.set_pending(oid, None)  # asked once; anything short is routed as usual
+        if len(text.strip()) >= 20:
+            return [_notice_text(owner, text)]
+        return None
     if state["type"] == "vehicle":
         vehicle = find_vehicle(text)
         if vehicle:
@@ -343,7 +350,8 @@ def _on_text_ai(owner, text):
     if intent == "summary":
         return [_summary(owner)]
     if intent == "notice":
-        if len(text) < 120:
+        if len(text) < 120 and not NOTICE_FORM.search(text):
+            db.set_pending(oid, {"type": "notice_text"})  # the next message is the notice's text
             return [say(oid, "Please send the notice: a photo, or type what is written on it. I will explain it "
                         "and alert your accountant.", notice.AGENT)]
         return [_notice_text(owner, text)]
