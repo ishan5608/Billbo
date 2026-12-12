@@ -116,7 +116,16 @@ def unknown_numbers(answer, *sources):
 
 # ---------- answering ----------
 
+def plain(text):
+    """Chat apps show markdown as raw symbols: drop **bold**, __bold__, # headings and backticks."""
+    text = re.sub(r"(\*\*|__)(.+?)\1", r"\2", text)
+    text = re.sub(r"(?m)^\s{0,3}#{1,6}\s*", "", text)
+    return text.replace("`", "").strip()
+
+
 def _ask(agent, owner, question, mode, lang, fact_text):
+    if mode == "question" and GREETING.match(question):
+        mode = "greeting (reply warmly in at most two short sentences, with the one most useful fact)"
     msg = (f"MODE: {mode}\nREPLY IN: {LANGS.get(lang, 'English')}\n\nFACTS (computed by Billbo's code; the only "
            f"figures you may use):\n{fact_text}\n\nOWNER'S MESSAGE:\n{question}")
     answer = lyzr.chat(agent, msg)
@@ -131,7 +140,7 @@ def _ask(agent, owner, question, mode, lang, fact_text):
         raise FigureError("figures not in facts: " + ", ".join(bad)[:80])
     if answer.strip().upper().startswith("ESCALATE"):
         raise Escalate(answer.split(":", 1)[1].strip() if ":" in answer else "")
-    return answer.strip()
+    return plain(answer)
 
 
 class Escalate(Exception):

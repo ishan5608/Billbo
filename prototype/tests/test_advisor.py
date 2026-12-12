@@ -71,9 +71,10 @@ class AdvisorTests(unittest.TestCase):
         self.assertIn("Billbo Assistant", replies[0]["agent"])
 
     def test_greeting_is_answered_not_a_menu(self):
-        self.fake.handlers.update(router=route("help"), assistant=lambda m: "Namaskara Ramesh! Send me a bill any time.")
-        replies = orch.handle(RAMESH, "text", "hello there")
-        self.assertIn("Namaskara", texts(replies))
+        self.fake.handlers.update(router=route("help"), assistant=lambda m: "Namaskara Ramesh! **Send me a bill** any time.")
+        replies = orch.handle(RAMESH, "text", "thanks!")
+        self.assertEqual(texts(replies), "Namaskara Ramesh! Send me a bill any time.")  # markdown removed for chat apps
+        self.assertIn("MODE: greeting", self.fake.calls[-1][1])  # asked to keep it short
 
     def test_invented_figure_is_retried_then_passed_to_the_accountant(self):
         self.fake.handlers.update(router=route("other"), assistant=lambda m: "You will save 73,519 rupees this year.")
