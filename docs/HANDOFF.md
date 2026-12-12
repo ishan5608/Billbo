@@ -2,7 +2,16 @@
 
 Read this first if you are picking the project up (a teammate, or an AI assistant on any model).
 
-## STATUS (12 Dec 2026)
+## STATUS (12 Dec 2026, evening): the Billbo workspace
+Billbo is now a multi-user working environment, not a demo page (built 12 Dec for the 14 Dec target). Open http://127.0.0.1:8000 and sign in:
+- **Sign-in:** pick an account or create a business or firm account. It's a local demo, so there are no passwords, but every `/api/v2` call is checked: an owner sees only their own business, and an accountant only their own clients.
+- **Owner workspace (`/app`):** this month's GST as a ledger, chat with Billbo (text, photos and PDFs, voice), bills (add, correct, remove; checked and audited), customers and suppliers (filled automatically from bills), input credit, returns and documents, CSV exports, business details, accountant and plan.
+- **Accountant workspace (`/firm`):** clients sorted, a review queue across clients, client detail (bills, chat, credit, documents, activity), messages to a client that also reach their Telegram, notices and drafts, billing, adding clients.
+- **Hands-free linking:** "Connect Telegram" or "Connect WhatsApp" gives a one-time code inside a t.me or wa.me link, and the bot links the phone with no `.env` editing. Links and sign-ins survive a demo reset.
+- **Seed:** two firms (Suresh Rao & Associates; Meera Shetty & Co.) and seven synthetic businesses with bills and GSTR-2B data. On a laptop with an old `billbo.db`, use "Reset the demo data" on the sign-in page once.
+- **Code:** `billbo/workspace.py` (accounts, access, data entry, linking) and `billbo/webapi.py` (the `/api/v2` routes), plus `web/ui.css`, `web/ui.js`, `index.html`, `app.html` and `firm.html`. The old demo is at `/classic/chat`. 107 tests.
+
+## Earlier status (12 Dec 2026)
 **Telegram is Billbo's main chat platform** (Ishan's decision, 12 Dec, after live tests: text, bill photos, PDF bills, notices and voice notes all work; clear English voice notes transcribe well). It is on `main`. WhatsApp through the 360dialog Sandbox stays as a second, text-only channel.
 
 | Branch | What |
@@ -57,6 +66,8 @@ GitHub: https://github.com/ishan5608/Billbo (public; renamed by Ishan, the local
 | `prototype/billbo/dialog360.py` | 360dialog Sandbox route (text only, 25-message budget, secret webhook path) |
 | `prototype/billbo/twilio_wa.py` | Twilio WhatsApp route (reply modes `twiml` / `api`) |
 | `prototype/billbo/telegram.py` | Telegram bot, the main chat channel (long polling, no tunnel) |
+| `prototype/billbo/workspace.py`, `webapi.py` | The multi-user workspace: accounts, access checks, data entry, phone linking, `/api/v2` |
+| `prototype/web/app.html`, `firm.html`, `index.html`, `ui.css`, `ui.js` | Owner workspace, accountant workspace, sign-in, shared design and chat |
 | `demo/` | Small command-line demo of the rule engine |
 
 The claude.ai project "T4B" holds copies of the plan and submission text.
@@ -89,7 +100,7 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 ## How to check your work
 ```
 cd prototype
-python -m unittest discover -s tests      # 93 tests on main (no network, no credits)
+python -m unittest discover -s tests      # 107 tests on main (no network, no credits)
 python -m billbo.lyzr                      # optional: checks the real Lyzr connection
 python -m billbo.dialog360                 # optional: 360dialog status and sandbox messages used
 python -m billbo.telegram                  # optional: checks the Telegram bot token
