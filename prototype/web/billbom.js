@@ -15,7 +15,7 @@ const Billbom = (() => {
   let el, btn, imgs, say, win, info = { mood: "ready", line: "", points: [], ultra: false, messages: [] };
   let look = { ver: "", mood: "" }, open = false, working = 0, flash = null, flashTimer = 0;
   let pos = { x: -1, y: -1 }, parked = 0, wanderTimer = 0, moodTimer = 0, chatTimer = 0, last = 0, busy = false;
-  let opts = {}, flip = 0;
+  let opts = {}, flip = 0, near = 0;
 
   const calm = () => reduceMotion();
   const mobile = () => innerWidth <= 900;
@@ -50,6 +50,7 @@ const Billbom = (() => {
     x = Math.max(4, Math.min(innerWidth - s - 4, x)); y = Math.max(4, Math.min(innerHeight - s - 4, y));
     const dx = x - pos.x;
     el.classList.toggle("glide", !!glide && !calm());
+    if (glide) setTimeout(() => { if (pos.x === x && pos.y === y) el.classList.remove("glide"); }, 2700);
     if (glide && !calm() && Math.abs(dx) > 30) { el.dataset.lean = dx > 0 ? "r" : "l"; setTimeout(() => { delete el.dataset.lean; }, 2400); }
     pos = { x, y };
     el.style.setProperty("--s", s + "px");
@@ -68,9 +69,16 @@ const Billbom = (() => {
   function wander() {
     clearTimeout(wanderTimer);
     wanderTimer = setTimeout(wander, 11000 + Math.random() * 9000);
-    if (open || calm() || document.hidden || Date.now() < parked || el.matches(":hover") || el.contains(document.activeElement)) return;
+    if (open || calm() || document.hidden || Date.now() < parked || Date.now() < near || el.matches(":hover") || el.contains(document.activeElement)) return;
     const p = perches().sort(() => Math.random() - .5).find(([x, y]) => Math.hypot(x - pos.x, y - pos.y) > 140);
     if (p) place(p[0], p[1], true);
+  }
+  function hold() {  // the pointer is coming for Billbom: stop where it is, mid-glide or not
+    near = Date.now() + 5000;
+    if (!el.classList.contains("glide")) return;
+    const m = new DOMMatrix(getComputedStyle(el).transform);
+    el.classList.remove("glide"); pos = { x: m.m41, y: m.m42 };
+    el.style.transform = `translate3d(${Math.round(m.m41)}px, ${Math.round(m.m42)}px, 0)`; sayPlace();
   }
   function home() {
     let saved = null; try { saved = JSON.parse(sessionStorage.getItem(POS_KEY) || "null"); } catch (e) {}
@@ -230,6 +238,12 @@ const Billbom = (() => {
     btn.addEventListener("focus", () => { if (!open) showSay(); });
     btn.addEventListener("blur", () => el.classList.remove("talk"));
     draggable();
+    addEventListener("pointermove", e => {
+      if (open) return;
+      const r = el.getBoundingClientRect();
+      if (Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < 190) hold();
+    }, { passive: true });
+    btn.addEventListener("pointerdown", hold);
     render(); home(); refresh();
     document.addEventListener("billbo:working", () => { working++; render(); });
     document.addEventListener("billbo:done", () => { working = Math.max(0, working - 1); flashMood("happy", 2600); refresh(); });
