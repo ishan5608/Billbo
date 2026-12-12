@@ -106,7 +106,7 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 ## How to check your work
 ```
 cd prototype
-python -m unittest discover -s tests      # 107 tests on main (no network, no credits)
+python -m unittest discover -s tests      # 118 tests on main (no network, no credits)
 python -m billbo.lyzr                      # optional: checks the real Lyzr connection
 python -m billbo.dialog360                 # optional: 360dialog status and sandbox messages used
 python -m billbo.telegram                  # optional: checks the Telegram bot token
