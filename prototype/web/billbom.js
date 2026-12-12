@@ -1,25 +1,24 @@
 // Billbom: Billbo's Master Accountant as a mascot that floats around the owner's workspace.
 //
-// Two looks (web/mascot): v1 while Billbom is idle and only shows the mood of the books; v2 while it is
-// active: chatting in its window, or working on a message from the main chat. Four moods, one creature each:
-// ready = lobster, thinking = octopus, happy = sea turtle, alert = pufferfish. The mood comes from
+// Billbom is one living octopus (web/octopus.js, Ishan's single-rig design, 13 Dec). Two behaviours: resting
+// while idle, when it only shows the mood of the books (calmer, half-lidded, slower), and awake while active:
+// chatting in its window, or working on a message from the main chat (full motion, eyes follow the pointer).
+// Four moods glide into each other: ready (teal), thinking (indigo), happy (emerald), alert (coral). The mood comes from
 // GET /api/v2/billbom (computed from the owner's own figures, no AI). Tapping Billbom opens its chat window,
 // the same as typing "/Billbom <question>" in Telegram, WhatsApp or the chat page.
 const Billbom = (() => {
-  const FILES = { ready: "master", thinking: "master-thinking", happy: "master-happy", alert: "master-alert" };
   const MOODS = { ready: "Ready", thinking: "Waiting on something", happy: "All clear", alert: "Needs you" };
-  const src = (ver, mood) => `/mascot/${ver === "v2" ? "v2/" : ""}${FILES[mood] || FILES.ready}.svg`;
   const strip = t => String(t || "").replace(/^\s*\/billbom(?:@\w+)?[\s:,.-]*/i, "");
   const POS_KEY = "billbom_pos_v1";
 
-  let el, btn, imgs, say, win, info = { mood: "ready", line: "", points: [], ultra: false, messages: [] };
+  let el, btn, oct, say, win, info = { mood: "ready", line: "", points: [], ultra: false, messages: [] };
   let look = { ver: "", mood: "" }, open = false, working = 0, flash = null, flashTimer = 0;
   let pos = { x: -1, y: -1 }, parked = 0, wanderTimer = 0, moodTimer = 0, chatTimer = 0, last = 0, busy = false;
-  let opts = {}, flip = 0, near = 0;
+  let opts = {}, near = 0;
 
   const calm = () => reduceMotion();
   const mobile = () => innerWidth <= 900;
-  const size = () => (open ? (mobile() ? 76 : 92) : (mobile() ? 72 : 88));
+  const size = () => (open ? (mobile() ? 82 : 100) : (mobile() ? 78 : 96));
 
   // ---------- the look: which creature, which version ----------
   function wanted() {
@@ -35,12 +34,10 @@ const Billbom = (() => {
       `Billbom, your Master Accountant. ${MOODS[info.mood]}: ${info.line} Open the chat`;
     btn.setAttribute("aria-label", label);
     if (w.ver === look.ver && w.mood === look.mood) return;
-    const switched = look.ver && look.ver !== w.ver;
+    const woke = look.ver && look.ver !== w.ver;
     look = w;
-    const next = imgs[flip ^= 1], prev = imgs[flip ^ 1], url = src(w.ver, w.mood);
-    next.onload = () => { if (next.getAttribute("src") !== url) return; next.classList.add("on"); prev.classList.remove("on"); };
-    next.setAttribute("src", url);
-    if (switched && !calm()) { el.classList.remove("switch"); void el.offsetWidth; el.classList.add("switch"); }
+    oct.setMood(w.mood); oct.setActive(w.ver === "v2");  // the octopus glides into the new mood
+    if (woke && !calm()) { el.classList.remove("switch"); void el.offsetWidth; el.classList.add("switch"); if (w.ver === "v2") oct.boop(); }
   }
   function flashMood(m, ms) { flash = m; clearTimeout(flashTimer); render(); flashTimer = setTimeout(() => { flash = null; render(); }, ms); }
 
@@ -51,7 +48,7 @@ const Billbom = (() => {
     const dx = x - pos.x;
     el.classList.toggle("glide", !!glide && !calm());
     if (glide) setTimeout(() => { if (pos.x === x && pos.y === y) el.classList.remove("glide"); }, 2700);
-    if (glide && !calm() && Math.abs(dx) > 30) { el.dataset.lean = dx > 0 ? "r" : "l"; setTimeout(() => { delete el.dataset.lean; }, 2400); }
+    if (glide && !calm() && Math.abs(dx) > 30) oct.swim(dx);  // leans in, arms trailing
     pos = { x, y };
     el.style.setProperty("--s", s + "px");
     el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
@@ -210,12 +207,12 @@ const Billbom = (() => {
       moved = true; el.classList.add("held"); el.classList.remove("talk"); place(start.px + dx, start.py + dy);
     });
     const end = () => {
-      if (!start) return; start = null; el.classList.remove("held");
+      if (!start) return; start = null; el.classList.remove("held"); if (moved) oct.boop();
       if (moved && !open) { parked = Date.now() + 5 * 60000;
         try { sessionStorage.setItem(POS_KEY, JSON.stringify({ x: pos.x / innerWidth, y: pos.y / innerHeight, until: parked })); } catch (e) {} }
     };
     btn.addEventListener("pointerup", end); btn.addEventListener("pointercancel", end);
-    btn.addEventListener("click", e => { if (moved) { e.preventDefault(); moved = false; return; } open ? closeChat() : openChat(); });
+    btn.addEventListener("click", e => { if (moved) { e.preventDefault(); moved = false; return; } oct.boop(); open ? closeChat() : openChat(); });
   }
 
   function mount(o = {}) {
@@ -223,14 +220,14 @@ const Billbom = (() => {
     opts = o;
     el = document.createElement("div"); el.className = "billbom"; el.dataset.ver = "v1";
     el.innerHTML = `<button type="button" class="bb-me" aria-expanded="false" aria-controls="bbWin"><span class="bb-ring" aria-hidden="true"></span>
-      <img alt="" draggable="false" class="on"><img alt="" draggable="false"></button><div class="bb-say" role="status"></div>`;
+      <span class="bb-oct"></span></button><div class="bb-say" role="status"></div>`;
     win = document.createElement("section"); win.id = "bbWin"; win.className = "bb-win"; win.hidden = true;
     win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "Chat with Billbom, your Master Accountant");
     win.innerHTML = `<header><div><b>Billbom</b><span>Your Master Accountant. Also on Telegram: type /Billbom</span></div>
       <button type="button" class="bb-x" aria-label="Close the chat with Billbom">Close</button></header><div class="bb-body"></div>`;
     document.body.append(win, el);
-    btn = $(".bb-me", el); imgs = $$("img", el); say = $(".bb-say", el);
-    for (const v of ["v1", "v2"]) for (const m in FILES) new Image().src = src(v, m);  // switch without a blink
+    btn = $(".bb-me", el); say = $(".bb-say", el);
+    oct = BillbomOctopus.create($(".bb-oct", el), { mood: "ready", active: false });
     $(".bb-x", win).onclick = closeChat;
     win.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); closeChat(); } });
     el.addEventListener("pointerenter", () => { if (!open && !el.classList.contains("held")) showSay(); });

@@ -287,7 +287,7 @@ canvas.grid-bg { position:fixed; inset:0; z-index:0; pointer-events:none; }
 .gate .pick { background:transparent; }
 
 /* ---------- Billbom (13 Dec): the Master Accountant as a mascot that floats around the workspace ----------
-   v1 creatures while idle (showing the mood of the books), v2 while active (its chat window, or working). */
+   One living octopus (octopus.js): resting while idle (showing the mood of the books), awake while active. */
 .billbom { position:fixed; left:0; top:0; z-index:46; width:var(--s, 88px); height:var(--s, 88px); will-change:transform; }
 .billbom.glide { transition:transform 2.6s cubic-bezier(.45,.05,.3,1), width .3s ease, height .3s ease; }
 .bb-me { position:relative; display:block; width:100%; height:100%; padding:0; margin:0; background:none; border:0; border-radius:50%;
@@ -295,14 +295,10 @@ canvas.grid-bg { position:fixed; inset:0; z-index:0; pointer-events:none; }
 .bb-me:hover { background:none; }
 .bb-me:focus-visible { outline:2px solid var(--sage); outline-offset:3px; }
 .billbom.held .bb-me { cursor:grabbing; transform:scale(1.07); }
-.billbom[data-lean="r"] .bb-me { transform:rotate(7deg); } .billbom[data-lean="l"] .bb-me { transform:rotate(-7deg); }
-.bb-me img { position:absolute; inset:0; width:100%; height:100%; opacity:0; transition:opacity .28s ease; pointer-events:none; user-select:none;
-  filter:drop-shadow(0 7px 9px rgba(0,0,0,.3)); }
-.bb-me img.on { opacity:1; }
+.bb-oct { position:absolute; inset:0; pointer-events:none; user-select:none; }
+.bb-oct svg { display:block; width:100%; height:100%; overflow:visible; }
 .bb-ring { position:absolute; inset:8%; border-radius:50%; border:2px solid var(--sage); opacity:0; pointer-events:none; }
-.billbom.switch .bb-me { animation:bbPop .5s cubic-bezier(.3,1.6,.5,1); }
 .billbom.switch .bb-ring { animation:bbRing .6s ease-out; }
-@keyframes bbPop { 0% { transform:scale(.82); } 60% { transform:scale(1.08); } 100% { transform:scale(1); } }
 @keyframes bbRing { 0% { opacity:.9; transform:scale(.7); } 100% { opacity:0; transform:scale(1.7); } }
 
 .bb-say { position:absolute; width:250px; background:var(--sheet); color:var(--ink); border:1px solid var(--rule); border-left:4px solid var(--sage);

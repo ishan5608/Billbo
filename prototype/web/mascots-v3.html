@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Billbom — Billbo's living octopus (single-rig showcase)</title>
+  <style>
+    :root {
+      --bg-charcoal: #222629;
+      --bg-deep: #171A1D;
+      --bg-card: #1C2024;
+      --graphite: #474B4F;
+      --slate: #6B6E70;
+      --lime: #86C232;
+      --lime-bright: #A8E84A;
+      --moss: #61892F;
+      --text-main: #F3F5F7;
+      --text-muted: #98A1A9;
+
+      /* Smoothly updated by JS to match the octopus's live mood aura */
+      --aura-rgb: 134, 194, 50;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg-charcoal);
+      background-image:
+        radial-gradient(circle at 50% -15%, rgba(var(--aura-rgb), 0.14), transparent 58%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+      color: var(--text-main);
+      font-family: "Inter", "Bahnschrift", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+      padding: 32px 20px 60px;
+      display: flex;
+      justify-content: center;
+      transition: background-image 0.6s ease;
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* TOP BAR */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--lime-bright);
+      background: rgba(134, 194, 50, 0.12);
+      border: 1px solid rgba(134, 194, 50, 0.34);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mood-bar {
+      display: flex;
+      gap: 5px;
+      background: var(--bg-deep);
+      padding: 5px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .mood-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.22s ease;
+    }
+
+    .mood-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .mood-btn.active {
+      color: var(--lime-bright);
+      background: rgba(134, 194, 50, 0.14);
+      border-color: var(--lime);
+      box-shadow: 0 0 18px rgba(134, 194, 50, 0.2);
+    }
+
+    .mood-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .ghost-btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .ghost-btn:hover {
+      border-color: var(--lime);
+      color: var(--lime-bright);
+    }
+
+    .ghost-btn.playing {
+      background: var(--lime);
+      color: #14171A;
+      border-color: var(--lime);
+    }
+
+    /* WORKSPACE LAYOUT */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 880px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(28, 32, 36, 0.94), rgba(20, 23, 26, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 22px;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* MAIN MASCOT STAGE */
+    .stage-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 510px;
+    }
+
+    .stage-top {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--slate);
+      z-index: 2;
+    }
+
+    .stage-top strong {
+      color: var(--lime-bright);
+    }
+
+    .rig-viewport {
+      position: relative;
+      width: 350px;
+      height: 350px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .live-aura {
+      position: absolute;
+      width: 250px;
+      height: 250px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(var(--aura-rgb), 0.28) 0%, rgba(var(--aura-rgb), 0.06) 48%, transparent 74%);
+      pointer-events: none;
+      transition: background 0.65s ease;
+    }
+
+    #billbo-master-svg {
+      width: 340px;
+      height: 340px;
+      overflow: visible;
+      z-index: 2;
+      filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.42));
+    }
+
+    .stage-caption {
+      text-align: center;
+      max-width: 440px;
+      z-index: 2;
+    }
+
+    .stage-caption h2 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .stage-caption h2 span {
+      color: var(--lime-bright);
+    }
+
+    .stage-caption p {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .stage-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .hint-chip {
+      font-size: 11.5px;
+      color: var(--slate);
+      background: rgba(255, 255, 255, 0.04);
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+
+    /* RIGHT COLUMN: REAL-TIME UI & AVATAR MIRRORS */
+    .side-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--slate);
+      margin-bottom: 14px;
+    }
+
+    .dashboard-preview {
+      display: grid;
+      grid-template-columns: 1fr 164px;
+      gap: 16px;
+      align-items: end;
+    }
+
+    @media (max-width: 560px) {
+      .dashboard-preview { grid-template-columns: 1fr; }
+    }
+
+    .ledger-panel {
+      background: var(--bg-charcoal);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    .ledger-panel h3 {
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .status-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(var(--aura-rgb), 0.16);
+      color: rgb(var(--aura-rgb));
+      transition: all 0.4s ease;
+    }
+
+    .ledger-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 9px;
+    }
+
+    .ledger-row strong { color: var(--text-main); }
+
+    .ledger-line {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.11);
+      margin: 12px 0;
+    }
+
+    .ledger-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .ledger-total span { font-size: 13px; font-weight: 600; }
+    .ledger-total strong {
+      font-size: 26px;
+      color: var(--lime);
+      letter-spacing: -0.02em;
+    }
+
+    .companion-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bubble {
+      background: #2A2F34;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px 14px 14px 4px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.42;
+      color: var(--text-main);
+      width: 100%;
+      min-height: 70px;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25);
+    }
+
+    .mini-mirror {
+      width: 118px;
+      height: 118px;
+    }
+
+    /* LIVE AVATAR MIRRORS */
+    .avatar-strip {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .avatar-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .av {
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 24%, #3B4147, #1A1D20);
+      border: 2px solid rgba(var(--aura-rgb), 0.72);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.36);
+      transition: border-color 0.5s ease;
+    }
+
+    .av-lg { width: 74px; height: 74px; }
+    .av-lg svg { width: 112px; height: 112px; transform: translateY(10px); }
+
+    .av-md { width: 50px; height: 50px; }
+    .av-md svg { width: 76px; height: 76px; transform: translateY(7px); }
+
+    .av-sm { width: 34px; height: 34px; border-width: 1.5px; }
+    .av-sm svg { width: 52px; height: 52px; transform: translateY(5px); }
+
+    .av-copy { flex: 1; min-width: 180px; }
+    .av-copy h4 { font-size: 14px; margin-bottom: 4px; }
+    .av-copy p { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
+
+    /* QUICK MOOD CARDS */
+    .mood-cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    @media (max-width: 820px) { .mood-cards { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 480px) { .mood-cards { grid-template-columns: 1fr; } }
+
+    .mood-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.22s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .mood-card:hover {
+      border-color: rgba(134, 194, 50, 0.45);
+      transform: translateY(-2px);
+    }
+
+    .mood-card.active {
+      border-color: var(--lime);
+      background: linear-gradient(180deg, rgba(134, 194, 50, 0.09), rgba(22, 25, 28, 0.96));
+    }
+
+    .mc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .mc-head strong { font-size: 14px; }
+    .mc-swatch {
+      width: 24px;
+      height: 10px;
+      border-radius: 999px;
+    }
+
+    .mood-card p {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.42;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="shell">
+    <!-- HEADER -->
+    <header class="topbar">
+      <div class="brand">
+        <svg width="28" height="32" viewBox="0 0 28 32" fill="none">
+          <path d="M4 0H24C26.2 0 28 1.8 28 4V32L23.3 29L18.6 32L14 29L9.3 32L4.6 29L0 32V4C0 1.8 1.8 0 4 0Z" fill="#86C232"/>
+          <rect x="6" y="7" width="16" height="3" rx="1.5" fill="#222629"/>
+          <rect x="6" y="13" width="10" height="3" rx="1.5" fill="#222629"/>
+          <path d="M7.5 20.5L11.5 24.5L20.5 15.5" stroke="#222629" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h1>Billbo</h1>
+        <span class="badge">Billbom · Single-Rig Living Octopus</span> <a class="badge" href="/brand" style="text-decoration:none">Back to the brand page</a>
+      </div>
+
+      <div class="controls">
+        <div class="mood-bar" role="tablist" aria-label="Billbo Mood">
+          <button class="mood-btn active" data-mood="ready">
+            <span class="mood-dot" style="background:#86C232"></span>Ready
+          </button>
+          <button class="mood-btn" data-mood="thinking">
+            <span class="mood-dot" style="background:#5CE1E6"></span>Thinking
+          </button>
+          <button class="mood-btn" data-mood="happy">
+            <span class="mood-dot" style="background:#3CE8A8"></span>Happy
+          </button>
+          <button class="mood-btn" data-mood="alert">
+            <span class="mood-dot" style="background:#FF6B4A"></span>Alert
+          </button>
+        </div>
+        <button class="ghost-btn" id="auto-btn">▶ Smooth Cycle</button>
+      </div>
+    </header>
+
+    <!-- MAIN STAGE & LIVE WORKSPACE MIRRORS -->
+    <section class="main-grid">
+      <!-- LEFT: PRIMARY INTERACTIVE OCTOPUS RIG -->
+      <div class="card stage-card">
+        <div class="stage-top">
+          <span>60FPS SPRING KINEMATICS · 8 ARTICULATED ARMS</span>
+          <strong id="stage-mood-tag">STATE · READY</strong>
+        </div>
+
+        <div class="rig-viewport" id="rig-viewport" title="Click to boop Billbom!">
+          <div class="live-aura"></div>
+
+          <!-- SINGLE UNIFIED MASTER OCTOPUS SVG -->
+          <svg id="billbo-master-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" fill="none">
+            <defs>
+              <!-- Dynamic Chromatophore Body Gradients (Smoothly interpolated in JS!) -->
+              <radialGradient id="octo-mantle-grad" cx="38%" cy="24%" r="76%">
+                <stop id="g-mantle-hi" offset="0%" stop-color="#45A29E"/>
+                <stop id="g-mantle-mid" offset="52%" stop-color="#22686D"/>
+                <stop id="g-mantle-lo" offset="100%" stop-color="#11383D"/>
+              </radialGradient>
+
+              <linearGradient id="octo-arm-front" x1="50%" y1="0%" x2="50%" y2="100%">
+                <stop id="g-arm-f-hi" offset="0%" stop-color="#2B7D82"/>
+                <stop id="g-arm-f-lo" offset="100%" stop-color="#16464C"/>
+              </linearGradient>
+
+              <linearGradient id="octo-arm-back" x1="50%" y1="0%" x2="50%" y2="100%">
+                <stop id="g-arm-b-hi" offset="0%" stop-color="#1A5257"/>
+                <stop id="g-arm-b-lo" offset="100%" stop-color="#0D2C31"/>
+              </linearGradient>
+
+              <radialGradient id="octo-gloss" cx="40%" cy="20%" r="60%">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.46"/>
+                <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.1"/>
+                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+              </radialGradient>
+
+              <radialGradient id="octo-rim-glow" cx="50%" cy="92%" r="62%">
+                <stop id="g-rim-color" offset="0%" stop-color="#86C232" stop-opacity="0.34"/>
+                <stop offset="70%" stop-color="#86C232" stop-opacity="0"/>
+              </radialGradient>
+
+              <radialGradient id="floor-shadow-grad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#000000" stop-opacity="0.52"/>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+              </radialGradient>
+
+              <!-- Seamless Morphing Eye Clip Paths -->
+              <clipPath id="clip-eye-l">
+                <path id="eye-clip-path-l" d=""/>
+              </clipPath>
+              <clipPath id="clip-eye-r">
+                <path id="eye-clip-path-r" d=""/>
+              </clipPath>
+            </defs>
+
+            <!-- MASTER REFERENCEABLE SCENE (Mirrored live in Dashboard & Avatars via <use>!) -->
+            <g id="billbo-live-scene">
+              <!-- Grounded Ambient Shadow -->
+              <ellipse id="octo-shadow" cx="160" cy="282" rx="68" ry="12" fill="url(#floor-shadow-grad)"/>
+
+              <!-- Subtle Ambient Mood FX Layer (Behind Creature) -->
+              <g id="fx-layer">
+                <!-- Alert Pulse Ring -->
+                <circle id="fx-alert-ring-1" cx="160" cy="144" r="76" stroke="#FFB82E" stroke-width="2.5" opacity="0"/>
+                <circle id="fx-alert-ring-2" cx="160" cy="144" r="76" stroke="#FF6B4A" stroke-width="2" opacity="0"/>
+
+                <!-- Thinking Orbiting Bioluminescent Pearls -->
+                <g id="fx-think-group" opacity="0">
+                  <circle id="fx-think-0" cx="160" cy="52" r="4.8" fill="#A8E84A"/>
+                  <circle id="fx-think-1" cx="180" cy="52" r="3.8" fill="#5CE1E6"/>
+                  <circle id="fx-think-2" cx="140" cy="52" r="3.2" fill="#86C232"/>
+                </g>
+
+                <!-- Happy 4-Point Sparkles -->
+                <g id="fx-happy-group" opacity="0">
+                  <path id="fx-spark-0" d="M0-10 L2.6-2.6 L10 0 L2.6 2.6 L0 10 L-2.6 2.6 L-10 0 L-2.6-2.6 Z" fill="#A8E84A"/>
+                  <path id="fx-spark-1" d="M0-8 L2-2 L8 0 L2 2 L0 8 L-2 2 L-8 0 L-2-2 Z" fill="#3CE8A8"/>
+                  <path id="fx-spark-2" d="M0-6 L1.6-1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6-1.6 Z" fill="#FFFFFF"/>
+                </g>
+
+                <!-- Calm Ambient Micro-Bubbles -->
+                <g id="fx-bubbles-group" opacity="0.7">
+                  <circle id="fx-bub-0" cx="238" cy="112" r="4.2" stroke="#86C232" stroke-width="1.6"/>
+                  <circle id="fx-bub-1" cx="248" cy="92" r="2.6" stroke="#85D3E8" stroke-width="1.4"/>
+                  <circle id="fx-bub-2" cx="80" cy="126" r="3.2" stroke="#85D3E8" stroke-width="1.4"/>
+                </g>
+              </g>
+
+              <!-- 1. BACK TENTACLES (4 Arms for Deep 3D Layering) -->
+              <g id="tentacles-back"></g>
+
+              <!-- 2. MAIN ARTICULATED MANTLE & FACE GROUP -->
+              <g id="octo-head-group">
+                <!-- Organic Sculpted Octopus Mantle (Pear-domed cephalopod crown + soft brow curves) -->
+                <path id="octo-mantle-shape"
+                  d="M160 58
+                     C204 58 228 92 222 134
+                     C218 160 206 179 194 189
+                     C182 198 138 198 126 189
+                     C114 179 102 160 98 134
+                     C92 92 116 58 160 58 Z"
+                  fill="url(#octo-mantle-grad)"/>
+
+                <!-- Soft Subtle Side Mantle Ear-Fins (Cute Dumbo-Octopus Accent!) -->
+                <path id="octo-fin-l" d="M101 114 C82 104 75 119 88 131 C94 137 101 134 103 128 Z" fill="url(#octo-arm-back)"/>
+                <path id="octo-fin-r" d="M219 114 C238 104 245 119 232 131 C226 137 219 134 217 128 Z" fill="url(#octo-arm-back)"/>
+
+                <!-- Bioluminescent Rim Bounce Light along Lower Mantle -->
+                <path d="M160 58 C204 58 228 92 222 134 C218 160 206 179 194 189 C182 198 138 198 126 189 C114 179 102 160 98 134 C92 92 116 58 160 58 Z" fill="url(#octo-rim-glow)"/>
+
+                <!-- Smooth Specular Crown Gloss -->
+                <ellipse cx="142" cy="86" rx="34" ry="16" transform="rotate(-18 142 86)" fill="url(#octo-gloss)"/>
+
+                <!-- Bioluminescent Chromatophore Spots (Color & Pulse shift smoothly per mood!) -->
+                <g id="chromatophores">
+                  <ellipse id="spot-0" cx="192" cy="84" rx="10" ry="6.5" transform="rotate(26 192 84)" fill="#86C232" opacity="0.48"/>
+                  <circle id="spot-1" cx="206" cy="103" r="4.8" fill="#A8E84A" opacity="0.44"/>
+                  <ellipse id="spot-2" cx="122" cy="88" rx="7.5" ry="5" transform="rotate(-24 122 88)" fill="#86C232" opacity="0.38"/>
+                  <circle id="spot-3" cx="112" cy="107" r="3.8" fill="#A8E84A" opacity="0.34"/>
+                  <!-- Center Forehead Bioluminescent Crest Dot -->
+                  <ellipse id="spot-4" cx="160" cy="75" rx="6" ry="3.2" fill="#A8E84A" opacity="0.34"/>
+                </g>
+
+                <!-- Soft Glowing Cheeks -->
+                <ellipse id="cheek-l" cx="118" cy="158" rx="11" ry="6" fill="#86C232" opacity="0.28"/>
+                <ellipse id="cheek-r" cx="202" cy="158" rx="11" ry="6" fill="#86C232" opacity="0.28"/>
+
+                <!-- EXPRESSIVE MORPHING EYES (Seamless ClipPath Contour + Live Tracking Pupils) -->
+                <g id="eyes-assembly">
+                  <!-- LEFT EYE -->
+                  <g id="eye-left-wrap">
+                    <path id="eye-socket-l" d="" fill="#0B1618" opacity="0.24"/>
+                    <g clip-path="url(#clip-eye-l)">
+                      <!-- Deep Obsidian Eye Core -->
+                      <rect x="106" y="114" width="52" height="54" fill="#101518"/>
+                      <!-- Tracking Iris & Specular Highlights -->
+                      <g id="pupil-l">
+                        <!-- Subtle Glowing Crescent Iris Ring -->
+                        <ellipse id="iris-l" cx="133" cy="147" rx="11" ry="9" fill="#86C232" opacity="0.58"/>
+                        <circle id="iris-core-l" cx="133" cy="142" r="7.5" fill="#0B0F11"/>
+                        <!-- Crisp Primary & Secondary Catchlights -->
+                        <circle cx="128" cy="135" r="4.6" fill="#FFFFFF"/>
+                        <circle cx="138" cy="146" r="2.1" fill="#FFFFFF" opacity="0.88"/>
+                      </g>
+                    </g>
+                    <!-- Crisp Upper Lid Rim Accent -->
+                    <path id="eye-rim-l" d="" stroke="#0C2023" stroke-width="2.4" stroke-linecap="round" fill="none" opacity="0.65"/>
+                  </g>
+
+                  <!-- RIGHT EYE -->
+                  <g id="eye-right-wrap">
+                    <path id="eye-socket-r" d="" fill="#0B1618" opacity="0.24"/>
+                    <g clip-path="url(#clip-eye-r)">
+                      <rect x="162" y="114" width="52" height="54" fill="#101518"/>
+                      <g id="pupil-r">
+                        <ellipse id="iris-r" cx="187" cy="147" rx="11" ry="9" fill="#86C232" opacity="0.58"/>
+                        <circle id="iris-core-r" cx="187" cy="142" r="7.5" fill="#0B0F11"/>
+                        <circle cx="182" cy="135" r="4.6" fill="#FFFFFF"/>
+                        <circle cx="192" cy="146" r="2.1" fill="#FFFFFF" opacity="0.88"/>
+                      </g>
+                    </g>
+                    <path id="eye-rim-r" d="" stroke="#0C2023" stroke-width="2.4" stroke-linecap="round" fill="none" opacity="0.65"/>
+                  </g>
+
+                  <!-- Expressive Subtle Floating Brows -->
+                  <path id="brow-l" d="" stroke="#A8E84A" stroke-width="3.2" stroke-linecap="round" fill="none" opacity="0.72"/>
+                  <path id="brow-r" d="" stroke="#A8E84A" stroke-width="3.2" stroke-linecap="round" fill="none" opacity="0.72"/>
+                </g>
+
+                <!-- CONTINUOUS MORPHING MOUTH (Single Interpolated Bezier Contour) -->
+                <g id="mouth-assembly">
+                  <path id="mouth-fill" d="" fill="#101518" opacity="0"/>
+                  <path id="mouth-tongue" d="" fill="#FF7C70" opacity="0"/>
+                  <path id="mouth-stroke" d="" stroke="#0E1518" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                </g>
+              </g>
+
+              <!-- 3. FRONT TENTACLES (4 Muscular Articulated Arms + Suction Cups) -->
+              <g id="tentacles-front"></g>
+            </g>
+          </svg>
+        </div>
+
+        <div class="stage-caption">
+          <h2 id="cap-title">Ready · <span>Calm & Attentive</span></h2>
+          <p id="cap-desc">Gentle underwater hover, glowing Billbo-lime chromatophores, and a friendly wave—ready for your next invoice or question.</p>
+          <div class="stage-actions">
+            <span class="hint-chip">Move cursor for eye-tracking · Click Billbom to boop</span>
+            <button class="ghost-btn" id="export-btn" style="padding:5px 13px; font-size:11.5px;">⬇ Export Current SVG</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: REAL-TIME MIRRORED DASHBOARD & AVATARS -->
+      <div class="side-stack">
+        <div class="card">
+          <div class="kicker">Live Billbo Workspace Companion (Synced 60fps)</div>
+          <div class="dashboard-preview">
+            <div class="ledger-panel">
+              <h3>
+                This month's GST
+                <span class="status-pill" id="ui-pill">READY</span>
+              </h3>
+              <div class="ledger-row">
+                <span>GST collected on sales</span>
+                <strong>₹21,600</strong>
+              </div>
+              <div class="ledger-row">
+                <span>Safe ITC credit to claim</span>
+                <strong>− ₹14,400</strong>
+              </div>
+              <div class="ledger-line"></div>
+              <div class="ledger-total">
+                <span>Net GST payable</span>
+                <strong>₹7,200</strong>
+              </div>
+            </div>
+
+            <div class="companion-box">
+              <div class="bubble" id="ui-bubble">
+                Ready whenever you are! Drop a bill or ask about your ITC balance.
+              </div>
+              <!-- Zero-overhead live <use> mirror of the master rig -->
+              <svg class="mini-mirror" viewBox="0 0 320 320">
+                <use href="#billbo-live-scene"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="kicker">Auto-Synced Chat & Notification Avatars</div>
+          <div class="avatar-strip">
+            <div class="avatar-group">
+              <div class="av av-lg" title="74px Profile Avatar">
+                <svg viewBox="0 0 320 320"><use href="#billbo-live-scene"/></svg>
+              </div>
+              <div class="av av-md" title="50px Chat Avatar">
+                <svg viewBox="0 0 320 320"><use href="#billbo-live-scene"/></svg>
+              </div>
+              <div class="av av-sm" title="34px Compact Badge">
+                <svg viewBox="0 0 320 320"><use href="#billbo-live-scene"/></svg>
+              </div>
+            </div>
+            <div class="av-copy">
+              <h4>One Mascot, Every Touchpoint</h4>
+              <p>Because every mood lives inside a single cohesive octopus rig, avatars smoothly shift expression and glow down to <strong>34×34px</strong> without jarring image swaps.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 MOOD OVERVIEW CARDS -->
+    <section class="mood-cards">
+      <div class="mood-card active" data-card="ready">
+        <div class="mc-head">
+          <strong>1. Ready</strong>
+          <span class="mc-swatch" style="background:linear-gradient(90deg,#22686D,#86C232)"></span>
+        </div>
+        <p>Deep teal mantle with Billbo-lime bioluminescence and a relaxed welcoming sway.</p>
+      </div>
+
+      <div class="mood-card" data-card="thinking">
+        <div class="mc-head">
+          <strong>2. Thinking</strong>
+          <span class="mc-swatch" style="background:linear-gradient(90deg,#2B3E78,#5CE1E6)"></span>
+        </div>
+        <p>Indigo shift, focused gaze, tentacle curled to chin, and softly orbiting data pearls.</p>
+      </div>
+
+      <div class="mood-card" data-card="happy">
+        <div class="mc-head">
+          <strong>3. Happy</strong>
+          <span class="mc-swatch" style="background:linear-gradient(90deg,#188A74,#A8E84A)"></span>
+        </div>
+        <p>Radiant emerald glow, joyful smiling crescent eyes, rosy cheeks, and celebratory raised arms.</p>
+      </div>
+
+      <div class="mood-card" data-card="alert">
+        <div class="mc-head">
+          <strong>4. Alert</strong>
+          <span class="mc-swatch" style="background:linear-gradient(90deg,#C43A3A,#FFB82E)"></span>
+        </div>
+        <p>Coral-amber warning chromatophores, wide focused eyes, gasp mouth, and flared tentacles.</p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * BILLBO LIVING OCTOPUS — UNIFIED PROCEDURAL SPRING-PHYSICS RIG (60FPS)
+     * Programmatic API: window.BillboOctopus.setMood('ready' | 'thinking' | 'happy' | 'alert')
+     * ============================================================================
+     */
+    const BillboOctopus = (() => {
+      const SVG_NS = "http://www.w3.org/2000/svg";
+
+      // UI Copy & Metadata per Mood
+      const MOOD_META = {
+        ready: {
+          tag: "STATE · READY",
+          title: "Ready · <span>Calm & Attentive</span>",
+          desc: "Gentle underwater hover, glowing Billbo-lime chromatophores, and a friendly wave—ready for your next invoice or question.",
+          pill: "READY",
+          bubble: "Ready whenever you are! Drop a bill or ask about your ITC balance.",
+          auraRgb: "134, 194, 50"
+        },
+        thinking: {
+          tag: "STATE · THINKING",
+          title: "Thinking · <span>Deep Reconciliation</span>",
+          desc: "Mantle shifts to deep indigo, eyes narrow in concentration, and a front tentacle curls neatly to its chin while processing.",
+          pill: "PROCESSING",
+          bubble: "Matching your purchase bills against GSTR-2B… one moment.",
+          auraRgb: "92, 225, 230"
+        },
+        happy: {
+          tag: "STATE · HAPPY",
+          title: "Happy · <span>Books Balanced</span>",
+          desc: "Radiant emerald shimmer, buoyant lift, warm crescent smile, and all eight arms sweeping upward in celebration.",
+          pill: "ALL CLEAR",
+          bubble: "All checks passed: ₹14,400 of credit is safe to claim. Your accountant checks and files.",
+          auraRgb: "60, 232, 168"
+        },
+        alert: {
+          tag: "STATE · ALERT",
+          title: "Alert · <span>Action Required</span>",
+          desc: "Natural octopus warning flush—vivid coral mantle with pulsing amber rings, wide startled eyes, and flared arms.",
+          pill: "ATTENTION",
+          bubble: "Heads up! Goa Switchgear hasn't reported GS/118 yet. Follow up now?",
+          auraRgb: "255, 118, 74"
+        }
+      };
+
+      // Complete Continuous State Target for Each Mood (Zero discrete swaps!)
+      const MOOD_TARGETS = {
+        ready: {
+          // Chromatophore palette (RGB arrays for buttery smooth color blending)
+          mantleHi:   [68, 168, 162],
+          mantleMid:  [33, 106, 111],
+          mantleLo:   [16, 55, 61],
+          armFHi:     [42, 128, 132],
+          armFLo:     [20, 68, 74],
+          armBHi:     [26, 82, 87],
+          armBLo:     [12, 42, 47],
+          spotCol:    [146, 214, 56],
+          irisCol:    [134, 194, 50],
+          cheekCol:   [134, 194, 50],
+          suckerCol:  [158, 222, 198],
+          cheekAlpha: 0.24,
+
+          // Posture & Breathing
+          headY: 0,
+          headTilt: 0,
+          scaleX: 1.0,
+          scaleY: 1.0,
+          bobAmp: 6.5,
+          bobFreq: 1.75,
+          finAngle: 0,
+
+          // Eyes & Brows
+          eyeTop: 15.5,
+          eyeBot: 15.5,
+          eyeBotArch: 0,     // 0 = normal rounded bottom; >0 = happy smiling crescent
+          pupilScale: 1.0,
+          lookOffsetX: 0,
+          lookOffsetY: 0,
+          browY: -22,
+          browTiltL: -3,
+          browTiltR: 3,
+          browAlpha: 0.65,
+
+          // Continuous Morphing Mouth
+          mouthW: 13.5,
+          mouthSmile: 6.5,
+          mouthOpen: 0,
+          mouthSkewX: 0,
+          mouthY: 165,
+
+          // Ambient FX Weights (smoothly faded 0 -> 1)
+          fxBubbles: 0.72,
+          fxThink: 0,
+          fxHappy: 0,
+          fxAlert: 0,
+
+          // 8 Articulated Tentacle Targets: [c1x, c1y, c2x, c2y, tipX, tipY, waveAmp, waveFreq]
+          arms: [
+            // Back 4: T0 (far-L), T1 (mid-L), T6 (mid-R), T7 (far-R)
+            [72, 188,  52, 224,  70, 248,  6.5, 1.8],
+            [114, 214, 102, 248, 118, 266, 5.5, 2.0],
+            [206, 214, 218, 248, 202, 266, 5.5, 2.0],
+            [248, 188, 268, 224, 250, 248, 6.5, 1.8],
+            // Front 4: T2 (front-L outer), T3 (front-L inner), T4 (front-R inner), T5 (front-R outer - welcoming wave!)
+            [86, 198,  68, 236,  92, 256,  7.0, 1.9],
+            [134, 218, 126, 254, 145, 270, 5.0, 2.1],
+            [186, 218, 194, 254, 175, 270, 5.0, 2.1],
+            [236, 186, 268, 162, 258, 132, 9.5, 2.8]
+          ]
+        },
+
+        thinking: {
+          mantleHi:   [86, 118, 204],
+          mantleMid:  [43, 62, 122],
+          mantleLo:   [22, 32, 72],
+          armFHi:     [54, 78, 148],
+          armFLo:     [26, 39, 86],
+          armBHi:     [33, 49, 98],
+          armBLo:     [16, 24, 56],
+          spotCol:    [92, 225, 230],
+          irisCol:    [92, 225, 230],
+          cheekCol:   [92, 225, 230],
+          suckerCol:  [164, 206, 248],
+          cheekAlpha: 0.16,
+
+          headY: -4,
+          headTilt: -6.5,
+          scaleX: 0.98,
+          scaleY: 1.03,
+          bobAmp: 4.5,
+          bobFreq: 1.35,
+          finAngle: -10,
+
+          eyeTop: 9.5,       // Thoughtful focused upper lid
+          eyeBot: 14.5,
+          eyeBotArch: 0.12,
+          pupilScale: 0.92,
+          lookOffsetX: 4.2,  // Glancing thoughtfully up-right
+          lookOffsetY: -3.2,
+          browY: -18,
+          browTiltL: 5,
+          browTiltR: -2,
+          browAlpha: 0.85,
+
+          mouthW: 8.5,
+          mouthSmile: -1.5,
+          mouthOpen: 0,
+          mouthSkewX: 5.5,
+          mouthY: 167,
+
+          fxBubbles: 0.25,
+          fxThink: 1,
+          fxHappy: 0,
+          fxAlert: 0,
+
+          arms: [
+            // Back 4 neatly gathered in poised hover
+            [86, 202,  76, 238,  94, 256,  4.0, 1.4],
+            [122, 220, 118, 254, 134, 268, 3.5, 1.5],
+            [198, 220, 202, 254, 186, 268, 3.5, 1.5],
+            [236, 198, 250, 232, 232, 254, 4.0, 1.4],
+            // Front 4: T2 gently poised outward, T4 curls smoothly UP to chin in contemplation!
+            [74, 186,  52, 166,  66, 144,  5.5, 1.6],
+            [138, 218, 136, 252, 152, 266, 3.5, 1.5],
+            [198, 208, 206, 178, 174, 172, 2.5, 1.6],
+            [232, 202, 246, 236, 220, 256, 4.5, 1.5]
+          ]
+        },
+
+        happy: {
+          mantleHi:   [64, 214, 176],
+          mantleMid:  [24, 140, 118],
+          mantleLo:   [12, 76, 67],
+          armFHi:     [36, 166, 140],
+          armFLo:     [16, 92, 80],
+          armBHi:     [22, 112, 95],
+          armBLo:     [10, 58, 52],
+          spotCol:    [172, 240, 78],
+          irisCol:    [168, 232, 74],
+          cheekCol:   [255, 136, 132],
+          suckerCol:  [192, 246, 222],
+          cheekAlpha: 0.52,
+
+          headY: -12,
+          headTilt: 3.5,
+          scaleX: 1.04,
+          scaleY: 0.98,
+          bobAmp: 9.5,
+          bobFreq: 2.75,
+          finAngle: 14,
+
+          eyeTop: 15.0,
+          eyeBot: 14.0,
+          eyeBotArch: 0.88,  // Joyful smiling crescent eyes!
+          pupilScale: 1.08,
+          lookOffsetX: 0,
+          lookOffsetY: -1.5,
+          browY: -26,
+          browTiltL: -6,
+          browTiltR: 6,
+          browAlpha: 0.82,
+
+          mouthW: 17.5,
+          mouthSmile: 10.5,
+          mouthOpen: 11.5,
+          mouthSkewX: 0,
+          mouthY: 162,
+
+          fxBubbles: 0.45,
+          fxThink: 0,
+          fxHappy: 1,
+          fxAlert: 0,
+
+          arms: [
+            // Joyful buoyant sweep — outer arms raised high in celebration!
+            [62, 168,  34, 132,  48, 100,  8.5, 3.0],
+            [104, 210, 84, 240,  96, 256,  7.0, 2.8],
+            [216, 210, 236, 240, 224, 256, 7.0, 2.8],
+            [258, 168, 286, 132, 272, 100, 8.5, 3.0],
+            // Front 4: High cheering curves + bouncy lower curls
+            [74, 180,  46, 152,  60, 122,  9.5, 3.1],
+            [126, 216, 114, 246, 132, 260, 6.5, 2.9],
+            [194, 216, 206, 246, 188, 260, 6.5, 2.9],
+            [246, 180, 274, 152, 260, 122, 9.5, 3.1]
+          ]
+        },
+
+        alert: {
+          mantleHi:   [236, 102, 86],
+          mantleMid:  [184, 52, 54],
+          mantleLo:   [104, 24, 34],
+          armFHi:     [206, 68, 62],
+          armFLo:     [118, 28, 38],
+          armBHi:     [144, 38, 44],
+          armBLo:     [78, 16, 26],
+          spotCol:    [255, 196, 56],
+          irisCol:    [255, 196, 56],
+          cheekCol:   [255, 184, 46],
+          suckerCol:  [255, 210, 168],
+          cheekAlpha: 0.34,
+
+          headY: -3,
+          headTilt: 0,
+          scaleX: 1.07,      // Tensed puffed mantle
+          scaleY: 0.95,
+          bobAmp: 2.6,
+          bobFreq: 5.5,      // Subtle urgent tremor
+          finAngle: 20,
+
+          eyeTop: 19.0,      // Wide startled eyes
+          eyeBot: 19.0,
+          eyeBotArch: 0,
+          pupilScale: 0.72,  // Sharp pin-point startled focus
+          lookOffsetX: 0,
+          lookOffsetY: 0,
+          browY: -25,
+          browTiltL: 9,      // Concerned/urgent inner brow lift
+          browTiltR: -9,
+          browAlpha: 0.92,
+
+          mouthW: 6.8,
+          mouthSmile: 0,
+          mouthOpen: 11.5,   // Urgent startled 'O'
+          mouthSkewX: 0,
+          mouthY: 168,
+
+          fxBubbles: 0.15,
+          fxThink: 0,
+          fxHappy: 0,
+          fxAlert: 1,
+
+          arms: [
+            // All 8 arms flare outward sharply in high-alert radial stance!
+            [56, 168,  30, 162,  24, 140,  4.2, 6.2],
+            [92, 206,  66, 232,  52, 250,  3.8, 5.8],
+            [228, 206, 254, 232, 268, 250, 3.8, 5.8],
+            [264, 168, 290, 162, 296, 140, 4.2, 6.2],
+            // Front 4 flared wide
+            [68, 186,  40, 196,  32, 218,  4.5, 6.4],
+            [122, 218, 108, 252, 104, 274, 3.5, 6.0],
+            [198, 218, 212, 252, 216, 274, 3.5, 6.0],
+            [252, 186, 280, 196, 288, 218, 4.5, 6.4]
+          ]
+        }
+      };
+
+      // Fixed Muscular Base Anchors on Lower Mantle Rim + Layering Config
+      // Order matches `arms[0..7]` above: 0..3 back layer, 4..7 front layer
+      const ARM_CONFIG = [
+        { bx: 112, by: 172, baseW: 15.5, tipW: 3.4, layer: "back",  side: -1, phase: 0.2 },
+        { bx: 134, by: 183, baseW: 15.0, tipW: 3.2, layer: "back",  side: -1, phase: 1.4 },
+        { bx: 186, by: 183, baseW: 15.0, tipW: 3.2, layer: "back",  side:  1, phase: 2.3 },
+        { bx: 208, by: 172, baseW: 15.5, tipW: 3.4, layer: "back",  side:  1, phase: 3.6 },
+        { bx: 120, by: 178, baseW: 17.5, tipW: 3.8, layer: "front", side: -1, phase: 0.8 },
+        { bx: 146, by: 185, baseW: 16.5, tipW: 3.6, layer: "front", side: -1, phase: 2.0 },
+        { bx: 174, by: 185, baseW: 16.5, tipW: 3.6, layer: "front", side:  1, phase: 2.9 },
+        { bx: 200, by: 178, baseW: 17.5, tipW: 3.8, layer: "front", side:  1, phase: 4.1 }
+      ];
+
+      // Spring Physics Primitive (Smooth, interruptible, zero snapping)
+      function makeSpring(val, stiffness = 78, damping = 13.5) {
+        return { v: val, vel: 0, target: val, k: stiffness, d: damping };
+      }
+
+      function stepSpring(s, dt) {
+        const force = (s.target - s.v) * s.k;
+        const damp = s.vel * s.d;
+        s.vel += (force - damp) * dt;
+        s.v += s.vel * dt;
+        return s.v;
+      }
+
+      function makeColorSpring(rgb, k = 42, d = 12) {
+        return [makeSpring(rgb[0], k, d), makeSpring(rgb[1], k, d), makeSpring(rgb[2], k, d)];
+      }
+
+      function setColorTarget(cs, rgb) {
+        cs[0].target = rgb[0];
+        cs[1].target = rgb[1];
+        cs[2].target = rgb[2];
+      }
+
+      function stepColor(cs, dt) {
+        const r = Math.max(0, Math.min(255, Math.round(stepSpring(cs[0], dt))));
+        const g = Math.max(0, Math.min(255, Math.round(stepSpring(cs[1], dt))));
+        const b = Math.max(0, Math.min(255, Math.round(stepSpring(cs[2], dt))));
+        return `rgb(${r},${g},${b})`;
+      }
+
+      // Build Live SVG Elements for the 8 Tapered Tentacles + Suction Cups
+      const backGroup = document.getElementById("tentacles-back");
+      const frontGroup = document.getElementById("tentacles-front");
+      const armDom = [];
+
+      ARM_CONFIG.forEach((cfg, idx) => {
+        const g = document.createElementNS(SVG_NS, "g");
+        const bodyPath = document.createElementNS(SVG_NS, "path");
+        bodyPath.setAttribute("fill", cfg.layer === "front" ? "url(#octo-arm-front)" : "url(#octo-arm-back)");
+
+        const sheenPath = document.createElementNS(SVG_NS, "path");
+        sheenPath.setAttribute("fill", "none");
+        sheenPath.setAttribute("stroke", "#FFFFFF");
+        sheenPath.setAttribute("stroke-linecap", "round");
+        sheenPath.setAttribute("stroke-width", cfg.layer === "front" ? "2.4" : "1.5");
+        sheenPath.setAttribute("opacity", cfg.layer === "front" ? "0.18" : "0.08");
+
+        g.appendChild(bodyPath);
+        g.appendChild(sheenPath);
+
+        // 4 Sculpted Suction Cups per front arm (3 for back arms)
+        const suckerCount = cfg.layer === "front" ? 4 : 2;
+        const suckers = [];
+        for (let s = 0; s < suckerCount; s++) {
+          const c = document.createElementNS(SVG_NS, "circle");
+          c.setAttribute("opacity", cfg.layer === "front" ? "0.78" : "0.38");
+          g.appendChild(c);
+          suckers.push(c);
+        }
+
+        (cfg.layer === "front" ? frontGroup : backGroup).appendChild(g);
+        armDom.push({ bodyPath, sheenPath, suckers });
+      });
+
+      // Initialize Live State Springs from `ready`
+      const init = MOOD_TARGETS.ready;
+      const state = {
+        mantleHi:   makeColorSpring(init.mantleHi),
+        mantleMid:  makeColorSpring(init.mantleMid),
+        mantleLo:   makeColorSpring(init.mantleLo),
+        armFHi:     makeColorSpring(init.armFHi),
+        armFLo:     makeColorSpring(init.armFLo),
+        armBHi:     makeColorSpring(init.armBHi),
+        armBLo:     makeColorSpring(init.armBLo),
+        spotCol:    makeColorSpring(init.spotCol),
+        irisCol:    makeColorSpring(init.irisCol),
+        cheekCol:   makeColorSpring(init.cheekCol),
+        suckerCol:  makeColorSpring(init.suckerCol),
+        cheekAlpha: makeSpring(init.cheekAlpha, 55, 13),
+
+        headY:      makeSpring(init.headY, 85, 12.5),
+        headTilt:   makeSpring(init.headTilt, 75, 12),
+        scaleX:     makeSpring(init.scaleX, 115, 12.5),
+        scaleY:     makeSpring(init.scaleY, 115, 12.5),
+        bobAmp:     makeSpring(init.bobAmp, 45, 11),
+        bobFreq:    makeSpring(init.bobFreq, 40, 11),
+        finAngle:   makeSpring(init.finAngle, 85, 12),
+
+        eyeTop:     makeSpring(init.eyeTop, 110, 14),
+        eyeBot:     makeSpring(init.eyeBot, 110, 14),
+        eyeBotArch: makeSpring(init.eyeBotArch, 95, 13.5),
+        pupilScale: makeSpring(init.pupilScale, 105, 14),
+        lookX:      makeSpring(0, 72, 13),
+        lookY:      makeSpring(0, 72, 13),
+        browY:      makeSpring(init.browY, 90, 13),
+        browTiltL:  makeSpring(init.browTiltL, 90, 13),
+        browTiltR:  makeSpring(init.browTiltR, 90, 13),
+        browAlpha:  makeSpring(init.browAlpha, 60, 12),
+
+        mouthW:     makeSpring(init.mouthW, 95, 13),
+        mouthSmile: makeSpring(init.mouthSmile, 95, 13),
+        mouthOpen:  makeSpring(init.mouthOpen, 105, 13.5),
+        mouthSkewX: makeSpring(init.mouthSkewX, 90, 13),
+        mouthY:     makeSpring(init.mouthY, 90, 13),
+
+        fxBubbles:  makeSpring(init.fxBubbles, 40, 11),
+        fxThink:    makeSpring(init.fxThink, 45, 11),
+        fxHappy:    makeSpring(init.fxHappy, 45, 11),
+        fxAlert:    makeSpring(init.fxAlert, 55, 12),
+
+        // 8 Tentacle Springs (slightly softer spring for silky fluid underwater lag!)
+        arms: init.arms.map((a, i) => ({
+          c1x: makeSpring(a[0], 62 + (i % 3) * 4, 11.2),
+          c1y: makeSpring(a[1], 62 + (i % 3) * 4, 11.2),
+          c2x: makeSpring(a[2], 54 + (i % 3) * 4, 10.6),
+          c2y: makeSpring(a[3], 54 + (i % 3) * 4, 10.6),
+          tx:  makeSpring(a[4], 48 + (i % 3) * 4, 10.0),
+          ty:  makeSpring(a[5], 48 + (i % 3) * 4, 10.0),
+          wAmp: makeSpring(a[6], 40, 11),
+          wFreq: makeSpring(a[7], 36, 11)
+        }))
+      };
+
+      // Cached DOM Nodes
+      const dom = {
+        gMantleHi:  document.getElementById("g-mantle-hi"),
+        gMantleMid: document.getElementById("g-mantle-mid"),
+        gMantleLo:  document.getElementById("g-mantle-lo"),
+        gArmFHi:    document.getElementById("g-arm-f-hi"),
+        gArmFLo:    document.getElementById("g-arm-f-lo"),
+        gArmBHi:    document.getElementById("g-arm-b-hi"),
+        gArmBLo:    document.getElementById("g-arm-b-lo"),
+        gRimColor:  document.getElementById("g-rim-color"),
+        headGroup:  document.getElementById("octo-head-group"),
+        shadow:     document.getElementById("octo-shadow"),
+        finL:       document.getElementById("octo-fin-l"),
+        finR:       document.getElementById("octo-fin-r"),
+        spots:      [0,1,2,3,4].map(i => document.getElementById(`spot-${i}`)),
+        cheekL:     document.getElementById("cheek-l"),
+        cheekR:     document.getElementById("cheek-r"),
+        eyeClipL:   document.getElementById("eye-clip-path-l"),
+        eyeClipR:   document.getElementById("eye-clip-path-r"),
+        eyeSockL:   document.getElementById("eye-socket-l"),
+        eyeSockR:   document.getElementById("eye-socket-r"),
+        eyeRimL:    document.getElementById("eye-rim-l"),
+        eyeRimR:    document.getElementById("eye-rim-r"),
+        pupilL:     document.getElementById("pupil-l"),
+        pupilR:     document.getElementById("pupil-r"),
+        irisL:      document.getElementById("iris-l"),
+        irisR:      document.getElementById("iris-r"),
+        irisCoreL:  document.getElementById("iris-core-l"),
+        irisCoreR:  document.getElementById("iris-core-r"),
+        browL:      document.getElementById("brow-l"),
+        browR:      document.getElementById("brow-r"),
+        mouthFill:  document.getElementById("mouth-fill"),
+        mouthTongue:document.getElementById("mouth-tongue"),
+        mouthStroke:document.getElementById("mouth-stroke"),
+        fxBubbles:  document.getElementById("fx-bubbles-group"),
+        fxBubs:     [0,1,2].map(i => document.getElementById(`fx-bub-${i}`)),
+        fxThink:    document.getElementById("fx-think-group"),
+        fxThinks:   [0,1,2].map(i => document.getElementById(`fx-think-${i}`)),
+        fxHappy:    document.getElementById("fx-happy-group"),
+        fxSparks:   [0,1,2].map(i => document.getElementById(`fx-spark-${i}`)),
+        fxAlert1:   document.getElementById("fx-alert-ring-1"),
+        fxAlert2:   document.getElementById("fx-alert-ring-2")
+      };
+
+      // Procedural Tapered Cubic-Bezier Tentacle Mesh Builder
+      function evalCubic(p0, p1, p2, p3, t) {
+        const mt = 1 - t;
+        const x = mt*mt*mt*p0.x + 3*mt*mt*t*p1.x + 3*mt*t*t*p2.x + t*t*t*p3.x;
+        const y = mt*mt*mt*p0.y + 3*mt*mt*t*p1.y + 3*mt*t*t*p2.y + t*t*t*p3.y;
+        const tx = 3*mt*mt*(p1.x-p0.x) + 6*mt*t*(p2.x-p1.x) + 3*t*t*(p3.x-p2.x);
+        const ty = 3*mt*mt*(p1.y-p0.y) + 6*mt*t*(p2.y-p1.y) + 3*t*t*(p3.y-p2.y);
+        const len = Math.hypot(tx, ty) || 1;
+        return { x, y, nx: -ty / len, ny: tx / len };
+      }
+
+      function buildTentacleGeometry(p0, p1, p2, p3, baseW, tipW, side, suckerEls, suckerColor) {
+        const steps = 14;
+        const leftPts = [];
+        const rightPts = [];
+        const sheenPts = [];
+
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const pt = evalCubic(p0, p1, p2, p3, t);
+          // Smooth organic muscular taper from base to curled tip
+          const w = baseW * Math.pow(1 - t, 0.82) + tipW * t;
+          leftPts.push(`${(pt.x + pt.nx * w).toFixed(1)},${(pt.y + pt.ny * w).toFixed(1)}`);
+          rightPts.push(`${(pt.x - pt.nx * w).toFixed(1)},${(pt.y - pt.ny * w).toFixed(1)}`);
+
+          if (i >= 1 && i <= steps - 2) {
+            const sx = pt.x + pt.nx * (w * 0.42 * side);
+            const sy = pt.y + pt.ny * (w * 0.42 * side);
+            sheenPts.push(`${sx.toFixed(1)},${sy.toFixed(1)}`);
+          }
+        }
+
+        // Smooth rounded tip cap
+        const endPt = evalCubic(p0, p1, p2, p3, 1);
+        const capX = (endPt.x + (-endPt.ny) * tipW * 0.6).toFixed(1);
+        const capY = (endPt.y + (endPt.nx) * tipW * 0.6).toFixed(1);
+
+        const bodyD = `M${leftPts[0]} L${leftPts.slice(1).join(" L")} Q${capX},${capY} ${rightPts[steps]} L${rightPts.slice(0, steps).reverse().join(" L")} Z`;
+        const sheenD = sheenPts.length > 1 ? `M${sheenPts[0]} L${sheenPts.slice(1).join(" L")}` : "";
+
+        // Place suction cups gracefully along the inner underside of the tentacle
+        const tPositions = suckerEls.length === 4 ? [0.42, 0.58, 0.73, 0.87] : [0.56, 0.78];
+        suckerEls.forEach((el, sIdx) => {
+          const t = tPositions[sIdx];
+          const pt = evalCubic(p0, p1, p2, p3, t);
+          const w = baseW * Math.pow(1 - t, 0.82) + tipW * t;
+          const offset = w * 0.62 * (-side);
+          el.setAttribute("cx", (pt.x + pt.nx * offset).toFixed(1));
+          el.setAttribute("cy", (pt.y + pt.ny * offset).toFixed(1));
+          el.setAttribute("r", Math.max(1.8, w * 0.36).toFixed(1));
+          el.setAttribute("fill", suckerColor);
+        });
+
+        return { bodyD, sheenD };
+      }
+
+      // Build Seamless Eye Contour Path (Morphs from Wide -> Calm -> Squint -> Happy ^ ^ Crescent -> Blink!)
+      function buildEyePaths(cx, cy, w, hTop, hBot, botArch, blinkAmount) {
+        const effTop = hTop * (1 - blinkAmount * 0.96);
+        const effBot = hBot * (1 - blinkAmount * 0.96);
+        // When botArch rises toward 1 (happy mood), the bottom curve arches UP into a crisp crescent!
+        const bottomApexY = cy + effBot - botArch * (effBot + effTop * 0.45);
+        const topApexY = cy - effTop;
+        const cornerY = cy + botArch * 4.5;
+
+        const d = `M${(cx - w).toFixed(1)},${cornerY.toFixed(1)}
+                   C${(cx - w).toFixed(1)},${topApexY.toFixed(1)} ${(cx + w).toFixed(1)},${topApexY.toFixed(1)} ${(cx + w).toFixed(1)},${cornerY.toFixed(1)}
+                   C${(cx + w * 0.78).toFixed(1)},${bottomApexY.toFixed(1)} ${(cx - w * 0.78).toFixed(1)},${bottomApexY.toFixed(1)} ${(cx - w).toFixed(1)},${cornerY.toFixed(1)} Z`;
+
+        const rimD = `M${(cx - w - 1).toFixed(1)},${cornerY.toFixed(1)}
+                      C${(cx - w).toFixed(1)},${(topApexY - 0.8).toFixed(1)} ${(cx + w).toFixed(1)},${(topApexY - 0.8).toFixed(1)} ${(cx + w + 1).toFixed(1)},${cornerY.toFixed(1)}`;
+        return { d, rimD };
+      }
+
+      // Live Pointer Tracking & Natural Random Blink State
+      let currentMood = "ready";
+      let pointerX = 0, pointerY = 0;
+      let blinkTimer = 2.6;
+      let blinkProgress = 0; // 0 = open, 1 = closed
+      let isBlinking = false;
+      let elapsed = 0;
+      let lastTime = performance.now();
+      let autoTimer = null;
+
+      // Trigger Mood Transition
+      function setMood(mood) {
+        if (!MOOD_TARGETS[mood]) return;
+        const t = MOOD_TARGETS[mood];
+        const changing = mood !== currentMood;
+        currentMood = mood;
+
+        setColorTarget(state.mantleHi,  t.mantleHi);
+        setColorTarget(state.mantleMid, t.mantleMid);
+        setColorTarget(state.mantleLo,  t.mantleLo);
+        setColorTarget(state.armFHi,    t.armFHi);
+        setColorTarget(state.armFLo,    t.armFLo);
+        setColorTarget(state.armBHi,    t.armBHi);
+        setColorTarget(state.armBLo,    t.armBLo);
+        setColorTarget(state.spotCol,   t.spotCol);
+        setColorTarget(state.irisCol,   t.irisCol);
+        setColorTarget(state.cheekCol,  t.cheekCol);
+        setColorTarget(state.suckerCol, t.suckerCol);
+        state.cheekAlpha.target = t.cheekAlpha;
+
+        state.headY.target    = t.headY;
+        state.headTilt.target = t.headTilt;
+        state.scaleX.target   = t.scaleX;
+        state.scaleY.target   = t.scaleY;
+        state.bobAmp.target   = t.bobAmp;
+        state.bobFreq.target  = t.bobFreq;
+        state.finAngle.target = t.finAngle;
+
+        state.eyeTop.target     = t.eyeTop;
+        state.eyeBot.target     = t.eyeBot;
+        state.eyeBotArch.target = t.eyeBotArch;
+        state.pupilScale.target = t.pupilScale;
+        state.browY.target      = t.browY;
+        state.browTiltL.target  = t.browTiltL;
+        state.browTiltR.target  = t.browTiltR;
+        state.browAlpha.target  = t.browAlpha;
+
+        state.mouthW.target     = t.mouthW;
+        state.mouthSmile.target = t.mouthSmile;
+        state.mouthOpen.target  = t.mouthOpen;
+        state.mouthSkewX.target = t.mouthSkewX;
+        state.mouthY.target     = t.mouthY;
+
+        state.fxBubbles.target = t.fxBubbles;
+        state.fxThink.target   = t.fxThink;
+        state.fxHappy.target   = t.fxHappy;
+        state.fxAlert.target   = t.fxAlert;
+
+        t.arms.forEach((a, i) => {
+          state.arms[i].c1x.target   = a[0];
+          state.arms[i].c1y.target   = a[1];
+          state.arms[i].c2x.target   = a[2];
+          state.arms[i].c2y.target   = a[3];
+          state.arms[i].tx.target    = a[4];
+          state.arms[i].ty.target    = a[5];
+          state.arms[i].wAmp.target  = a[6];
+          state.arms[i].wFreq.target = a[7];
+        });
+
+        // Organic anticipation squash-and-stretch impulse on mood shift!
+        if (changing) {
+          state.scaleX.vel += mood === "alert" ? 1.5 : -0.9;
+          state.scaleY.vel += mood === "alert" ? -1.1 : 1.1;
+          state.headY.vel  += mood === "happy" ? -95 : 42;
+        }
+
+        // Sync UI Labels & Mood Aura
+        const meta = MOOD_META[mood];
+        document.documentElement.style.setProperty("--aura-rgb", meta.auraRgb);
+        document.getElementById("stage-mood-tag").textContent = meta.tag;
+        document.getElementById("cap-title").innerHTML = meta.title;
+        document.getElementById("cap-desc").textContent = meta.desc;
+        document.getElementById("ui-pill").textContent = meta.pill;
+        document.getElementById("ui-bubble").textContent = meta.bubble;
+
+        document.querySelectorAll(".mood-btn").forEach(b => b.classList.toggle("active", b.dataset.mood === mood));
+        document.querySelectorAll(".mood-card").forEach(c => c.classList.toggle("active", c.dataset.card === mood));
+      }
+
+      // Playful Boop Physics Impulse
+      function boop() {
+        state.scaleX.vel += 2.6;
+        state.scaleY.vel -= 2.4;
+        state.headY.vel  += 95;
+        state.arms.forEach((a, i) => {
+          const dir = ARM_CONFIG[i].side;
+          a.tx.vel += dir * 130;
+          a.ty.vel -= 75;
+        });
+        // Trigger quick happy blink
+        isBlinking = true;
+        blinkProgress = 0;
+      }
+
+      // MAIN 60FPS ANIMATION LOOP
+      function tick(now) {
+        const dt = Math.min(0.036, (now - lastTime) / 1000);
+        lastTime = now;
+        elapsed += dt;
+
+        // 1. Natural Organic Blinking (skipped when happy crescent eyes are active)
+        blinkTimer -= dt;
+        if (blinkTimer <= 0 && !isBlinking) {
+          if (state.eyeBotArch.v < 0.5) {
+            isBlinking = true;
+            blinkProgress = 0;
+          }
+          blinkTimer = 2.6 + Math.random() * 3.4;
+        }
+        let blinkAmount = 0;
+        if (isBlinking) {
+          blinkProgress += dt * 7.5;
+          if (blinkProgress >= 1) {
+            isBlinking = false;
+            blinkAmount = 0;
+          } else {
+            blinkAmount = Math.sin(blinkProgress * Math.PI);
+          }
+        }
+
+        // 2. Step All Color Springs (Real-Time Octopus Chromatophores!)
+        const cMantleHi  = stepColor(state.mantleHi, dt);
+        const cMantleMid = stepColor(state.mantleMid, dt);
+        const cMantleLo  = stepColor(state.mantleLo, dt);
+        const cArmFHi    = stepColor(state.armFHi, dt);
+        const cArmFLo    = stepColor(state.armFLo, dt);
+        const cArmBHi    = stepColor(state.armBHi, dt);
+        const cArmBLo    = stepColor(state.armBLo, dt);
+        const cSpot      = stepColor(state.spotCol, dt);
+        const cIris      = stepColor(state.irisCol, dt);
+        const cCheek     = stepColor(state.cheekCol, dt);
+        const cSucker    = stepColor(state.suckerCol, dt);
+
+        dom.gMantleHi.setAttribute("stop-color", cMantleHi);
+        dom.gMantleMid.setAttribute("stop-color", cMantleMid);
+        dom.gMantleLo.setAttribute("stop-color", cMantleLo);
+        dom.gArmFHi.setAttribute("stop-color", cArmFHi);
+        dom.gArmFLo.setAttribute("stop-color", cArmFLo);
+        dom.gArmBHi.setAttribute("stop-color", cArmBHi);
+        dom.gArmBLo.setAttribute("stop-color", cArmBLo);
+        dom.gRimColor.setAttribute("stop-color", cSpot);
+
+        // Bioluminescent breathing pulse on chromatophore spots
+        const pulse = 0.78 + 0.22 * Math.sin(elapsed * (currentMood === "alert" ? 7.5 : 2.6));
+        dom.spots.forEach((sp, i) => {
+          sp.setAttribute("fill", cSpot);
+          const baseOp = [0.52, 0.46, 0.4, 0.36, 0.38][i];
+          sp.setAttribute("opacity", (baseOp * pulse).toFixed(2));
+        });
+
+        const cheekOp = stepSpring(state.cheekAlpha, dt);
+        dom.cheekL.setAttribute("fill", cCheek);
+        dom.cheekR.setAttribute("fill", cCheek);
+        dom.cheekL.setAttribute("opacity", cheekOp.toFixed(2));
+        dom.cheekR.setAttribute("opacity", cheekOp.toFixed(2));
+
+        // 3. Step Head Posture, Hover Buoyancy & Squash/Stretch
+        const bobAmp  = stepSpring(state.bobAmp, dt);
+        const bobFreq = stepSpring(state.bobFreq, dt);
+        const hoverY  = Math.sin(elapsed * bobFreq) * bobAmp;
+        const breath  = Math.sin(elapsed * 2.2 - 0.6) * 0.018;
+
+        const hy   = stepSpring(state.headY, dt) + hoverY;
+        const tilt = stepSpring(state.headTilt, dt) + Math.sin(elapsed * 1.1) * 1.4;
+        const sx   = stepSpring(state.scaleX, dt) + breath;
+        const sy   = stepSpring(state.scaleY, dt) - breath;
+
+        dom.headGroup.setAttribute(
+          "transform",
+          `translate(160 ${(146 + hy).toFixed(2)}) rotate(${tilt.toFixed(2)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(-160 -146)`
+        );
+
+        // Ground shadow reacts smoothly to hover altitude
+        const shadowScale = 1 - (hy * -0.008);
+        dom.shadow.setAttribute("rx", (66 * shadowScale).toFixed(1));
+        dom.shadow.setAttribute("opacity", Math.max(0.28, 0.62 - (-hy * 0.01)).toFixed(2));
+
+        // Cute subtle Dumbo-octopus ear fins flutter gently
+        const finBase = stepSpring(state.finAngle, dt);
+        const finWave = Math.sin(elapsed * 2.8) * 6;
+        dom.finL.setAttribute("transform", `rotate(${(finBase + finWave).toFixed(1)} 101 122)`);
+        dom.finR.setAttribute("transform", `rotate(${(-finBase - finWave).toFixed(1)} 219 122)`);
+
+        // 4. Step Eyes, Seamless ClipPath Eyelids, Pupils & Brows
+        const tMood = MOOD_TARGETS[currentMood];
+        state.lookX.target = pointerX * 5.2 + tMood.lookOffsetX;
+        state.lookY.target = pointerY * 4.0 + tMood.lookOffsetY;
+
+        const lx = stepSpring(state.lookX, dt);
+        const ly = stepSpring(state.lookY, dt);
+        const eTop = stepSpring(state.eyeTop, dt);
+        const eBot = stepSpring(state.eyeBot, dt);
+        const eArch = stepSpring(state.eyeBotArch, dt);
+        const pScale = stepSpring(state.pupilScale, dt);
+
+        const eyeL = buildEyePaths(133, 141, 15.2, eTop, eBot, eArch, blinkAmount);
+        const eyeR = buildEyePaths(187, 141, 15.2, eTop, eBot, eArch, blinkAmount);
+
+        dom.eyeClipL.setAttribute("d", eyeL.d);
+        dom.eyeClipR.setAttribute("d", eyeR.d);
+        dom.eyeSockL.setAttribute("d", eyeL.d);
+        dom.eyeSockR.setAttribute("d", eyeR.d);
+        dom.eyeRimL.setAttribute("d", eyeL.rimD);
+        dom.eyeRimR.setAttribute("d", eyeR.rimD);
+
+        dom.pupilL.setAttribute("transform", `translate(${lx.toFixed(2)} ${ly.toFixed(2)}) translate(133 141) scale(${pScale.toFixed(3)}) translate(-133 -141)`);
+        dom.pupilR.setAttribute("transform", `translate(${lx.toFixed(2)} ${ly.toFixed(2)}) translate(187 141) scale(${pScale.toFixed(3)}) translate(-187 -141)`);
+        dom.irisL.setAttribute("fill", cIris);
+        dom.irisR.setAttribute("fill", cIris);
+
+        // Morphing Brows
+        const bY = 141 + stepSpring(state.browY, dt);
+        const bTL = stepSpring(state.browTiltL, dt);
+        const bTR = stepSpring(state.browTiltR, dt);
+        const bAlpha = stepSpring(state.browAlpha, dt);
+
+        dom.browL.setAttribute("d", `M121,${(bY - bTL * 0.45).toFixed(1)} Q133,${(bY - 3.5).toFixed(1)} 145,${(bY + bTL * 0.45).toFixed(1)}`);
+        dom.browR.setAttribute("d", `M175,${(bY + bTR * 0.45).toFixed(1)} Q187,${(bY - 3.5).toFixed(1)} 199,${(bY - bTR * 0.45).toFixed(1)}`);
+        dom.browL.setAttribute("stroke", cSpot);
+        dom.browR.setAttribute("stroke", cSpot);
+        dom.browL.setAttribute("opacity", bAlpha.toFixed(2));
+        dom.browR.setAttribute("opacity", bAlpha.toFixed(2));
+
+        // 5. Step Continuous Bezier Mouth
+        const mW = stepSpring(state.mouthW, dt);
+        const mSmile = stepSpring(state.mouthSmile, dt);
+        const mOpen = Math.max(0, stepSpring(state.mouthOpen, dt));
+        const mSkew = stepSpring(state.mouthSkewX, dt);
+        const mY = stepSpring(state.mouthY, dt);
+
+        const mCx = 160 + mSkew;
+        const leftX = mCx - mW;
+        const rightX = mCx + mW;
+        const upperCtrlY = mY + mSmile * 0.45 - (mOpen > 3 && mSmile < 3 ? mOpen * 0.55 : 0);
+        const lowerCtrlY = mY + mSmile + mOpen * 1.45;
+
+        const openD = `M${leftX.toFixed(1)},${mY.toFixed(1)} Q${mCx.toFixed(1)},${upperCtrlY.toFixed(1)} ${rightX.toFixed(1)},${mY.toFixed(1)} Q${mCx.toFixed(1)},${lowerCtrlY.toFixed(1)} ${leftX.toFixed(1)},${mY.toFixed(1)} Z`;
+        const strokeD = mOpen > 1.2
+          ? openD
+          : `M${leftX.toFixed(1)},${mY.toFixed(1)} Q${mCx.toFixed(1)},${(mY + mSmile).toFixed(1)} ${rightX.toFixed(1)},${mY.toFixed(1)}`;
+
+        dom.mouthStroke.setAttribute("d", strokeD);
+        dom.mouthFill.setAttribute("d", openD);
+        dom.mouthFill.setAttribute("opacity", Math.min(1, mOpen / 3).toFixed(2));
+
+        // Tongue peeks smoothly when happy grin opens wide
+        const tongueVis = Math.max(0, Math.min(1, (mOpen - 5) / 5)) * Math.max(0, Math.min(1, mSmile / 6));
+        if (tongueVis > 0.02) {
+          const tW = mW * 0.55;
+          const tY = mY + mOpen * 0.95;
+          dom.mouthTongue.setAttribute("d", `M${(mCx - tW).toFixed(1)},${tY.toFixed(1)} Q${mCx.toFixed(1)},${(tY - 5.5).toFixed(1)} ${(mCx + tW).toFixed(1)},${tY.toFixed(1)} Q${mCx.toFixed(1)},${(tY + 5).toFixed(1)} ${(mCx - tW).toFixed(1)},${tY.toFixed(1)} Z`);
+        }
+        dom.mouthTongue.setAttribute("opacity", (tongueVis * 0.92).toFixed(2));
+
+        // 6. Step All 8 Articulated Tentacles (Attached to Moving Mantle + Continuous Fluid Wave!)
+        const tiltRad = (tilt * Math.PI) / 180;
+        const cosT = Math.cos(tiltRad);
+        const sinT = Math.sin(tiltRad);
+
+        state.arms.forEach((a, i) => {
+          const cfg = ARM_CONFIG[i];
+          const wAmp = stepSpring(a.wAmp, dt);
+          const wFreq = stepSpring(a.wFreq, dt);
+
+          // Rotate & translate muscular base anchor with the mantle so the body stays 100% unified
+          const dx0 = (cfg.bx - 160) * sx;
+          const dy0 = (cfg.by - 146) * sy;
+          const p0 = {
+            x: 160 + dx0 * cosT - dy0 * sinT,
+            y: 146 + hy + dx0 * sinT + dy0 * cosT
+          };
+
+          const wave1 = Math.sin(elapsed * wFreq + cfg.phase) * wAmp * 0.55;
+          const wave2 = Math.cos(elapsed * wFreq + cfg.phase + 0.9) * wAmp;
+
+          const p1 = { x: stepSpring(a.c1x, dt) + wave1 * 0.6, y: stepSpring(a.c1y, dt) + hy * 0.55 };
+          const p2 = { x: stepSpring(a.c2x, dt) + wave1,       y: stepSpring(a.c2y, dt) + hy * 0.3 + wave2 * 0.45 };
+          const p3 = { x: stepSpring(a.tx, dt)  + wave2,       y: stepSpring(a.ty, dt)  + hy * 0.18 + wave1 * 0.7 };
+
+          const geom = buildTentacleGeometry(p0, p1, p2, p3, cfg.baseW, cfg.tipW, cfg.side, armDom[i].suckers, cSucker);
+          armDom[i].bodyPath.setAttribute("d", geom.bodyD);
+          armDom[i].sheenPath.setAttribute("d", geom.sheenD);
+        });
+
+        // 7. Smoothly Step Subtle Ambient Mood FX
+        const fxB = stepSpring(state.fxBubbles, dt);
+        dom.fxBubbles.setAttribute("opacity", Math.max(0, fxB).toFixed(2));
+        if (fxB > 0.02) {
+          dom.fxBubs.forEach((b, i) => {
+            const cycle = (elapsed * (0.28 + i * 0.07) + i * 0.35) % 1;
+            const bx = [242, 252, 74][i] + Math.sin(elapsed * 2 + i) * 5;
+            const by = [148, 134, 152][i] - cycle * 65;
+            b.setAttribute("cx", bx.toFixed(1));
+            b.setAttribute("cy", by.toFixed(1));
+            b.setAttribute("opacity", (Math.sin(cycle * Math.PI) * 0.85).toFixed(2));
+          });
+        }
+
+        const fxT = stepSpring(state.fxThink, dt);
+        dom.fxThink.setAttribute("opacity", Math.max(0, fxT).toFixed(2));
+        if (fxT > 0.02) {
+          dom.fxThinks.forEach((dot, i) => {
+            const ang = elapsed * 2.1 + (i * Math.PI * 2) / 3;
+            const rx = 218 + Math.cos(ang) * 20;
+            const ry = 66 + Math.sin(ang) * 9 + hy * 0.5;
+            dot.setAttribute("cx", rx.toFixed(1));
+            dot.setAttribute("cy", ry.toFixed(1));
+            dot.setAttribute("r", (3.6 + (Math.sin(ang) + 1) * 1.1).toFixed(1));
+          });
+        }
+
+        const fxH = stepSpring(state.fxHappy, dt);
+        dom.fxHappy.setAttribute("opacity", Math.max(0, fxH).toFixed(2));
+        if (fxH > 0.02) {
+          const coords = [[74, 62], [248, 56], [234, 114]];
+          dom.fxSparks.forEach((sp, i) => {
+            const sc = 0.65 + 0.45 * Math.sin(elapsed * 4.2 + i * 2.1);
+            const rot = elapsed * 28 * (i % 2 === 0 ? 1 : -1);
+            sp.setAttribute("transform", `translate(${coords[i][0]} ${(coords[i][1] + hy * 0.4).toFixed(1)}) rotate(${rot.toFixed(1)}) scale(${sc.toFixed(2)})`);
+          });
+        }
+
+        const fxA = stepSpring(state.fxAlert, dt);
+        if (fxA > 0.02) {
+          const p1 = (elapsed * 1.15) % 1;
+          const p2 = (elapsed * 1.15 + 0.5) % 1;
+          dom.fxAlert1.setAttribute("r", (68 + p1 * 76).toFixed(1));
+          dom.fxAlert1.setAttribute("opacity", ((1 - p1) * 0.65 * fxA).toFixed(2));
+          dom.fxAlert2.setAttribute("r", (68 + p2 * 76).toFixed(1));
+          dom.fxAlert2.setAttribute("opacity", ((1 - p2) * 0.55 * fxA).toFixed(2));
+        } else {
+          dom.fxAlert1.setAttribute("opacity", "0");
+          dom.fxAlert2.setAttribute("opacity", "0");
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      // Export Static SVG Snapshot of Current Mood Frame
+      function exportSVG() {
+        const svg = document.getElementById("billbo-master-svg");
+        const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(svg);
+        const blob = new Blob([xml], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `billbo-octopus-${currentMood}.svg`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      // Event Listeners
+      document.addEventListener("mousemove", (e) => {
+        const rect = document.getElementById("rig-viewport").getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        pointerX = Math.max(-1, Math.min(1, (e.clientX - cx) / 320));
+        pointerY = Math.max(-1, Math.min(1, (e.clientY - cy) / 320));
+      });
+
+      document.getElementById("rig-viewport").addEventListener("click", boop);
+
+      document.querySelectorAll(".mood-btn").forEach(btn => {
+        btn.addEventListener("click", () => setMood(btn.dataset.mood));
+      });
+
+      document.querySelectorAll(".mood-card").forEach(card => {
+        card.addEventListener("click", () => setMood(card.dataset.card));
+      });
+
+      document.getElementById("export-btn").addEventListener("click", exportSVG);
+
+      // Smooth Auto-Cycle Demo
+      const autoBtn = document.getElementById("auto-btn");
+      const moodOrder = ["ready", "thinking", "happy", "alert"];
+      autoBtn.addEventListener("click", () => {
+        if (autoTimer) {
+          clearInterval(autoTimer);
+          autoTimer = null;
+          autoBtn.textContent = "▶ Smooth Cycle";
+          autoBtn.classList.remove("playing");
+        } else {
+          autoBtn.textContent = "⏸ Stop Cycle";
+          autoBtn.classList.add("playing");
+          let idx = moodOrder.indexOf(currentMood);
+          autoTimer = setInterval(() => {
+            idx = (idx + 1) % moodOrder.length;
+            setMood(moodOrder[idx]);
+          }, 2300);
+        }
+      });
+
+      // Boot Live Loop
+      requestAnimationFrame(tick);
+
+      return {
+        setMood,
+        boop,
+        exportSVG,
+        getMood: () => currentMood
+      };
+    })();
+
+    window.BillboOctopus = BillboOctopus;
+  </script>
+</body>
+</html> 
