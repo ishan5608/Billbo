@@ -1,1 +1,134 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 40 200 160" role="img" aria-label="Billbo Master Accountant"><title>Billbo Master Accountant</title><defs><radialGradient id="g-body" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#FF9A80"/><stop offset=".55" stop-color="#F2654F"/><stop offset="1" stop-color="#D9463A"/></radialGradient><radialGradient id="g-claw" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#FF8C72"/><stop offset="1" stop-color="#D9463A"/></radialGradient><filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter></defs><defs><clipPath id="c"><circle cx="120" cy="120" r="80"/></clipPath></defs><circle cx="120" cy="120" r="80" fill="#474B4F"/><g clip-path="url(#c)" transform="translate(0 6)"><g fill="none" stroke="#D9463A" stroke-width="4" stroke-linecap="round"><path class="sway-l" d="M104 86 Q94 50 64 34"/><path class="sway-r" d="M136 86 Q146 50 176 34"/></g><circle cx="63" cy="33" r="5.5" fill="#F2654F"/><circle cx="177" cy="33" r="5.5" fill="#F2654F"/><path d="M106 196 Q96 222 112 222 Q120 214 120 200 Q120 214 128 222 Q144 222 134 196 Z" fill="#D9463A"/><ellipse cx="120" cy="140" rx="64" ry="60" fill="url(#g-body)"/><ellipse cx="120" cy="174" rx="34" ry="19" fill="#FFE3D6" fill-opacity=".5"/><path d="M96 170 Q120 178 144 170 M100 181 Q120 188 140 181" fill="none" stroke="#D9463A" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="98" cy="104" rx="20" ry="9" fill="#fff" fill-opacity=".16" transform="rotate(-18 98 104)"/><g><path d="M78 100 Q120 70 162 100 L158 108 Q120 84 82 108 Z" fill="#61892F"/><path d="M66 106 Q120 124 174 106 Q170 98 162 99 Q120 112 78 99 Q70 98 66 106 Z" fill="#86C232"/><path d="M84 103 Q120 113 156 103" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round"/></g><g fill="#FF9DB0" fill-opacity=".75" filter="url(#soft)"><ellipse cx="80" cy="148" rx="10" ry="6"/><ellipse cx="160" cy="148" rx="10" ry="6"/></g><g class="blink"><circle cx="98" cy="130" r="11" fill="#222629"/><circle cx="142" cy="130" r="11" fill="#222629"/><circle cx="102" cy="125" r="4" fill="#fff"/><circle cx="146" cy="125" r="4" fill="#fff"/><circle cx="94.5" cy="135" r="1.8" fill="#fff"/><circle cx="138.5" cy="135" r="1.8" fill="#fff"/></g><path d="M112 150 Q120 158 128 150" fill="none" stroke="#222629" stroke-width="3.6" stroke-linecap="round"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 60 180 180" fill="none" role="img" aria-label="Billbo (lobster)"><title>Billbo (lobster)</title><defs>
+                    <radialGradient id="lob-body" cx="35%" cy="28%" r="72%">
+                      <stop offset="0%" stop-color="#FFA596"/>
+                      <stop offset="45%" stop-color="#F55E4B"/>
+                      <stop offset="88%" stop-color="#C83827"/>
+                      <stop offset="100%" stop-color="#9A2417"/>
+                    </radialGradient>
+                    <radialGradient id="lob-claw" cx="32%" cy="25%" r="74%">
+                      <stop offset="0%" stop-color="#FF9F8F"/>
+                      <stop offset="55%" stop-color="#EE5441"/>
+                      <stop offset="100%" stop-color="#B93021"/>
+                    </radialGradient>
+                    <linearGradient id="lob-belly" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#FFC7BC"/>
+                      <stop offset="100%" stop-color="#FF9B8C"/>
+                    </linearGradient>
+                    <linearGradient id="lob-visor-band" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#537825"/>
+                      <stop offset="50%" stop-color="#A8E84A"/>
+                      <stop offset="100%" stop-color="#537825"/>
+                    </linearGradient>
+                    <linearGradient id="lob-visor-brim" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#9BE03B" stop-opacity="0.9"/>
+                      <stop offset="100%" stop-color="#4D731F" stop-opacity="0.72"/>
+                    </linearGradient>
+                    <linearGradient id="lob-rim" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.5"/>
+                      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+                    </linearGradient>
+                  </defs><defs><clipPath id="av-ready"><circle cx="150" cy="150" r="90"/></clipPath></defs><circle cx="150" cy="150" r="90" fill="#2F3337"/><g clip-path="url(#av-ready)">
+                  
+
+                  <!-- Tail Fan Peeking Behind -->
+                  <g id="lob-tail">
+                    <ellipse cx="150" cy="240" rx="34" ry="15" fill="#B93021"/>
+                    <ellipse cx="122" cy="236" rx="18" ry="12" transform="rotate(-18 122 236)" fill="#D63E2C"/>
+                    <ellipse cx="178" cy="236" rx="18" ry="12" transform="rotate(18 178 236)" fill="#D63E2C"/>
+                  </g>
+
+                  <!-- Expressive Curved Antennae -->
+                  <g id="lob-antennae">
+                    <g class="antenna-l">
+                      <path d="M128 84C116 55 96 42 78 40" stroke="#EE5441" stroke-width="5.5" stroke-linecap="round"/>
+                      <circle cx="77" cy="40" r="6" fill="#FF9B8C"/>
+                      <circle cx="75" cy="38" r="2" fill="#FFFFFF" opacity="0.7"/>
+                    </g>
+                    <g class="antenna-r">
+                      <path d="M172 84C184 55 204 42 222 40" stroke="#EE5441" stroke-width="5.5" stroke-linecap="round"/>
+                      <circle cx="223" cy="40" r="6" fill="#FF9B8C"/>
+                      <circle cx="221" cy="38" r="2" fill="#FFFFFF" opacity="0.7"/>
+                    </g>
+                  </g>
+
+                  <!-- Left Sculpted Plush Claw -->
+                  <g id="lob-arm-left" class="arm-l-idle">
+                    <path d="M88 164C64 158 50 142 52 122" stroke="#D13C2B" stroke-width="14" stroke-linecap="round"/>
+                    <path d="M46 130C27 122 23 96 38 86C46 80 53 91 52 101C57 92 67 88 71 97C76 112 63 136 46 130Z" fill="url(#lob-claw)"/>
+                    <path d="M35 96C39 90 45 92 46 97" stroke="#FFD0C7" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+                  </g>
+
+                  <!-- Right Sculpted Plush Claw -->
+                  <g id="lob-arm-right" class="arm-r-idle">
+                    <path d="M212 164C236 158 250 142 248 122" stroke="#D13C2B" stroke-width="14" stroke-linecap="round"/>
+                    <path d="M254 130C273 122 277 96 262 86C254 80 247 91 248 101C243 92 233 88 229 97C224 112 237 136 254 130Z" fill="url(#lob-claw)"/>
+                    <path d="M265 96C261 90 255 92 254 97" stroke="#FFD0C7" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+                  </g>
+
+                  <!-- Little Plush Feet -->
+                  <g id="lob-feet">
+                    <ellipse cx="126" cy="236" rx="13" ry="18" transform="rotate(14 126 236)" fill="#C83827"/>
+                    <ellipse cx="174" cy="236" rx="13" ry="18" transform="rotate(-14 174 236)" fill="#C83827"/>
+                  </g>
+
+                  <!-- Main Plush Lobster Body -->
+                  <g id="lob-body-core">
+                    <ellipse cx="150" cy="158" rx="76" ry="74" fill="url(#lob-body)"/>
+                    <!-- Soft Top Specular Highlight -->
+                    <ellipse cx="132" cy="108" rx="34" ry="16" transform="rotate(-16 132 108)" fill="url(#lob-rim)"/>
+                    <!-- Subtle Lime Bounce Light from Dark UI -->
+                    <path d="M98 214C124 231 176 231 202 214" stroke="#86C232" stroke-width="3.5" stroke-linecap="round" opacity="0.28"/>
+
+                    <!-- Ribbed Accountant Belly -->
+                    <path d="M108 192C108 174 192 174 192 192C192 214 173 226 150 226C127 226 108 214 108 192Z" fill="url(#lob-belly)"/>
+                    <path d="M122 194H178M126 205H174M134 215H166" stroke="#DF5746" stroke-width="2.8" stroke-linecap="round" opacity="0.45"/>
+
+                    <!-- Visor Cast Forehead Shadow -->
+                    <path d="M84 126C114 136 186 136 216 126C192 140 108 140 84 126Z" fill="#5D160F" opacity="0.28"/>
+
+                    <!-- Rosy Plush Cheeks -->
+                    <ellipse cx="102" cy="162" rx="12" ry="7" fill="#FFC5BA" opacity="0.52"/>
+                    <ellipse cx="198" cy="162" rx="12" ry="7" fill="#FFC5BA" opacity="0.52"/>
+                  </g>
+
+                  <!-- Glossy Eyes with Live Tracking Pupils -->
+                  <g id="lob-eyes" class="blink-group">
+                    <g class="track-eye">
+                      <circle cx="124" cy="146" r="12.5" fill="#16191D"/>
+                      <circle cx="120" cy="141.5" r="4.5" fill="#FFFFFF"/>
+                      <circle cx="128" cy="150" r="2" fill="#FFFFFF" opacity="0.85"/>
+                    </g>
+                    <g class="track-eye">
+                      <circle cx="176" cy="146" r="12.5" fill="#16191D"/>
+                      <circle cx="172" cy="141.5" r="4.5" fill="#FFFFFF"/>
+                      <circle cx="180" cy="150" r="2" fill="#FFFFFF" opacity="0.85"/>
+                    </g>
+                  </g>
+
+                  <!-- Friendly Smile -->
+                  <g id="lob-mouth">
+                    <path d="M139 164C143.5 171.5 156.5 171.5 161 164" stroke="#16191D" stroke-width="4.2" stroke-linecap="round"/>
+                  </g>
+
+                  <!-- Signature Translucent Lime Accountant Visor -->
+                  <g id="lob-visor">
+                    <!-- Rear Elastic Headband -->
+                    <path d="M82 117C100 88 200 88 218 117" stroke="#61892F" stroke-width="8" stroke-linecap="round"/>
+                    <!-- Translucent Green Brim -->
+                    <path d="M74 118C106 96 194 96 226 118C206 134 94 134 74 118Z" fill="url(#lob-visor-brim)"/>
+                    <!-- Glossy Acrylic Brim Reflection -->
+                    <path d="M98 111C124 103 162 103 184 109" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+                    <!-- Front Band Trim -->
+                    <path d="M76 118C112 108 188 108 224 118" stroke="url(#lob-visor-band)" stroke-width="9" stroke-linecap="round"/>
+                    <!-- Side Rivets -->
+                    <circle cx="83" cy="117" r="3" fill="#E6F5CC"/>
+                    <circle cx="217" cy="117" r="3" fill="#E6F5CC"/>
+                  </g>
+
+                  <!-- Ambient Underwater Bubbles -->
+                  <g id="lob-fx">
+                    <circle cx="242" cy="196" r="6" stroke="#85D3E8" stroke-width="2" opacity="0.7"/>
+                    <circle cx="231" cy="216" r="3.5" stroke="#85D3E8" stroke-width="1.8" opacity="0.55"/>
+                    <circle cx="62" cy="192" r="4" stroke="#86C232" stroke-width="1.8" opacity="0.55"/>
+                  </g>
+                </g></svg>

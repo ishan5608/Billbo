@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 60 180 180" fill="none" role="img" aria-label="Billbo (octopus)"><title>Billbo (octopus)</title><defs>
+                    <radialGradient id="oct-body" cx="36%" cy="26%" r="72%">
+                      <stop offset="0%" stop-color="#C4B6FF"/>
+                      <stop offset="48%" stop-color="#8368F7"/>
+                      <stop offset="88%" stop-color="#553AC9"/>
+                      <stop offset="100%" stop-color="#392299"/>
+                    </radialGradient>
+                    <linearGradient id="oct-belly" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#DDD6FE"/>
+                      <stop offset="100%" stop-color="#B6A4FA"/>
+                    </linearGradient>
+                    <radialGradient id="oct-orb" cx="35%" cy="30%" r="70%">
+                      <stop offset="0%" stop-color="#D7FF8C"/>
+                      <stop offset="60%" stop-color="#86C232"/>
+                      <stop offset="100%" stop-color="#4A7317"/>
+                    </radialGradient>
+                    <linearGradient id="oct-visor-band" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#537825"/>
+                      <stop offset="50%" stop-color="#A8E84A"/>
+                      <stop offset="100%" stop-color="#537825"/>
+                    </linearGradient>
+                    <linearGradient id="oct-visor-brim" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#9BE03B" stop-opacity="0.9"/>
+                      <stop offset="100%" stop-color="#4D731F" stop-opacity="0.72"/>
+                    </linearGradient>
+                  </defs><defs><clipPath id="av-thinking"><circle cx="150" cy="150" r="90"/></clipPath></defs><circle cx="150" cy="150" r="90" fill="#2F3337"/><g clip-path="url(#av-thinking)">
+                  
+
+                  <!-- Flowing Lower Tentacles -->
+                  <g id="oct-tentacles" class="tentacle-sway">
+                    <!-- Far Left Curl -->
+                    <path d="M98 202C72 216 58 240 76 248C92 255 108 236 114 218" fill="#583ECE"/>
+                    <circle cx="77" cy="240" r="4" fill="#DDD6FE" opacity="0.8"/>
+                    <circle cx="89" cy="233" r="3.5" fill="#DDD6FE" opacity="0.8"/>
+                    <!-- Far Right Curl -->
+                    <path d="M202 202C228 216 242 240 224 248C208 255 192 236 186 218" fill="#583ECE"/>
+                    <circle cx="223" cy="240" r="4" fill="#DDD6FE" opacity="0.8"/>
+                    <circle cx="211" cy="233" r="3.5" fill="#DDD6FE" opacity="0.8"/>
+                    <!-- Center-Left Tentacle -->
+                    <path d="M124 214C116 238 124 256 138 252C148 249 148 232 146 218" fill="#6F54E8"/>
+                    <circle cx="133" cy="244" r="3.5" fill="#DDD6FE" opacity="0.8"/>
+                    <!-- Center-Right Tentacle -->
+                    <path d="M176 214C184 238 176 256 162 252C152 249 152 232 154 218" fill="#6F54E8"/>
+                    <circle cx="167" cy="244" r="3.5" fill="#DDD6FE" opacity="0.8"/>
+                  </g>
+
+                  <!-- Left Tentacle Juggling Glowing Lime Data Orb -->
+                  <g id="oct-arm-left" class="arm-l-idle">
+                    <path d="M84 176C54 178 40 156 50 134C56 122 70 128 68 140" stroke="#6E52E8" stroke-width="15" stroke-linecap="round"/>
+                    <circle cx="53" cy="148" r="3.2" fill="#DDD6FE"/>
+                    <circle cx="62" cy="160" r="3.2" fill="#DDD6FE"/>
+                    <!-- Floating Lime Calculation Orb -->
+                    <g class="orb-float">
+                      <circle cx="55" cy="108" r="14" fill="url(#oct-orb)"/>
+                      <circle cx="50" cy="103" r="4" fill="#FFFFFF" opacity="0.65"/>
+                      <path d="M50 109H60M55 104V114" stroke="#1A240C" stroke-width="2.2" stroke-linecap="round"/>
+                    </g>
+                  </g>
+
+                  <!-- High-IQ Plush Octopus Mantle -->
+                  <g id="oct-body-core">
+                    <ellipse cx="150" cy="148" rx="74" ry="79" fill="url(#oct-body)"/>
+                    <!-- Iridescent Plush Spots on Crown -->
+                    <circle cx="104" cy="96" r="8" fill="#DDD6FE" opacity="0.32"/>
+                    <circle cx="195" cy="92" r="9.5" fill="#DDD6FE" opacity="0.3"/>
+                    <circle cx="206" cy="112" r="5" fill="#DDD6FE" opacity="0.28"/>
+                    <!-- Top Rim Light -->
+                    <ellipse cx="132" cy="94" rx="30" ry="14" transform="rotate(-14 132 94)" fill="#FFFFFF" opacity="0.22"/>
+                    <!-- Soft Lavender Ribbed Belly -->
+                    <path d="M110 190C110 173 190 173 190 190C190 212 172 224 150 224C128 224 110 212 110 190Z" fill="url(#oct-belly)"/>
+                    <path d="M126 196H174M132 207H168" stroke="#6E52E8" stroke-width="2.6" stroke-linecap="round" opacity="0.36"/>
+                    <!-- Visor Forehead Shadow -->
+                    <path d="M84 121C114 131 186 131 216 121C192 135 108 135 84 121Z" fill="#2A176E" opacity="0.3"/>
+                  </g>
+
+                  <!-- Thoughtful Upward-Glancing Glossy Eyes -->
+                  <g id="oct-eyes" class="blink-group">
+                    <g class="track-eye">
+                      <circle cx="124" cy="144" r="12.5" fill="#16191D"/>
+                      <circle cx="127.5" cy="139" r="4.5" fill="#FFFFFF"/>
+                      <circle cx="120" cy="148.5" r="2" fill="#FFFFFF" opacity="0.8"/>
+                    </g>
+                    <g class="track-eye">
+                      <circle cx="176" cy="144" r="12.5" fill="#16191D"/>
+                      <circle cx="179.5" cy="139" r="4.5" fill="#FFFFFF"/>
+                      <circle cx="172" cy="148.5" r="2" fill="#FFFFFF" opacity="0.8"/>
+                    </g>
+                  </g>
+
+                  <!-- Contemplative Smile -->
+                  <g id="oct-mouth">
+                    <path d="M140 168C145 163 155 163 160 168" stroke="#16191D" stroke-width="4" stroke-linecap="round"/>
+                  </g>
+
+                  <!-- Right Tentacle Curled to Chin in Deep Thought -->
+                  <g id="oct-arm-right">
+                    <path d="M212 184C230 180 220 156 184 166" stroke="#9A83FF" stroke-width="15" stroke-linecap="round"/>
+                    <circle cx="192" cy="172" r="3.4" fill="#E6E0FF"/>
+                    <circle cx="204" cy="175" r="3.4" fill="#E6E0FF"/>
+                  </g>
+
+                  <!-- Signature Translucent Lime Accountant Visor -->
+                  <g id="oct-visor">
+                    <path d="M82 112C100 84 200 84 218 112" stroke="#61892F" stroke-width="8" stroke-linecap="round"/>
+                    <path d="M74 113C106 91 194 91 226 113C206 129 94 129 74 113Z" fill="url(#oct-visor-brim)"/>
+                    <path d="M98 106C124 98 162 98 184 104" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+                    <path d="M76 113C112 103 188 103 224 113" stroke="url(#oct-visor-band)" stroke-width="9" stroke-linecap="round"/>
+                    <circle cx="83" cy="112" r="3" fill="#E6F5CC"/>
+                    <circle cx="217" cy="112" r="3" fill="#E6F5CC"/>
+                  </g>
+
+                  <!-- Pulsing Lime Multi-Agent Processing Dots -->
+                  <g id="oct-fx" class="dots-pulse">
+                    <circle cx="212" cy="68" r="6.5" fill="#86C232"/>
+                    <circle cx="232" cy="68" r="6.5" fill="#A4E04B"/>
+                    <circle cx="252" cy="68" r="6.5" fill="#86C232"/>
+                  </g>
+                </g></svg>

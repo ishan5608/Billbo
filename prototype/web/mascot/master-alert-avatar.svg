@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 60 180 180" fill="none" role="img" aria-label="Billbo (pufferfish)"><title>Billbo (pufferfish)</title><defs>
+                    <radialGradient id="puf-body" cx="36%" cy="28%" r="72%">
+                      <stop offset="0%" stop-color="#FFE08A"/>
+                      <stop offset="48%" stop-color="#F7A311"/>
+                      <stop offset="88%" stop-color="#C96D04"/>
+                      <stop offset="100%" stop-color="#964C02"/>
+                    </radialGradient>
+                    <linearGradient id="puf-belly" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#FEF3C7"/>
+                      <stop offset="100%" stop-color="#FDE078"/>
+                    </linearGradient>
+                    <linearGradient id="puf-visor-band" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#537825"/>
+                      <stop offset="50%" stop-color="#A8E84A"/>
+                      <stop offset="100%" stop-color="#537825"/>
+                    </linearGradient>
+                    <linearGradient id="puf-visor-brim" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#9BE03B" stop-opacity="0.9"/>
+                      <stop offset="100%" stop-color="#4D731F" stop-opacity="0.72"/>
+                    </linearGradient>
+                  </defs><defs><clipPath id="av-alert"><circle cx="150" cy="150" r="90"/></clipPath></defs><circle cx="150" cy="150" r="90" fill="#2F3337"/><g clip-path="url(#av-alert)">
+                  
+
+                  <!-- Soft 3D Plush Puffer Spikes Around Perimeter -->
+                  <g id="puf-spikes" fill="#DE7E07">
+                    <path d="M150 58L139 84H161L150 58Z"/>
+                    <path d="M204 72L184 91L202 103L204 72Z"/>
+                    <path d="M96 72L116 91L98 103L96 72Z"/>
+                    <path d="M242 120L215 123L222 143L242 120Z"/>
+                    <path d="M58 120L85 123L78 143L58 120Z"/>
+                    <path d="M246 176L220 166L216 188L246 176Z"/>
+                    <path d="M54 176L80 166L84 188L54 176Z"/>
+                    <path d="M214 224L194 205L182 222L214 224Z"/>
+                    <path d="M86 224L106 205L118 222L86 224Z"/>
+                    <path d="M150 250L140 226H160L150 250Z"/>
+                  </g>
+
+                  <!-- Startled Flapping Pectoral Fins -->
+                  <g id="puf-arm-left" class="arm-l-idle">
+                    <ellipse cx="64" cy="148" rx="22" ry="13" transform="rotate(-26 64 148)" fill="#F7A311"/>
+                    <path d="M52 145L68 150" stroke="#C96D04" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+                  </g>
+                  <g id="puf-arm-right" class="arm-r-idle">
+                    <ellipse cx="236" cy="148" rx="22" ry="13" transform="rotate(26 236 148)" fill="#F7A311"/>
+                    <path d="M248 145L232 150" stroke="#C96D04" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+                  </g>
+
+                  <!-- Inflated Plush Pufferfish Body -->
+                  <g id="puf-body-core">
+                    <circle cx="150" cy="158" r="79" fill="url(#puf-body)"/>
+                    <!-- Top Rim Light -->
+                    <ellipse cx="130" cy="106" rx="34" ry="15" transform="rotate(-16 130 106)" fill="#FFFFFF" opacity="0.32"/>
+
+                    <!-- Cream Puffed Lower Belly -->
+                    <path d="M98 184C98 164 202 164 202 184C202 214 179 232 150 232C121 232 98 214 98 184Z" fill="url(#puf-belly)"/>
+                    <!-- Soft Plush Scale Chevrons -->
+                    <path d="M126 196L132 190L138 196M162 196L168 190L174 196M144 210L150 204L156 210" stroke="#D97706" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+
+                    <!-- Visor Forehead Shadow -->
+                    <path d="M80 124C114 134 186 134 220 124C194 139 106 139 80 124Z" fill="#78350F" opacity="0.28"/>
+
+                    <!-- Puffed Cheeks -->
+                    <ellipse cx="96" cy="164" rx="12" ry="8" fill="#FDE68A" opacity="0.6"/>
+                    <ellipse cx="204" cy="164" rx="12" ry="8" fill="#FDE68A" opacity="0.6"/>
+                  </g>
+
+                  <!-- Wide Alert Glossy Eyes -->
+                  <g id="puf-eyes" class="blink-group">
+                    <g class="track-eye">
+                      <circle cx="122" cy="146" r="14" fill="#16191D"/>
+                      <circle cx="118" cy="141" r="5" fill="#FFFFFF"/>
+                      <circle cx="126.5" cy="150.5" r="2.2" fill="#FFFFFF"/>
+                    </g>
+                    <g class="track-eye">
+                      <circle cx="178" cy="146" r="14" fill="#16191D"/>
+                      <circle cx="174" cy="141" r="5" fill="#FFFFFF"/>
+                      <circle cx="182.5" cy="150.5" r="2.2" fill="#FFFFFF"/>
+                    </g>
+                  </g>
+
+                  <!-- Surprised 'O' Mouth -->
+                  <g id="puf-mouth">
+                    <ellipse cx="150" cy="169" rx="7.5" ry="10" fill="#16191D"/>
+                    <ellipse cx="150" cy="173" rx="4" ry="3" fill="#FF7B6B" opacity="0.7"/>
+                  </g>
+
+                  <!-- Signature Translucent Lime Accountant Visor -->
+                  <g id="puf-visor">
+                    <path d="M80 115C100 86 200 86 220 115" stroke="#61892F" stroke-width="8" stroke-linecap="round"/>
+                    <path d="M72 116C106 94 194 94 228 116C207 132 93 132 72 116Z" fill="url(#puf-visor-brim)"/>
+                    <path d="M96 109C124 101 162 101 186 107" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+                    <path d="M74 116C112 106 188 106 226 116" stroke="url(#puf-visor-band)" stroke-width="9" stroke-linecap="round"/>
+                    <circle cx="81" cy="115" r="3" fill="#E6F5CC"/>
+                    <circle cx="219" cy="115" r="3" fill="#E6F5CC"/>
+                  </g>
+
+                  <!-- Pulsing Warning Sonar Badge (!) -->
+                  <g id="puf-fx">
+                    <circle class="alert-ring-ping" cx="234" cy="82" r="21" stroke="#F59E0B" stroke-width="3" fill="none"/>
+                    <g class="alert-badge-pulse">
+                      <circle cx="234" cy="82" r="20" fill="#ECC94B" stroke="#222629" stroke-width="3.5"/>
+                      <rect x="231.5" y="70" width="5" height="14" rx="2.5" fill="#222629"/>
+                      <circle cx="234" cy="90.5" r="2.8" fill="#222629"/>
+                    </g>
+                  </g>
+                </g></svg>

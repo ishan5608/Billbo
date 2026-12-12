@@ -1,19 +1,144 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Billbo Master Accountant, a lobster (thinking)"><title>Billbo Master Accountant (thinking)</title><defs><radialGradient id="g-body" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#FF9A80"/><stop offset=".55" stop-color="#F2654F"/><stop offset="1" stop-color="#D9463A"/></radialGradient><radialGradient id="g-claw" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#FF8C72"/><stop offset="1" stop-color="#D9463A"/></radialGradient><filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter></defs><style>
-  .breathe { animation: breathe 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
-  .blink { animation: blink 4.6s infinite; transform-box: fill-box; transform-origin: 50% 50%; }
-  .sway-l { animation: sway 3.8s ease-in-out infinite; transform-box: fill-box; transform-origin: 100% 100%; }
-  .sway-r { animation: sway 3.8s ease-in-out infinite reverse; transform-box: fill-box; transform-origin: 0% 100%; }
-  .wave { animation: wave 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
-  .dot { animation: hop 1.2s ease-in-out infinite; transform-box: fill-box; }
-  .dot:nth-child(2) { animation-delay: .15s; } .dot:nth-child(3) { animation-delay: .3s; }
-  .pulse { animation: pulse 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
-  .rise { animation: rise 3s ease-in infinite; } .rise.b { animation-delay: 1.1s; } .rise.c { animation-delay: 2s; }
-  @keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.025, .975); } }
-  @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-  @keyframes sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
-  @keyframes wave { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
-  @keyframes hop { 0%, 60%, 100% { transform: translateY(0); opacity: .55; } 30% { transform: translateY(-7px); opacity: 1; } }
-  @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
-  @keyframes rise { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: .8; } 100% { transform: translateY(-46px); opacity: 0; } }
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" fill="none" role="img" aria-label="Billbo Master Accountant, octopus (thinking)"><title>Billbo, thinking: the octopus</title><defs>
+                    <radialGradient id="oct-body" cx="36%" cy="26%" r="72%">
+                      <stop offset="0%" stop-color="#C4B6FF"/>
+                      <stop offset="48%" stop-color="#8368F7"/>
+                      <stop offset="88%" stop-color="#553AC9"/>
+                      <stop offset="100%" stop-color="#392299"/>
+                    </radialGradient>
+                    <linearGradient id="oct-belly" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#DDD6FE"/>
+                      <stop offset="100%" stop-color="#B6A4FA"/>
+                    </linearGradient>
+                    <radialGradient id="oct-orb" cx="35%" cy="30%" r="70%">
+                      <stop offset="0%" stop-color="#D7FF8C"/>
+                      <stop offset="60%" stop-color="#86C232"/>
+                      <stop offset="100%" stop-color="#4A7317"/>
+                    </radialGradient>
+                    <linearGradient id="oct-visor-band" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#537825"/>
+                      <stop offset="50%" stop-color="#A8E84A"/>
+                      <stop offset="100%" stop-color="#537825"/>
+                    </linearGradient>
+                    <linearGradient id="oct-visor-brim" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#9BE03B" stop-opacity="0.9"/>
+                      <stop offset="100%" stop-color="#4D731F" stop-opacity="0.72"/>
+                    </linearGradient>
+                  </defs><style>
+  .bob { animation: floatBob 3.4s ease-in-out infinite; }
+  .blink-group { transform-origin: 150px 144px; animation: naturalBlink 4.8s infinite; }
+  .arm-l-idle { transform-origin: 84px 158px; animation: swayLeft 3s ease-in-out infinite; }
+  .arm-r-idle { transform-origin: 216px 158px; animation: swayRight 3s ease-in-out infinite; }
+  .antenna-l { transform-origin: 126px 86px; animation: antennaWiggle 2.8s ease-in-out infinite; }
+  .antenna-r { transform-origin: 174px 86px; animation: antennaWiggle 2.8s ease-in-out infinite reverse; }
+  .tentacle-sway { transform-origin: 150px 210px; animation: tentacleWave 2.6s ease-in-out infinite; }
+  .orb-float { animation: orbFloat 2s ease-in-out infinite; }
+  .dots-pulse circle { transform-box: fill-box; transform-origin: center; animation: thinkingDot 1.3s ease-in-out infinite; }
+  .dots-pulse circle:nth-child(2) { animation-delay: .2s; } .dots-pulse circle:nth-child(3) { animation-delay: .4s; }
+  .sparkle-twinkle { transform-box: fill-box; transform-origin: center; animation: sparklePop 1.6s ease-in-out infinite alternate; }
+  .alert-badge-pulse { transform-origin: 234px 82px; animation: alertJitter .9s ease-in-out infinite; }
+  .alert-ring-ping { transform-origin: 234px 82px; animation: alertPing 1.4s cubic-bezier(0, 0, .2, 1) infinite; }
+  @keyframes floatBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+  @keyframes naturalBlink { 0%, 92%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(.08); } }
+  @keyframes swayLeft { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-9deg); } }
+  @keyframes swayRight { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(9deg); } }
+  @keyframes antennaWiggle { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(6deg); } }
+  @keyframes tentacleWave { 0%, 100% { transform: translateY(0) skewX(0); } 50% { transform: translateY(3px) skewX(2.5deg); } }
+  @keyframes orbFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+  @keyframes thinkingDot { 0%, 100% { opacity: .3; transform: translateY(0) scale(.9); } 50% { opacity: 1; transform: translateY(-5px) scale(1.15); } }
+  @keyframes sparklePop { 0% { opacity: .4; transform: scale(.75) rotate(-10deg); } 100% { opacity: 1; transform: scale(1.18) rotate(12deg); } }
+  @keyframes alertJitter { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-5px) scale(1.08); } }
+  @keyframes alertPing { 0% { transform: scale(.85); opacity: .8; } 100% { transform: scale(1.75); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
-</style><ellipse cx="120" cy="229" rx="52" ry="6" fill="#000" fill-opacity=".25"/><g fill="none" stroke="#9FD6E8" stroke-opacity=".7" stroke-width="2"><circle class="rise" cx="34" cy="186" r="5"/><circle class="rise b" cx="206" cy="176" r="4"/><circle class="rise c" cx="200" cy="196" r="2.5"/></g><g class="breathe"><g fill="none" stroke="#D9463A" stroke-width="4" stroke-linecap="round"><path class="sway-l" d="M104 86 Q94 50 64 34"/><path class="sway-r" d="M136 86 Q146 50 176 34"/></g><circle cx="63" cy="33" r="5.5" fill="#F2654F"/><circle cx="177" cy="33" r="5.5" fill="#F2654F"/><path d="M66 152 Q55.0 158 44 146" fill="none" stroke="#D9463A" stroke-width="12" stroke-linecap="round"/><path d="M176 166 Q183.0 174 190 168" fill="none" stroke="#D9463A" stroke-width="12" stroke-linecap="round"/><path d="M106 196 Q96 222 112 222 Q120 214 120 200 Q120 214 128 222 Q144 222 134 196 Z" fill="#D9463A"/><ellipse cx="120" cy="140" rx="64" ry="60" fill="url(#g-body)"/><ellipse cx="120" cy="174" rx="34" ry="19" fill="#FFE3D6" fill-opacity=".5"/><path d="M96 170 Q120 178 144 170 M100 181 Q120 188 140 181" fill="none" stroke="#D9463A" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="98" cy="104" rx="20" ry="9" fill="#fff" fill-opacity=".16" transform="rotate(-18 98 104)"/><g><path d="M78 100 Q120 70 162 100 L158 108 Q120 84 82 108 Z" fill="#61892F"/><path d="M66 106 Q120 124 174 106 Q170 98 162 99 Q120 112 78 99 Q70 98 66 106 Z" fill="#86C232"/><path d="M84 103 Q120 113 156 103" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round"/></g><g fill="#FF9DB0" fill-opacity=".75" filter="url(#soft)"><ellipse cx="80" cy="148" rx="10" ry="6"/><ellipse cx="160" cy="148" rx="10" ry="6"/></g><g class="blink"><circle cx="102" cy="126" r="11" fill="#222629"/><circle cx="146" cy="126" r="11" fill="#222629"/><circle cx="106" cy="121" r="4" fill="#fff"/><circle cx="150" cy="121" r="4" fill="#fff"/><circle cx="98.5" cy="131" r="1.8" fill="#fff"/><circle cx="142.5" cy="131" r="1.8" fill="#fff"/></g><path d="M113 150 Q119 146 128 149" fill="none" stroke="#222629" stroke-width="3.6" stroke-linecap="round"/><g class=""><g transform="translate(38 128) rotate(-28) scale(1.0)"><path d="M-16 14 Q-25 -4 -13 -23 Q-6 -32 -1 -25 L-3 -9 Q0 -5 3 -9 L6 -27 Q13 -33 18 -22 Q25 -4 16 14 Q0 25 -16 14Z" fill="url(#g-claw)" stroke="#B5352C" stroke-opacity=".55" stroke-width="1.6"/><ellipse cx="-8" cy="-12" rx="5" ry="8" fill="#fff" fill-opacity=".28" transform="rotate(-15 -8 -12)"/><path d="M-9 10 Q0 15 9 10" fill="none" stroke="#B5352C" stroke-opacity=".45" stroke-width="2.4" stroke-linecap="round"/></g></g><g class=""><g transform="translate(174 150) rotate(-48) scale(0.8095238095238095)"><path d="M-16 14 Q-25 -4 -13 -23 Q-6 -32 -1 -25 L-3 -9 Q0 -5 3 -9 L6 -27 Q13 -33 18 -22 Q25 -4 16 14 Q0 25 -16 14Z" fill="url(#g-claw)" stroke="#B5352C" stroke-opacity=".55" stroke-width="1.6"/><ellipse cx="-8" cy="-12" rx="5" ry="8" fill="#fff" fill-opacity=".28" transform="rotate(-15 -8 -12)"/><path d="M-9 10 Q0 15 9 10" fill="none" stroke="#B5352C" stroke-opacity=".45" stroke-width="2.4" stroke-linecap="round"/></g></g></g><g fill="#86C232"><circle class="dot" cx="170" cy="58" r="6"/><circle class="dot" cx="188" cy="58" r="6"/><circle class="dot" cx="206" cy="58" r="6"/></g></svg>
+</style><ellipse cx="150" cy="282" rx="60" ry="8" fill="#000" fill-opacity=".28"/><g class="bob">
+                  
+
+                  <!-- Flowing Lower Tentacles -->
+                  <g id="oct-tentacles" class="tentacle-sway">
+                    <!-- Far Left Curl -->
+                    <path d="M98 202C72 216 58 240 76 248C92 255 108 236 114 218" fill="#583ECE"/>
+                    <circle cx="77" cy="240" r="4" fill="#DDD6FE" opacity="0.8"/>
+                    <circle cx="89" cy="233" r="3.5" fill="#DDD6FE" opacity="0.8"/>
+                    <!-- Far Right Curl -->
+                    <path d="M202 202C228 216 242 240 224 248C208 255 192 236 186 218" fill="#583ECE"/>
+                    <circle cx="223" cy="240" r="4" fill="#DDD6FE" opacity="0.8"/>
+                    <circle cx="211" cy="233" r="3.5" fill="#DDD6FE" opacity="0.8"/>
+                    <!-- Center-Left Tentacle -->
+                    <path d="M124 214C116 238 124 256 138 252C148 249 148 232 146 218" fill="#6F54E8"/>
+                    <circle cx="133" cy="244" r="3.5" fill="#DDD6FE" opacity="0.8"/>
+                    <!-- Center-Right Tentacle -->
+                    <path d="M176 214C184 238 176 256 162 252C152 249 152 232 154 218" fill="#6F54E8"/>
+                    <circle cx="167" cy="244" r="3.5" fill="#DDD6FE" opacity="0.8"/>
+                  </g>
+
+                  <!-- Left Tentacle Juggling Glowing Lime Data Orb -->
+                  <g id="oct-arm-left" class="arm-l-idle">
+                    <path d="M84 176C54 178 40 156 50 134C56 122 70 128 68 140" stroke="#6E52E8" stroke-width="15" stroke-linecap="round"/>
+                    <circle cx="53" cy="148" r="3.2" fill="#DDD6FE"/>
+                    <circle cx="62" cy="160" r="3.2" fill="#DDD6FE"/>
+                    <!-- Floating Lime Calculation Orb -->
+                    <g class="orb-float">
+                      <circle cx="55" cy="108" r="14" fill="url(#oct-orb)"/>
+                      <circle cx="50" cy="103" r="4" fill="#FFFFFF" opacity="0.65"/>
+                      <path d="M50 109H60M55 104V114" stroke="#1A240C" stroke-width="2.2" stroke-linecap="round"/>
+                    </g>
+                  </g>
+
+                  <!-- High-IQ Plush Octopus Mantle -->
+                  <g id="oct-body-core">
+                    <ellipse cx="150" cy="148" rx="74" ry="79" fill="url(#oct-body)"/>
+                    <!-- Iridescent Plush Spots on Crown -->
+                    <circle cx="104" cy="96" r="8" fill="#DDD6FE" opacity="0.32"/>
+                    <circle cx="195" cy="92" r="9.5" fill="#DDD6FE" opacity="0.3"/>
+                    <circle cx="206" cy="112" r="5" fill="#DDD6FE" opacity="0.28"/>
+                    <!-- Top Rim Light -->
+                    <ellipse cx="132" cy="94" rx="30" ry="14" transform="rotate(-14 132 94)" fill="#FFFFFF" opacity="0.22"/>
+                    <!-- Soft Lavender Ribbed Belly -->
+                    <path d="M110 190C110 173 190 173 190 190C190 212 172 224 150 224C128 224 110 212 110 190Z" fill="url(#oct-belly)"/>
+                    <path d="M126 196H174M132 207H168" stroke="#6E52E8" stroke-width="2.6" stroke-linecap="round" opacity="0.36"/>
+                    <!-- Visor Forehead Shadow -->
+                    <path d="M84 121C114 131 186 131 216 121C192 135 108 135 84 121Z" fill="#2A176E" opacity="0.3"/>
+                  </g>
+
+                  <!-- Thoughtful Upward-Glancing Glossy Eyes -->
+                  <g id="oct-eyes" class="blink-group">
+                    <g class="track-eye">
+                      <circle cx="124" cy="144" r="12.5" fill="#16191D"/>
+                      <circle cx="127.5" cy="139" r="4.5" fill="#FFFFFF"/>
+                      <circle cx="120" cy="148.5" r="2" fill="#FFFFFF" opacity="0.8"/>
+                    </g>
+                    <g class="track-eye">
+                      <circle cx="176" cy="144" r="12.5" fill="#16191D"/>
+                      <circle cx="179.5" cy="139" r="4.5" fill="#FFFFFF"/>
+                      <circle cx="172" cy="148.5" r="2" fill="#FFFFFF" opacity="0.8"/>
+                    </g>
+                  </g>
+
+                  <!-- Contemplative Smile -->
+                  <g id="oct-mouth">
+                    <path d="M140 168C145 163 155 163 160 168" stroke="#16191D" stroke-width="4" stroke-linecap="round"/>
+                  </g>
+
+                  <!-- Right Tentacle Curled to Chin in Deep Thought -->
+                  <g id="oct-arm-right">
+                    <path d="M212 184C230 180 220 156 184 166" stroke="#9A83FF" stroke-width="15" stroke-linecap="round"/>
+                    <circle cx="192" cy="172" r="3.4" fill="#E6E0FF"/>
+                    <circle cx="204" cy="175" r="3.4" fill="#E6E0FF"/>
+                  </g>
+
+                  <!-- Signature Translucent Lime Accountant Visor -->
+                  <g id="oct-visor">
+                    <path d="M82 112C100 84 200 84 218 112" stroke="#61892F" stroke-width="8" stroke-linecap="round"/>
+                    <path d="M74 113C106 91 194 91 226 113C206 129 94 129 74 113Z" fill="url(#oct-visor-brim)"/>
+                    <path d="M98 106C124 98 162 98 184 104" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+                    <path d="M76 113C112 103 188 103 224 113" stroke="url(#oct-visor-band)" stroke-width="9" stroke-linecap="round"/>
+                    <circle cx="83" cy="112" r="3" fill="#E6F5CC"/>
+                    <circle cx="217" cy="112" r="3" fill="#E6F5CC"/>
+                  </g>
+
+                  <!-- Pulsing Lime Multi-Agent Processing Dots -->
+                  <g id="oct-fx" class="dots-pulse">
+                    <circle cx="212" cy="68" r="6.5" fill="#86C232"/>
+                    <circle cx="232" cy="68" r="6.5" fill="#A4E04B"/>
+                    <circle cx="252" cy="68" r="6.5" fill="#86C232"/>
+                  </g>
+                </g></svg>
