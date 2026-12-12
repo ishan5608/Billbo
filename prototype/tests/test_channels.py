@@ -20,6 +20,7 @@ os.environ.setdefault("BILLBO_DB", os.path.join(tempfile.mkdtemp(), "test.db"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from billbo import db, dialog360, lyzr, media, server, twilio_wa, whatsapp  # noqa: E402
+from billbo.agents import intake  # noqa: E402
 from billbo.agents import orchestrator as orch  # noqa: E402
 from test_lyzr import KAVERI, FakeLyzr, route  # noqa: E402
 
@@ -529,6 +530,44 @@ class ChannelTests(unittest.TestCase):
                "To": "+18005551212"}
         self.assertEqual(twilio_wa.expected_signature("https://mycompany.com/myapp.php?foo=1&bar=2", doc,
                                                       "12345"), "0/KCTR6DLpKmkAf8muzZqo1nDgQ=")
+
+    def test_bill_addressed_to_the_owner_is_a_purchase_without_asking(self):
+        self.reader_answer = BILL_OCR + "\nBill to: Ramesh Plastics Trading, GSTIN: 29RAMES1234R1Z8"
+        undecided = dict(KAVERI, direction="", ask_back="Did you buy these goods from Kaveri Tools, or sell them "
+                                                         "to Ramesh Plastics Trading?")
+        self.lyzr.handlers["intake"] = lambda m: undecided
+        whatsapp.process(wa("image", image={"id": "img1", "mime_type": "image/jpeg"}))
+        self.assertIn("Saved. Kaveri Tools, ₹11,800", self.meta.texts())
+        self.assertNotIn("Did you buy", self.meta.texts())
+        self.assertEqual(db.one("SELECT direction FROM bills WHERE invoice='KT-20'")["direction"], "purchase")
+        self.assertIn("GSTIN 29RAMES1234R1Z8", self.lyzr.calls[1][1])  # the agent is told who the owner is
+
+    def test_purchase_or_sale_question_is_remembered_and_answered(self):
+        self.lyzr.handlers["intake"] = lambda m: dict(KAVERI, direction="")
+        self.lyzr.handlers["router"] = route("help")
+        whatsapp.process(wa("image", image={"id": "img1", "mime_type": "image/jpeg"}))
+        self.assertIn("bought or sold", self.meta.texts())
+        self.assertEqual(db.get_pending(RAMESH)["type"], "direction")
+        whatsapp.process(wa("text", text={"body": "maine kharida"}))
+        self.assertIn("Saved. Kaveri Tools, ₹11,800", self.meta.texts())
+        self.assertNotEqual((db.get_pending(RAMESH) or {}).get("type"), "direction")  # next: the usual follow-up
+        self.assertEqual(db.one("SELECT direction FROM bills WHERE invoice='KT-20'")["direction"], "purchase")
+
+    def test_owner_given_as_the_party_is_not_trusted(self):
+        self.lyzr.handlers["intake"] = lambda m: dict(KAVERI, party="Ramesh Plastics Trading",
+                                                      party_gstin="29RAMES1234R1Z8")
+        whatsapp.process(wa("image", image={"id": "img1", "mime_type": "image/jpeg"}))
+        self.assertIn("could not read the party", self.meta.texts())
+        self.assertEqual(db.rows("SELECT * FROM bills WHERE invoice='KT-20'"), [])
+
+    def test_direction_from_where_the_owners_gstin_sits(self):
+        owner = {"gstin": "29RAMES1234R1Z8"}
+        self.assertEqual(intake.infer_direction("KAVERI TOOLS GSTIN 29KLMNO9876P1Z3 ... Bill to GSTIN "
+                                                "29RAMES1234R1Z8", owner), "purchase")
+        self.assertEqual(intake.infer_direction("Ramesh Plastics GSTIN: 29RAMES1234R1Z8 Bill to Ram Traders "
+                                                "30ABCDE1234F1Z5", owner), "sale")
+        self.assertIsNone(intake.infer_direction("KAVERI TOOLS GSTIN 29KLMNO9876P1Z3", owner))
+        self.assertIsNone(intake.infer_direction("anything", {"gstin": ""}))
 
     def test_short_typed_notice_naming_its_form_is_read_at_once(self):
         self.lyzr.handlers["router"] = route("notice")
