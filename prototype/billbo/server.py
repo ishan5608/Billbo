@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import db, dialog360, lyzr, media, plans, rules, twilio_wa, whatsapp
+from . import db, dialog360, lyzr, media, plans, rules, telegram, twilio_wa, whatsapp
 from .agents import intake, itc_guard, ledger, orchestrator, returns
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -122,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(d) if d else self._json({"error": "unknown client"}, 404)
             if u.path == "/api/ai":
                 return self._json(dict(lyzr.status(), media=media.status(), whatsapp=whatsapp.status(), twilio=twilio_wa.status(),
-                                       dialog360=dialog360.status()))
+                                       dialog360=dialog360.status(), telegram=telegram.status()))
             if u.path == "/webhook/whatsapp":
                 challenge = whatsapp.verify(q)
                 if challenge is None:
@@ -264,6 +264,11 @@ def serve(port=8000, host="127.0.0.1"):
     w = whatsapp.status()
     print("  WhatsApp:              " + (f"on, webhook at /webhook/whatsapp, {w['numbers']} linked number(s)"
                                          if w["enabled"] else "off (missing " + ", ".join(w["missing"]) + ")"))
+    tg = telegram.status()
+    if tg["enabled"]:
+        telegram.start()
+    print("  Telegram:              " + (f"on, polling for messages, {tg['chats']} linked chat(s)"
+                                         if tg["enabled"] else "off (missing TELEGRAM_BOT_TOKEN)"))
     d = dialog360.status()
     print("  WhatsApp via 360dialog: " + (f"on, {d['sent']} of {d['limit']} sandbox messages used"
                                           if d["enabled"] else "off (missing " + ", ".join(d["missing"]) + ")"))

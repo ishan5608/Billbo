@@ -44,6 +44,8 @@ The home page has a 2-minute demo script. `python run.py --reset` reloads the de
 
 **What is real:** the six agents, the orchestrator and its routing, the rule engine, credit matching, the Free / Plus plan limits, accountant billing, the audit trail, and (with a key) eight AI agents on Lyzr, all on Anthropic Claude models.
 **Also real, with keys in `prototype/.env`:** WhatsApp (Cloud API test number), bill and notice photos (and PDF bills), and voice notes in any language. Setup: [`docs/WHATSAPP_SETUP.md`](docs/WHATSAPP_SETUP.md).
+
+**On this branch (`telegram`), also a Telegram bot:** the same agents on a real phone, with photos and voice notes, free and with no tunnel. Setup: [`docs/TELEGRAM_SETUP.md`](docs/TELEGRAM_SETUP.md).
 **What is simulated:** the GST portal (a mock with synthetic data). The sample bill and voice-note buttons stay for demos with no keys or no internet.
 
 ### Switch on the AI agents (Lyzr)

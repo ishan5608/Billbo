@@ -1,0 +1,33 @@
+# Billbo on Telegram (branch `telegram`)
+
+The safest way to show Billbo on a real phone. It's free and needs no business verification, no message limit for a demo, and **no tunnel**: Billbo fetches new messages from Telegram itself (long polling). Text, bill photos, PDF bills, GST notice photos and voice notes all work, with the same agents and rules as WhatsApp.
+
+About 5 minutes.
+
+## 1. Make the bot
+1. In Telegram, open **@BotFather** (the blue-tick one) and send `/newbot`.
+2. Give it a name (e.g. `Billbo Demo`) and a username ending in `bot` (e.g. `billbo_welovefrontshots_bot`).
+3. BotFather replies with a **token** like `123456789:AA...`. Paste it after `TELEGRAM_BOT_TOKEN=` in `prototype/.env`. It is a password: never commit it or post it.
+
+## 2. Link your chat
+1. Double-click `prototype\start_telegram.bat` (or run `python run.py` in `prototype`). The window should say `Telegram: on, polling for messages`.
+2. In Telegram, open your bot and send `hi`. It answers with your **chat id** ("This chat is not linked... Chat id: 123456789").
+3. Put it in `prototype/.env`: `TELEGRAM_CHATS=123456789=1` (1 is Ramesh's demo business; use `=2` for a second phone and Fathima). Billbo reads the change at once.
+
+## 3. Try it
+- `due`: due dates
+- a photo of a bill: "Saved. ...", or a question back if a number is unclear
+- a voice note: "kal do lakh ka maal Ram Traders Goa ja raha hai" gives "I heard: ...", then the e-way bill check (needs offline Whisper: `setup_voice.bat`)
+- a photo of a GST notice: what it means, the reply date, and an alert to the accountant
+
+Open http://127.0.0.1:8000/chat with the same owner selected: the conversation shows up there too, and on the accountant dashboard.
+
+## Checks
+- `python -m billbo.telegram` says whether the token works and which bot it is.
+- If the window says "could not reach Telegram", the network is blocking api.telegram.org. Use a phone hotspot.
+
+## How it is kept safe
+- Only chats listed in `TELEGRAM_CHATS` are served. Any other chat gets one note with its chat id and nothing else.
+- Each message is handled once, even if Telegram sends it again.
+- The bot token never appears in the audit log or in `/api/ai`.
+- Billbo only replies to the owner who wrote. Supplier reminders stay drafts. Nothing is filed.
