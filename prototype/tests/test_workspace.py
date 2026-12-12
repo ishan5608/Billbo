@@ -271,7 +271,9 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self.call("/api/v2/chat", {"text": "due"}, cookie=self.login("accountant", SURESH))[0], 403)
 
     def test_pages(self):
-        for page in ("/", "/app", "/firm", "/ui.css", "/ui.js", "/favicon.svg", "/portal", "/classic/chat"):
+        for page in ("/", "/app", "/firm", "/ui.css", "/ui.js", "/favicon.svg", "/portal", "/classic/chat", "/brand",
+                     "/logo.svg", "/logo-mark.svg", "/mascot/master.svg", "/mascot/master-thinking.svg",
+                     "/mascot/master-happy.svg", "/mascot/master-alert.svg", "/mascot/master-avatar.svg"):
             self.assertEqual(self.call(page)[0], 200, page)
 
 

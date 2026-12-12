@@ -2,7 +2,7 @@
 <title>Billbo: sign in</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/ui.css"><script src="/ui.js"></script></head><body>
 <div class="gate">
   <section class="story">
-    <a class="brand" href="/" style="padding:0"><b>Billbo</b></a>
+    <div id="brandSlot"></div>
     <h1>No more bag of bills.</h1>
     <p>Send a bill photo, a voice note or a GST notice on Telegram or WhatsApp. Billbo's agents keep the registers, check your input credit and draft the e-way bills. Your accountant sees it all, sorted, and files. Billbo never files anything.</p>
     <div class="stub" aria-label="Example of what an owner sees each month">
@@ -58,6 +58,7 @@
   </section>
 </div>
 <script>
+$("#brandSlot").outerHTML = brandHTML(false).replace('class="brand"', 'class="brand" style="padding:0"');
 const tab = up => { $("#tIn").setAttribute("aria-selected", !up); $("#tUp").setAttribute("aria-selected", up); $("#signin").hidden = up; $("#signup").hidden = !up; };
 $("#tIn").onclick = () => tab(false); $("#tUp").onclick = () => tab(true);
 const kind = firm => { $("#asOwner").setAttribute("aria-selected", !firm); $("#asFirm").setAttribute("aria-selected", firm); $("#ownerForm").hidden = firm; $("#firmForm").hidden = !firm; };

@@ -9,7 +9,16 @@ let me = null, work = null, chat = null;
 async function boot() {
   me = await api("/me");
   if (me.role !== "owner") { location.href = "/firm"; return; }
-  work = shell({ who: me.user.business, sub: `${me.user.name}${me.user.city ? ", " + me.user.city : ""}. ${planName(me.user.plan)}`, nav: NAV });
+  work = shell({ who: me.user.business, sub: `${me.user.name}${me.user.city ? ", " + me.user.city : ""}. ${planName(me.user.plan)}`, nav: NAV,
+    commands: async () => [
+      { label: "Send a bill", hint: "Photo, PDF, voice note or typed", group: "Action", run: () => { location.hash = "chat"; } },
+      { label: "Add a bill by hand", group: "Action", run: () => { location.hash = "bills"; setTimeout(() => billForm(null, "purchase"), 300); } },
+      { label: "Review my month", hint: me.user.plan === "ultra" ? "Master Accountant" : "Part of Billbo Ultra", group: "Action", run: () => { location.hash = "master"; } },
+      { label: "Ask the Master Accountant a question", group: "Action", run: () => { location.hash = "master"; setTimeout(() => { const t = $("textarea[name=question]"); if (t) t.focus(); }, 400); } },
+      { label: "Download the filing pack", hint: "CSV for your accountant", group: "Action", href: "/api/v2/export/pack.csv" },
+      { label: "Connect Telegram or WhatsApp", group: "Action", run: () => { location.hash = "settings"; } },
+      ...(await api("/parties").catch(() => [])).map(p => ({ label: p.name, hint: p.gstin || "Not registered", group: p.kind === "customer" ? "Customer" : "Supplier", run: () => { location.hash = "parties"; } })),
+    ] });
   window.onhashchange = show; show();
 }
 async function refreshUser() { me = await api("/me"); $(".who .n").textContent = me.user.business;
@@ -20,8 +29,8 @@ async function show() {
   const page = PAGES[id] ? id : "home";
   markNav(page);
   if (chat) { chat.stop(); chat = null; }
-  work.innerHTML = '<p class="muted">Loading…</p>';
-  try { await PAGES[page](); } catch (e) { work.innerHTML = `<div class="sheet"><h2>That did not load</h2><p>${esc(e.message)}</p><button onclick="show()">Try again</button></div>`; }
+  work.innerHTML = skeleton();
+  try { await PAGES[page](); [...work.children].forEach(c => c.classList.add("enter")); } catch (e) { work.innerHTML = `<div class="sheet"><h2>That did not load</h2><p>${esc(e.message)}</p><button onclick="show()">Try again</button></div>`; }
   work.focus({ preventScroll: true });
 }
 
@@ -39,10 +48,10 @@ const PAGES = {
       <div class="split"><div>
         <div class="statement" aria-label="This month's GST">
           <div class="top"><h2>This month's GST</h2><span class="small muted">${s.sales_invoices} sales invoice${s.sales_invoices === 1 ? "" : "s"}, ${d.counts.purchases} purchase bill${d.counts.purchases === 1 ? "" : "s"}</span></div>
-          <div class="line"><span>Sales before tax</span><span class="amt">${inr(s.sales_taxable)}</span></div>
-          <div class="line"><span>GST you collected on sales</span><span class="amt">${inr(s.output_tax)}</span></div>
-          <div class="line minus"><span>Credit safe to claim (suppliers reported it)</span><span class="amt">${inr(s.itc_safe)}</span></div>
-          <div class="total"><span><h3>GST to pay</h3><span class="small muted">draft, before your accountant's check</span></span><span class="amt">${inr(s.net_payable)}</span></div>
+          <a class="line" href="#bills"><span>Sales before tax<span class="go">See bills</span></span><span class="amt">${inr(s.sales_taxable)}</span></a>
+          <a class="line" href="#bills"><span>GST you collected on sales<span class="go">See bills</span></span><span class="amt">${inr(s.output_tax)}</span></a>
+          <a class="line minus" href="#credit"><span>Credit safe to claim (suppliers reported it)<span class="go">See credit</span></span><span class="amt">${inr(s.itc_safe)}</span></a>
+          <div class="total"><span><h3>GST to pay</h3><span class="small muted">draft, before your accountant's check</span></span><span class="amt" id="payable">${inr(0)}</span></div>
           <div class="note">${s.itc_safe > s.output_tax ? `${inr(s.itc_safe - s.output_tax)} of credit is more than the tax due; it carries forward to next month. ` : ""}${c.at_risk ? `<span class="risk">${inr(c.at_risk)} more credit is held back until suppliers report it correctly.</span> ` : "All your credit is safe to claim. "}${s.bills_waiting_review ? `${s.bills_waiting_review} bill(s) are not counted until checked.` : ""}</div>
         </div>
         <div class="sheet"><h2>Needs you</h2><div class="rows">${needs.join("") || '<p class="muted">Nothing. Billbo will tell you on your phone when something comes up.</p>'}</div></div>
@@ -51,6 +60,7 @@ const PAGES = {
         <div class="sheet"><h2>Your accountant</h2>${d.firm ? `<div class="kv"><dt>Firm</dt><dd>${esc(d.firm.name)}</dd><dt>Contact</dt><dd>${esc(d.firm.person || "")}${d.firm.phone ? ", " + esc(d.firm.phone) : ""}</dd></div>` : '<p class="muted">No accountant yet. <a href="#settings">Choose one</a> so someone checks and files.</p>'}</div>
         <div class="sheet"><h2>Recent activity</h2><div class="rows">${d.activity.map(a => `<div><span class="small">${esc(a.agent)}: ${esc(a.action)}</span><span class="small muted">${ago(a.ts)}</span></div>`).join("") || '<p class="muted">Nothing yet.</p>'}</div></div>
       </div></div>`;
+    countUp($("#payable"), s.net_payable);
   },
 
   async chat() {
@@ -58,7 +68,10 @@ const PAGES = {
     work.innerHTML = `<div class="head"><div><h1>Chat with Billbo</h1><p>The same conversation as your phone. Send a bill photo or PDF, record a voice note, or type: due, credit, summary, suppliers.</p></div>
       <div class="actions">${ch.telegram.on && ch.telegram.bot ? `<a class="btn quiet" href="https://t.me/${esc(ch.telegram.bot)}" target="_blank" rel="noopener">Open in Telegram</a>` : ""}
       ${ch.whatsapp.on ? `<a class="btn quiet" href="https://wa.me/${esc(ch.whatsapp.number)}" target="_blank" rel="noopener">Open in WhatsApp</a>` : ""}</div></div><div id="chatBox"></div>`;
-    chat = mountChat($("#chatBox"), { mode: "owner", placeholder: "Type a message, e.g. 'kal do lakh ka maal Goa ja raha hai'" });
+    chat = mountChat($("#chatBox"), { mode: "owner", placeholder: "Type a message, e.g. 'kal do lakh ka maal Goa ja raha hai'",
+      chips: [{ label: "What's due?", text: "due" }, { label: "Is my credit safe?", text: "credit" }, { label: "What am I signing?", text: "summary" },
+        me.user.plan === "ultra" ? { label: "Review my month", text: "review" } : { label: "Why is my credit held back?", text: "Why is some of my credit held back and what should I do?" },
+        { label: "Suppliers", text: "suppliers" }] });
   },
 
   async bills() {
@@ -224,7 +237,7 @@ function billForm(b, dir) {
       { name: "party_gstin", label: "Party GSTIN", value: edit ? b.party_gstin : "", required: true, placeholder: "29ABCDE1234F1Z5" },
       { name: "invoice", label: "Invoice number", value: edit ? b.invoice : "", required: true },
       { name: "taxable", label: "Taxable value (₹)", type: "number", step: "0.01", value: edit ? b.taxable : "", required: true },
-      { name: "rate", label: "GST rate", type: "select", options: [["", "I'll type the GST amount"], ["0", "0%"], ["5", "5%"], ["12", "12%"], ["18", "18%"], ["28", "28%"]], value: "" },
+      { name: "rate", label: "GST rate", type: "select", options: [["", "I'll type the GST amount"], ["0", "0%"], ["5", "5%"], ["18", "18%"], ["40", "40%"], ["3", "3% (gold, silver)"], ["0.25", "0.25% (rough diamonds)"]], value: "" },
       { name: "gst", label: "GST amount (₹)", type: "number", step: "0.01", value: edit ? b.gst : "", hint: "Leave empty if you picked a rate" },
       { name: "note", label: "Note", full: true, value: edit ? (b.note || "") : "" },
     ],

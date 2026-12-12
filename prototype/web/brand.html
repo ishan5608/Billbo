@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Billbo brand: logo and the Master Accountant</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/ui.css"><script src="/ui.js"></script>
+<style>
+  .brandpage { max-width:1080px; margin:0 auto; padding:40px 28px 64px; }
+  .brandpage header { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:34px; }
+  .brandpage h1 { font-size:40px; } .brandpage h2 { margin:38px 0 6px; }
+  .brandpage .lead { color:var(--muted); max-width:62ch; }
+  .logos { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-top:16px; }
+  .tile { background:var(--sheet); border:1px solid var(--rule); border-radius:var(--r-lg); padding:22px; display:flex; flex-direction:column; gap:14px; }
+  .tile .art { display:flex; align-items:center; justify-content:center; min-height:120px; border-radius:var(--r-md); background:var(--paper); }
+  .tile .art.light { background:#F3F4F4; } .tile .art.ink { background:#1B1E21; }
+  .tile p { margin:0; font-size:13px; color:var(--muted); }
+  .tile b { font-family:var(--num); font-weight:600; }
+  .poses { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-top:16px; }
+  .poses img { width:190px; height:auto; }
+  .stage { display:grid; grid-template-columns:minmax(0, 1fr) 320px; gap:18px; margin-top:16px; align-items:stretch; }
+  .stage .demo { position:relative; background:var(--sheet); border:1px solid var(--rule); border-radius:var(--r-lg); min-height:300px; overflow:hidden; }
+  .stage .demo .card { position:absolute; left:24px; top:24px; width:52%; }
+  .stage .float { position:absolute; right:56px; bottom:10px; width:130px; animation:bob 3.2s ease-in-out infinite; transform-origin:50% 90%; }
+  .stage .bubble { position:absolute; right:28px; top:34px; max-width:230px; background:var(--bubble); border:1px solid var(--rule);
+    border-radius:14px 14px 4px 14px; padding:10px 13px; font-size:14px; }
+  @media (max-width:900px) { .stage .demo { min-height:520px; } .stage .demo .card { width:auto; right:24px; } .stage .bubble { top:auto; bottom:170px; } }
+  @keyframes bob { 0%, 100% { transform:translateY(0) rotate(-1deg); } 50% { transform:translateY(-8px) rotate(1.5deg); } }
+  .swatches { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  .swatches div { width:116px; border-radius:var(--r-md); overflow:hidden; border:1px solid var(--rule); font-size:12px; }
+  .swatches i { display:block; height:54px; box-shadow:inset 0 -1px 0 var(--rule); } .swatches span { display:block; padding:6px 8px; font-family:var(--num); }
+  @media (max-width:900px) { .stage { grid-template-columns:1fr; } .stage .demo .card { right:24px; } }
+</style></head><body>
+<main class="brandpage">
+  <header><div id="brand"></div><div class="actions"><button class="quiet" id="theme" type="button">Switch theme</button><a class="btn quiet" href="/">Back to Billbo</a></div></header>
+  <h1>Logo and the Master Accountant</h1>
+  <p class="lead">Billbo's mark is a bill with a torn edge, two printed lines and a tick: your bills, sorted. The Master Accountant is the same bill, grown up into a chartered accountant with an eyeshade, round glasses, a bow tie and a pencil. He is the face of Billbo Ultra and will float around the workspace later; on this page he is only a design.</p>
+
+  <h2>Logo</h2>
+  <div class="logos">
+    <div class="tile"><div class="art"><img src="/logo.svg" width="200" alt="Billbo logo"></div><p><b>Lock-up</b>, on charcoal. Mark plus the wordmark in Bahnschrift SemiBold.</p></div>
+    <div class="tile"><div class="art light"><img src="/logo-mark.svg" width="64" alt="Billbo mark"></div><p><b>Mark</b> alone, on light. Works from 16 px up.</p></div>
+    <div class="tile"><div class="art ink"><img src="/favicon.svg" width="64" alt="App icon"> &nbsp; <img src="/favicon.svg" width="32" alt=""> &nbsp; <img src="/favicon.svg" width="16" alt=""></div><p><b>App icon</b> and favicon at 64, 32 and 16 px.</p></div>
+  </div>
+  <div class="swatches" aria-label="Palette">
+    <div><i style="background:#222629"></i><span>#222629 charcoal</span></div><div><i style="background:#474B4F"></i><span>#474B4F graphite</span></div>
+    <div><i style="background:#6B6E70"></i><span>#6B6E70 slate</span></div><div><i style="background:#86C232"></i><span>#86C232 lime</span></div>
+    <div><i style="background:#61892F"></i><span>#61892F moss</span></div>
+  </div>
+
+  <h2>The Master Accountant</h2>
+  <p class="lead">Four moods, one for each moment Billbo has to show. Every part of the drawing has a name (eyes, mouth, arm-right, visor), so he can blink, wave and bob later without redrawing him.</p>
+  <div class="poses">
+    <div class="tile"><div class="art"><img src="/mascot/master.svg" alt="Master Accountant, ready"></div><p><b>Ready.</b> Answering a question, the default.</p></div>
+    <div class="tile"><div class="art"><img src="/mascot/master-thinking.svg" alt="Master Accountant, thinking"></div><p><b>Thinking.</b> While the agents work.</p></div>
+    <div class="tile"><div class="art"><img src="/mascot/master-happy.svg" alt="Master Accountant, happy"></div><p><b>Happy.</b> All checks pass, a return is filed.</p></div>
+    <div class="tile"><div class="art"><img src="/mascot/master-alert.svg" alt="Master Accountant, alert"></div><p><b>Alert.</b> A due date, held-back credit or a GST notice.</p></div>
+  </div>
+
+  <h2>How he could float (preview only)</h2>
+  <div class="stage">
+    <div class="demo"><div class="card statement"><div class="top"><h2>This month's GST</h2></div>
+      <div class="line"><span>GST you collected on sales</span><span class="amt">₹21,600</span></div>
+      <div class="line minus"><span>Credit safe to claim</span><span class="amt">₹14,400</span></div>
+      <div class="total"><h3>GST to pay</h3><span class="amt">₹7,200</span></div></div>
+      <div class="bubble">Goa Switchgear hasn't reported GS/118 yet. Chase them before 14 Dec?</div>
+      <img class="float" src="/mascot/master-alert.svg" alt="Master Accountant floating in the corner"></div>
+    <div class="tile"><div class="art"><img src="/mascot/master-avatar.svg" width="120" alt="Master Accountant avatar"></div><p><b>Avatar</b> for chat bubbles and Telegram notifications.</p></div>
+  </div>
+</main>
+<script>
+$("#brand").outerHTML = brandHTML(false).replace('class="brand"', 'class="brand" style="padding:0;color:var(--ink)"');
+$("#theme").onclick = toggleTheme;
+</script></body></html>

@@ -42,15 +42,78 @@ function toggleTheme() {
 
 async function signOut() { await api("/signout", {}); location.href = "/"; }
 
+const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Billbo's mark: a lime bill with a torn edge, two printed lines and a tick ("your bills, sorted").
+const LOGO_MARK = `<svg class="mark" viewBox="5 4 22 24" aria-hidden="true"><path d="M9 5.5h14a2 2 0 0 1 2 2V26l-2.5-1.8L20 26l-2.5-1.8L15 26l-2.5-1.8L10 26 7 24.2V7.5a2 2 0 0 1 2-2z" fill="#86C232"/><path d="M11 10.5h10M11 14.5h7" stroke="#222629" stroke-width="2" stroke-linecap="round"/><path d="M11.5 19.4l2.4 2.4 5.2-5.3" fill="none" stroke="#222629" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const brandHTML = (tag = true) => `<a class="brand" href="/">${LOGO_MARK}<span class="wm"><b>Billbo</b>${tag ? "<span>No more bag of bills</span>" : ""}</span></a>`;
+
+// A figure that counts up once when a page first shows it (skipped when the user prefers less motion).
+function countUp(el, value, ms = 700) {
+  if (!el) return;
+  if (reduceMotion()) { el.textContent = inr(value); return; }
+  const t0 = performance.now();
+  const step = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = inr(Math.round(value * e)); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
+// Placeholder blocks shaped like the page that is loading.
+const skeleton = () => `<div class="skel" aria-busy="true" aria-label="Loading"><div class="b w40"></div><div class="b w60 thin"></div>
+  <div class="grid2"><div class="b tall"></div><div class="b tall"></div></div></div>`;
+
+// ---- the command palette: Ctrl+K (or /) to jump to any page, client or action ----
+let paletteSource = () => [];
+function openPalette() {
+  if ($(".palette")) return;
+  const dlg = document.createElement("dialog"); dlg.className = "palette";
+  dlg.innerHTML = `<input type="text" placeholder="Jump to a page, a client or an action" aria-label="Search pages and actions" autocomplete="off">
+    <ul role="listbox"></ul><p class="keys"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></p>`;
+  document.body.appendChild(dlg);
+  const input = $("input", dlg), list = $("ul", dlg);
+  let items = [], shown = [], at = 0;
+  const draw = () => {
+    const q = input.value.trim().toLowerCase();
+    shown = items.filter(i => !q || (i.label + " " + (i.hint || "") + " " + (i.group || "")).toLowerCase().includes(q)).slice(0, 12);
+    at = Math.min(at, Math.max(shown.length - 1, 0));
+    list.innerHTML = shown.map((i, n) => `<li role="option" data-n="${n}" aria-selected="${n === at}"><span>${esc(i.label)}${i.hint ? `<small>${esc(i.hint)}</small>` : ""}</span><em>${esc(i.group || "")}</em></li>`).join("")
+      || '<li class="none">Nothing matches. Try a page name like "bills", or a client\'s name.</li>';
+  };
+  const go = i => { dlg.close(); if (!i) return; if (i.href) location.href = i.href; if (i.run) i.run(); };
+  input.oninput = () => { at = 0; draw(); };
+  input.onkeydown = e => {
+    if (e.key === "ArrowDown") { at = Math.min(at + 1, shown.length - 1); draw(); e.preventDefault(); }
+    if (e.key === "ArrowUp") { at = Math.max(at - 1, 0); draw(); e.preventDefault(); }
+    if (e.key === "Enter") { e.preventDefault(); go(shown[at]); }
+  };
+  list.onclick = e => { const li = e.target.closest("[data-n]"); if (li) go(shown[+li.dataset.n]); };
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.showModal(); input.focus();
+  Promise.resolve(paletteSource()).then(x => { items = x; draw(); });
+  draw();
+}
+document.addEventListener("keydown", e => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || "")) || e.target.isContentEditable;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); }
+  else if (e.key === "/" && !typing && !$("dialog[open]")) { e.preventDefault(); openPalette(); }
+});
+
 // The page shell: sidebar with who is signed in and the sections; returns the work area.
-function shell({ who, sub, nav, extra = "" }) {
+function shell({ who, sub, nav, extra = "", commands }) {
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform || "");
   document.body.innerHTML = `<div class="shell"><aside class="side" aria-label="Sections">
-    <a class="brand" href="/"><b>Billbo</b><span>No more bag of bills</span></a>
+    ${brandHTML()}
     <div class="who"><div class="n">${esc(who)}</div><div class="s">${esc(sub)}</div></div>
+    <button class="jump" type="button" id="jumpBtn"><span>Search or jump to…</span><kbd>${isMac ? "⌘" : "Ctrl"} K</kbd></button>
     <nav class="nav">${nav.map(n => `<a href="#${n.id}" data-id="${n.id}">${esc(n.label)}<span class="count" data-count="${n.id}" hidden></span></a>`).join("")}</nav>
     <div class="foot">${extra}<button id="themeBtn" type="button">${document.documentElement.dataset.theme === "dark" ? "Light theme" : "Dark theme"}</button>
     <button id="outBtn" type="button">Sign out</button></div></aside><main class="work" id="work" tabindex="-1"></main></div>`;
-  $("#themeBtn").onclick = toggleTheme; $("#outBtn").onclick = signOut;
+  $("#themeBtn").onclick = toggleTheme; $("#outBtn").onclick = signOut; $("#jumpBtn").onclick = openPalette;
+  paletteSource = async () => [
+    ...nav.map(n => ({ label: n.label, group: "Page", href: "#" + n.id })),
+    ...(commands ? await commands() : []),
+    { label: document.documentElement.dataset.theme === "dark" ? "Switch to the light theme" : "Switch to the dark theme", group: "Action", run: toggleTheme },
+    { label: "Sign out", group: "Action", run: signOut }];
   return $("#work");
 }
 function markNav(id) { $$(".nav a").forEach(a => a.dataset.id === id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")); }
@@ -101,7 +164,10 @@ function dueList(deadlines) {
     const n = Math.abs(d.days_left), days = `${n} day${n === 1 ? "" : "s"}`;
     const when = d.days_left > 0 ? `in ${days}` : d.days_left === 0 ? "today" : `date passed ${days} ago`;
     const [day, mon] = d.label.split(" ");
-    return `<div class="due ${d.days_left < 0 ? "past" : ""}"><div class="d"><b>${esc(day)}</b>${esc(mon)}</div><div><div>${esc(d.title)}</div><div class="small muted">${when}</div></div></div>`;
+    const level = d.days_left < 0 ? "past" : d.days_left <= 3 ? "soon" : "later";
+    const fill = d.days_left < 0 ? 100 : Math.max(6, 100 - Math.round(d.days_left / 20 * 100));  // fuller as the date nears
+    return `<div class="due ${level}"><div class="d"><b>${esc(day)}</b>${esc(mon)}</div><div class="w"><div>${esc(d.title)}</div><div class="small muted">${when}</div>
+      <div class="meter" aria-hidden="true"><i style="width:${fill}%"></i></div></div></div>`;
   }).join("");
 }
 
@@ -128,13 +194,14 @@ function wavFrom(chunks, rate) {  // 16 kHz mono WAV, which every speech model r
 }
 
 // mode "owner": talk to Billbo (text, photo/PDF, voice). mode "accountant": read the client's chat and write to them.
-function mountChat(el, { mode, ownerId, onChange, placeholder }) {
+function mountChat(el, { mode, ownerId, onChange, placeholder, chips = [] }) {
   el.innerHTML = `<div class="chat"><div class="msgs" aria-live="polite"></div><div class="status"></div>
+    ${chips.length ? `<div class="chips" aria-label="Quick messages">${chips.map((c, n) => `<button type="button" class="chip" data-n="${n}">${esc(c.label)}</button>`).join("")}</div>` : ""}
     <form class="bar">${mode === "owner" ? `<label class="btn quiet" title="Send a bill or notice photo, or a PDF bill">Photo or PDF<input type="file" accept="image/*,application/pdf" hidden></label>
     <button type="button" class="quiet rec">Record</button>` : ""}
     <input type="text" maxlength="1500" autocomplete="off" aria-label="Message" placeholder="${esc(placeholder || "Type a message")}"><button type="submit">Send</button></form></div>`;
   const box = $(".msgs", el), status = $(".status", el), input = $("input[type=text]", el);
-  let last = 0, busy = false, stopped = false, rec = null;
+  let last = 0, busy = false, stopped = false, rec = null, first = true;
   const q = ownerId ? `&owner_id=${ownerId}` : "";
   const who = m => m.sender === "owner" ? "You" : m.sender === "accountant" ? (m.agent || "Accountant") : (m.agent ? `Billbo, ${m.agent}` : "Billbo");
   const label = m => mode === "accountant" && m.sender === "owner" ? "Client" : who(m);
@@ -144,15 +211,22 @@ function mountChat(el, { mode, ownerId, onChange, placeholder }) {
       const d = await api(`/messages?after=${last}${q}`);
       for (const m of d.messages) {
         last = Math.max(last, m.id);
-        box.insertAdjacentHTML("beforeend", `<div class="msg ${esc(m.sender)}"><span class="by">${esc(label(m))}</span>${esc(m.text)}<time>${ftime(m.ts)}</time></div>`);
+        const typing = $(".typing", box);
+        if (typing && m.sender !== "owner") typing.remove();
+        box.insertAdjacentHTML("beforeend", `<div class="msg ${esc(m.sender)}${first ? "" : " new"}"><span class="by">${esc(label(m))}</span>${esc(m.text)}<time>${ftime(m.ts)}</time></div>`);
       }
+      first = false;
       if (d.messages.length) { box.scrollTop = box.scrollHeight; onChange && onChange(); }
     } catch (e) { status.textContent = e.message; } finally { busy = false; }
   }
   async function send(fn, waiting) {
-    status.textContent = waiting; const t = setInterval(poll, 800);
-    try { await fn(); status.textContent = ""; } catch (e) { status.textContent = e.message; } finally { clearInterval(t); poll(); }
+    // a "Billbo is typing" bubble while the agents work; the status line says what is happening
+    status.textContent = waiting; const t = setInterval(poll, 800); let done = false;
+    setTimeout(() => { if (!done && !$(".typing", box)) { box.insertAdjacentHTML("beforeend", '<div class="msg billbo typing" aria-label="Billbo is working"><i></i><i></i><i></i></div>'); box.scrollTop = box.scrollHeight; } }, 350);
+    try { await fn(); status.textContent = ""; } catch (e) { status.textContent = e.message; }
+    finally { done = true; clearInterval(t); await poll(); const ty = $(".typing", box); if (ty) ty.remove(); }
   }
+  $$(".chip", el).forEach(b => b.onclick = () => { const c = chips[+b.dataset.n]; if (c.run) return c.run(); input.value = c.text; $("form", el).requestSubmit(); });
   $("form", el).onsubmit = e => {
     e.preventDefault(); const text = input.value.trim(); if (!text) return; input.value = "";
     if (mode === "owner") send(() => api("/chat", { text }), "Billbo is working on it…");
