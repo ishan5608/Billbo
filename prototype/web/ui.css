@@ -13,11 +13,12 @@
   --r-lg:14px; --r-md:10px; --r-sm:6px; color-scheme:dark;
 }
 :root[data-theme="light"] {
-  --paper:#F3F4F4; --sheet:#FFFFFF; --ink:#222629; --ink-2:#474B4F; --muted:#6B6E70; --rule:#D9DBDC; --rule-2:#EBECED;
-  --green:#55792A; --green-ink:#FFFFFF; --green-soft:#E6F1D6; --sage:#86C232; --sage-ink:#222629; --moss:#61892F;
-  --amber:#C98A1E; --amber-ink:#3D2B00; --amber-soft:#FBEFD5;
-  --red:#B3402E; --red-soft:#F8DDD6; --field:#FFFFFF; --side:#222629; --side-ink:#EEF0EF; --side-muted:#A3A6A8;
-  --side-on:#33373B; --bubble-me:#86C232; --bubble-me-ink:#222629; --bubble:#FFFFFF; --bubble-acc:#EAF3DD; color-scheme:light;
+  /* Light theme (Ishan, 13 Dec): warm paper #E7E3D4 wherever the light theme used white. */
+  --paper:#DAD5C3; --sheet:#E7E3D4; --ink:#222629; --ink-2:#3F4245; --muted:#585B5D; --rule:#C7C0AA; --rule-2:#D5CFBC;
+  --green:#4B6C24; --green-ink:#E7E3D4; --green-soft:#D5DFBC; --sage:#86C232; --sage-ink:#222629; --moss:#61892F;
+  --amber:#B97C15; --amber-ink:#3D2B00; --amber-soft:#EBD9AE;
+  --red:#A63A29; --red-soft:#E8CBBF; --field:#E7E3D4; --side:#222629; --side-ink:#EEF0EF; --side-muted:#A3A6A8;
+  --side-on:#33373B; --bubble-me:#86C232; --bubble-me-ink:#222629; --bubble:#E7E3D4; --bubble-acc:#D5DFBC; color-scheme:light;
 }
 * { box-sizing:border-box; }
 html, body { margin:0; height:100%; }
