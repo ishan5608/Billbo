@@ -115,7 +115,7 @@ def read_with_ai(text, today=None, owner=None, direction=None):
     for field, label in (("party_gstin", "GSTIN"), ("invoice", "invoice number"), ("party", "party name"),
                          ("date", "date")):
         if field in unclear:
-            bill["doubts"].append(f"the {label} was hard to read")
+            bill["doubts"].append(f"the {label} is missing" if not bill[field] else f"the {label} was hard to read")
     if confidence < MIN_CONFIDENCE and not bill["unclear"] and not bill["doubts"]:
         bill["doubts"].append("Billbo was not sure it read this bill correctly")
     return {"bill": bill, "ask": ask, "not_a_bill": None}

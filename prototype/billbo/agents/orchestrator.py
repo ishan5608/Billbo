@@ -123,8 +123,8 @@ def _post_bill(owner, bill):
     row = ledger.post(owner, bill, problems)
     total = inr(bill["taxable"] + bill["gst"])
     if problems:
-        return [say(oid, f"I saved {bill['invoice']} from {bill['party']} ({total}), but something does not add "
-                    f"up: {'; '.join(problems)}. I have sent it to your accountant to check. It is not counted yet.",
+        return [say(oid, f"I saved {bill['invoice']} from {bill['party']} ({total}), but it needs a check: "
+                    f"{'; '.join(problems)}. I have sent it to your accountant to check. It is not counted yet.",
                     intake.AGENT)]
     out = [say(oid, t(owner["lang"], "saved", party=bill["party"], total=total), ledger.AGENT)]
     if bill["direction"] == "purchase":

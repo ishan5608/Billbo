@@ -158,9 +158,12 @@ async function drawBills(o) {
     ${all.map(b => `<tr class="${b.status === "void" ? "void" : ""}"><td>${fdate(b.date)}</td><td>${b.direction === "purchase" ? "Purchase" : "Sale"}</td><td>${esc(b.party)}<div class="small muted">${esc(b.party_gstin)}</div></td><td>${esc(b.invoice)}</td>
       <td class="r">${inr(b.taxable)}</td><td class="r">${inr(b.gst)}</td><td>${statusMark(b.status)}${b.problems.length ? `<div class="small muted">${esc(b.problems.join("; "))}</div>` : ""}</td>
       <td><div class="actions">${b.status === "needs_review" ? `<button data-ok="${b.id}">Accept</button>` : ""}${b.status !== "void" ? `<button class="link" data-fix="${b.id}">Correct</button>` : ""}</div></td></tr>`).join("") || '<tr><td colspan="8" class="empty">No bills yet.</td></tr>'}</tbody></table>`;
-  $$("#billRows [data-ok]").forEach(x => x.onclick = async () => { await api(`/review/${x.dataset.ok}`, {}); toast("Accepted. It now counts."); drawBills(o); loadFirm(); });
-  $$("#billRows [data-fix]").forEach(x => x.onclick = () => billForm(o, all.find(b => b.id == x.dataset.fix), () => drawBills(o)));
-  const add = $("#addBill"); if (add) add.onclick = () => billForm(o, null, () => drawBills(o));
+  const waiting = all.filter(b => b.status === "needs_review").length, tab = $('[data-t="Bills"]');
+  if (tab) tab.textContent = waiting ? `Bills (${waiting} to review)` : "Bills";
+  const again = () => { drawBills(o); loadFirm(); };  // the tab label and the review-queue count follow every change
+  $$("#billRows [data-ok]").forEach(x => x.onclick = async () => { await api(`/review/${x.dataset.ok}`, {}); toast("Accepted. It now counts."); again(); });
+  $$("#billRows [data-fix]").forEach(x => x.onclick = () => billForm(o, all.find(b => b.id == x.dataset.fix), again));
+  const add = $("#addBill"); if (add) add.onclick = () => billForm(o, null, again);
 }
 
 function billForm(o, b, done) {

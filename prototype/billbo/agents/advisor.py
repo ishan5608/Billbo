@@ -154,7 +154,8 @@ def _escalate(owner, question, why=""):
     return say(oid, (f"I want to get this right, so I have passed your question to your accountant {who}. Their answer "
                      "will come here." if who else "I want to get this right, so I have noted your question for an "
                      "accountant. Choose your accountant in the Billbo workspace (Business and phone) so someone "
-                     "can answer it.") + " Meanwhile: " + _status_line(owner), ASSISTANT)
+                     "can answer it.") + " Meanwhile: " + _status_line(owner),
+               MASTER if plans.is_ultra(owner) else ASSISTANT)
 
 
 def _status_line(owner):
