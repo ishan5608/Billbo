@@ -5,6 +5,11 @@ import csv
 import io
 import json
 import random
+import hashlib
+import os
+import socket
+import sys
+import time
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -123,6 +128,8 @@ class Handler(BaseHTTPRequestHandler):
                 f = WEB / PAGES[u.path]
                 return self._send(200, f.read_bytes(), TYPES[f.suffix])
             oid = int(q.get("owner_id", 0) or 0)
+            if u.path == "/api/version":
+                return self._json({"code": CODE, "started": STARTED, "pid": os.getpid()})
             if u.path == "/api/owners":
                 return self._json(db.rows("SELECT id,name,business,plan,lang FROM owners ORDER BY id"))
             if u.path == "/api/samples":
@@ -272,10 +279,30 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"error": "bad kind"}, 400)
 
 
+STARTED = time.time()
+CODE = hashlib.sha1(b"".join(p.read_bytes() for p in sorted(Path(__file__).parent.rglob("*.py")))).hexdigest()[:10]
+
+
+class BillboServer(ThreadingHTTPServer):
+    """One Billbo per port. On Windows, SO_REUSEADDR lets a second server share a port with an old one and
+    requests go to whichever Windows picks, so Billbo asks for the port exclusively instead."""
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def serve(port=8000, host="127.0.0.1"):
     if not db.one("SELECT id FROM owners LIMIT 1"):
         db.reset()
-    httpd = ThreadingHTTPServer((host, port), Handler)
+    try:
+        httpd = BillboServer((host, port), Handler)
+    except OSError:
+        print(f"Billbo is already running on port {port} (another window, or a VS Code terminal).\n"
+              "Close that one first, then start Billbo again. Nothing was started.")
+        sys.exit(1)
     print(f"Billbo prototype running: http://{host}:{port}  (Ctrl+C to stop)")
     print("  AI agents (Lyzr):      " + ("on" if lyzr.enabled() else "off"))
     print("  Photos read by:        " + (", then ".join(media.photo_readers()) or

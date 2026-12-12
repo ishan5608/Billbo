@@ -143,5 +143,16 @@ class AdvisorTests(unittest.TestCase):
         self.assertNotEqual(webapi.route("POST", "/api/v2/master", {"owner": RAMESH}, {}, acc)[0], 200)
 
 
+class OneServerPerPortTests(unittest.TestCase):
+    def test_a_second_billbo_cannot_take_the_same_port(self):
+        from billbo import server
+        first = server.BillboServer(("127.0.0.1", 0), server.Handler)
+        try:
+            with self.assertRaises(OSError):
+                server.BillboServer(("127.0.0.1", first.server_address[1]), server.Handler)
+        finally:
+            first.server_close()
+
+
 if __name__ == "__main__":
     unittest.main()
