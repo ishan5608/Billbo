@@ -1,6 +1,6 @@
-# Billbo on Telegram (branch `telegram`)
+# Billbo on Telegram (the main chat channel)
 
-The safest way to show Billbo on a real phone. It's free and needs no business verification, no message limit for a demo, and **no tunnel**: Billbo fetches new messages from Telegram itself (long polling). Text, bill photos, PDF bills, GST notice photos and voice notes all work, with the same agents and rules as WhatsApp.
+Billbo's main phone channel, chosen on 12 Dec 2026 after live tests: everything works here. It's free and needs no business verification, no message limit for a demo, and **no tunnel**: Billbo fetches new messages from Telegram itself (long polling). Text, bill photos, PDF bills, GST notice photos and voice notes all work, with the same agents and rules as WhatsApp.
 
 About 5 minutes.
 

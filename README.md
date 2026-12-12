@@ -1,6 +1,6 @@
 # Billbo
 
-**No more bag of bills.** WhatsApp AI agents that prepare a micro business's GST paperwork and never file it.
+**No more bag of bills.** Chat AI agents that prepare a micro business's GST paperwork and never file it. Live on **Telegram** today (text, bill photos, PDF bills, voice notes); WhatsApp next.
 
 Tech4Bharat (GAVS Hackathon 2026) · Theme: MSME Finance and Compliance · Problem 3.1 (Agentic AI)
 
@@ -10,7 +10,7 @@ Micro enterprises just above the GST threshold pay ₹1,500–3,000 per filing a
 
 ## What Billbo does
 
-The owner keeps using WhatsApp. Billbo's agents do the paperwork as it happens.
+The owner just chats, the way they already do: on Telegram today, and on WhatsApp once Meta verifies the business account. Billbo's agents do the paperwork as it happens.
 
 | Agent | Trigger | What it does | What the owner sees |
 |---|---|---|---|
@@ -43,9 +43,15 @@ Then open http://127.0.0.1:8000. There are three screens:
 The home page has a 2-minute demo script. `python run.py --reset` reloads the demo data.
 
 **What is real:** the six agents, the orchestrator and its routing, the rule engine, credit matching, the Free / Plus plan limits, accountant billing, the audit trail, and (with a key) eight AI agents on Lyzr, all on Anthropic Claude models.
-**Also real, with keys in `prototype/.env`:** WhatsApp (Cloud API test number), bill and notice photos (and PDF bills), and voice notes in any language. Setup: [`docs/WHATSAPP_SETUP.md`](docs/WHATSAPP_SETUP.md).
+**Also real, on a phone, with keys in `prototype/.env`:**
 
-**On this branch (`telegram`), also a Telegram bot:** the same agents on a real phone, with photos and voice notes, free and with no tunnel. Setup: [`docs/TELEGRAM_SETUP.md`](docs/TELEGRAM_SETUP.md).
+| Channel | What works | Setup |
+|---|---|---|
+| **Telegram bot (main)** | Text, bill photos, PDF bills, GST notice photos, voice notes. Free, no tunnel, no message limit. | [`docs/TELEGRAM_SETUP.md`](docs/TELEGRAM_SETUP.md), then double-click `prototype/start_telegram.bat` |
+| WhatsApp via 360dialog Sandbox | Text only, 25 messages per key (Billbo counts them) | [`docs/WHATSAPP_SETUP.md`](docs/WHATSAPP_SETUP.md), section 00 |
+| WhatsApp Cloud API (Meta) / Twilio | Built and tested on receiving; sending waits for Meta business verification or a paid Twilio account | [`docs/WHATSAPP_SETUP.md`](docs/WHATSAPP_SETUP.md) |
+
+Every channel uses the same agents, rules and checks, and the web chat and accountant dashboard show the same conversation.
 **What is simulated:** the GST portal (a mock with synthetic data). The sample bill and voice-note buttons stay for demos with no keys or no internet.
 
 ### Switch on the AI agents (Lyzr)

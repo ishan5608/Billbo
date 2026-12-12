@@ -2,7 +2,9 @@
 
 About 20 minutes the first time. You get a Meta test number that the team's own phones (up to 5) can chat with. Billbo then answers on WhatsApp with the same agents as the web chat, and the web chat and accountant dashboard show the same conversation live.
 
-> **For the demo, use the 360dialog Sandbox (section 00).** It is official, free and needs no business verification. Meta's own route stays locked until the business is verified (checked again 12 Dec), and a Twilio trial cannot send free text.
+> **Billbo's main phone channel is now Telegram** ([`TELEGRAM_SETUP.md`](TELEGRAM_SETUP.md)): photos and voice notes work there, with no tunnel or message limit. WhatsApp stays as a second channel.
+>
+> **For WhatsApp, use the 360dialog Sandbox (section 00).** It is official, free and needs no business verification. Meta's own route stays locked until the business is verified (checked again 12 Dec), and a Twilio trial cannot send free text.
 
 ## 00. 360dialog WhatsApp Sandbox (free, text only)
 
