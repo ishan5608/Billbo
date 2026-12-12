@@ -168,8 +168,9 @@ def _dispatch_check(owner, buyer, buyer_gstin, value, route, invoice=None):
 
 def _on_dispatch_text(owner, text, amount, buyer=None, buyer_state=None):
     low = (text + " " + (buyer or "")).lower()
-    cust = next((c for c in db.rows("SELECT * FROM customers")
-                 if c["name"].lower() in low or c["alias"] in low), None)
+    known = db.rows("SELECT name, alias, gstin FROM parties WHERE owner_id=? AND kind='customer' AND gstin<>''",
+                    (owner["id"],)) + db.rows("SELECT name, alias, gstin FROM customers")
+    cust = next((c for c in known if c["name"].lower() in low or (c["alias"] and c["alias"] in low)), None)
     if not cust and buyer_state in ("karnataka", "other"):
         route = "intra" if buyer_state == "karnataka" else "inter"
         name = (buyer or "Buyer (name to confirm)")[:60]

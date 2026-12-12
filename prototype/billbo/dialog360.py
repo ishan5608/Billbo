@@ -49,7 +49,7 @@ def config():
 
 def enabled():
     c = config()
-    return bool(c["key"] and c["secret"] and (c["numbers"] or c["users"]))
+    return bool(c["key"] and c["secret"])  # phones come from WHATSAPP_NUMBERS or are linked from the workspace
 
 
 def status():
@@ -106,10 +106,14 @@ def incoming(payload):
 
 
 def owner_for(sender):
+    from . import workspace
     c = config()
     if sender in c["users"]:
         return c["users"][sender]
-    return c["numbers"].get(re.sub(r"\D", "", sender)) if re.fullmatch(r"\+?\d+", sender) else None
+    if re.fullmatch(r"\+?\d+", sender):
+        digits = re.sub(r"\D", "", sender)
+        return c["numbers"].get(digits) or workspace.linked_owner("whatsapp", digits)
+    return workspace.linked_owner("whatsapp", sender)
 
 
 # ---------- sending ----------

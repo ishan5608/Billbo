@@ -1,26 +1,93 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Billbo prototype</title><script>(function(){var t;try{t=localStorage.getItem("billbo_theme")}catch(e){}if(!t)t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})()</script><link rel="stylesheet" href="/style.css"></head><body>
-<main>
-<h1>Billbo: no more bag of bills</h1>
-<p class="sub">A working prototype of the idea. Three screens show the three people in the story.</p>
-<div class="grid g3">
-  <a class="card" href="/chat" style="text-decoration:none;color:inherit"><h2>1. Owner chat</h2><p>The shop owner's WhatsApp-style chat with Billbo. Send sample bill photos, voice notes and notices, and watch the agents answer.</p></a>
-  <a class="card" href="/dashboard" style="text-decoration:none;color:inherit"><h2>2. Accountant dashboard</h2><p>The accountant sees every client sorted and checked, a review queue, a filing-ready pack, and what Billbo costs him.</p></a>
-  <a class="card" href="/portal" style="text-decoration:none;color:inherit"><h2>3. Mock GST portal</h2><p>A stand-in for the government portal. Suppliers report invoices here, and a human files. Billbo never does.</p></a>
+<title>Billbo: sign in</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/ui.css"><script src="/ui.js"></script></head><body>
+<div class="gate">
+  <section class="story">
+    <a class="brand" href="/" style="padding:0"><b>Billbo</b></a>
+    <h1>No more bag of bills.</h1>
+    <p>Send a bill photo, a voice note or a GST notice on Telegram or WhatsApp. Billbo's agents keep the registers, check your input credit and draft the e-way bills. Your accountant sees it all, sorted, and files. Billbo never files anything.</p>
+    <div class="stub" aria-label="Example of what an owner sees each month">
+      <div class="small" style="color:var(--side-muted);margin-bottom:6px">What an owner sees each month (example)</div>
+      <div class="row"><span>GST on your sales</span><span class="fig">₹21,600</span></div>
+      <div class="row"><span>Credit safe to claim</span><span class="fig">− ₹14,400</span></div>
+      <div class="row t"><span>GST to pay</span><span class="fig">₹7,200</span></div>
+    </div>
+    <p class="small">Synthetic businesses only. GST portal actions are simulated. <a href="/portal" style="color:var(--amber)">Open the mock GST portal</a></p>
+  </section>
+  <section class="pick">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tIn" aria-selected="true" type="button">Sign in</button>
+      <button role="tab" id="tUp" aria-selected="false" type="button">Create an account</button>
+    </div>
+    <div id="signin">
+      <h2>Shop owners</h2>
+      <p class="muted small">Your bills, credit, due dates and your chat with Billbo.</p>
+      <div class="accts" id="owners"></div>
+      <h2 style="margin-top:22px">Accountants</h2>
+      <p class="muted small">Every client who chose your firm: review queue, filing packs, notices.</p>
+      <div class="accts" id="firms"></div>
+    </div>
+    <div id="signup" hidden>
+      <div class="tabs" role="tablist" style="border:0;margin-bottom:6px">
+        <button type="button" id="asOwner" aria-selected="true">I run a business</button>
+        <button type="button" id="asFirm" aria-selected="false">I am an accountant</button>
+      </div>
+      <form id="ownerForm" class="form">
+        <label class="f">Your name<input name="name" required autocomplete="given-name"></label>
+        <label class="f">Business name<input name="business" required autocomplete="organization"></label>
+        <label class="f">GSTIN<input name="gstin" required placeholder="29ABCDE1234F1Z5" maxlength="15" style="text-transform:uppercase"><span class="hint">15 characters, from your GST certificate</span></label>
+        <label class="f">Phone<input name="phone" autocomplete="tel"></label>
+        <label class="f">City<input name="city"></label>
+        <label class="f">Accountant<select name="accountant_id" id="firmPick"></select><span class="hint">They will see your bills and file for you</span></label>
+        <label class="f">Language for replies<select name="lang"><option value="en">English</option><option value="hi">Hindi</option><option value="kn">Kannada</option></select></label>
+        <label class="f">Plan<select name="plan"><option value="free">Free</option><option value="plus">Billbo Plus (demo, no payment)</option></select></label>
+        <p class="err full" aria-live="polite"></p>
+        <div class="full"><button type="submit">Create account and open it</button></div>
+      </form>
+      <form id="firmForm" class="form" hidden>
+        <label class="f full">Firm name<input name="name" required autocomplete="organization"></label>
+        <label class="f">Your name<input name="person" autocomplete="name"></label>
+        <label class="f">City<input name="city"></label>
+        <label class="f">Phone<input name="phone" autocomplete="tel"></label>
+        <label class="f">Email<input name="email" type="email" autocomplete="email"></label>
+        <p class="err full" aria-live="polite"></p>
+        <div class="full"><button type="submit">Create firm account and open it</button></div>
+      </form>
+    </div>
+    <p class="small muted" style="margin-top:auto">This is a local demo: pick an account to sign in, no password. Each account sees only its own data.
+      <button class="link" id="reset" type="button">Reset the demo data</button></p>
+  </section>
 </div>
-<h2 style="margin-top:26px">Try this 2-minute demo</h2>
-<div class="card"><ol style="margin:0;padding-left:20px">
-<li>Open <a href="/chat">Owner chat</a> as Ramesh (Billbo Plus). Send the bill <b>Mahadev Plastics, MP-2231</b>. Billbo saves it and warns that the credit is at risk. Reply <b>yes</b> to get a supplier reminder.</li>
-<li>Send the <b>blurry</b> bill. Billbo asks before guessing. Reply <b>yes</b>.</li>
-<li>Send the voice note <b>order going to Pune</b>, then type a vehicle number such as <b>KA19AB1234</b>.</li>
-<li>Open the <a href="/portal">Mock GST portal</a> and click <b>Supplier reports this invoice</b>. Go back to the chat: Billbo says the credit is now safe.</li>
-<li>Open the <a href="/dashboard">Accountant dashboard</a>: the month is sorted, with a review queue and a downloadable pack.</li>
-<li>Switch the chat to <b>Fathima</b> (Free plan) and send the same bill to see how the paid features are held back.</li>
-</ol></div>
-<p style="margin-top:18px"><button class="ghost" id="reset">Reset demo data</button> <span class="muted" id="msg"></span></p>
-<div class="note">What is simulated: the sample bill photos and voice notes, the chat (standing in for WhatsApp) and the GST portal. What is real: the agents, the routing, the rule engine, the credit matching, the plan limits and the audit trail. With a Lyzr API key in <code>prototype/.env</code>, seven Billbo agents on Lyzr read bills and notices pasted as text, understand Hindi, Kannada and Hinglish, and reply in the owner's language; every number they return is checked against the rule engine.</div>
-</main>
-<script src="/common.js"></script><script>
-topbar("/");
-$("#reset").onclick = async () => { await api("/api/reset", {}); $("#msg").textContent = "Demo data reloaded."; };
+<script>
+const tab = up => { $("#tIn").setAttribute("aria-selected", !up); $("#tUp").setAttribute("aria-selected", up); $("#signin").hidden = up; $("#signup").hidden = !up; };
+$("#tIn").onclick = () => tab(false); $("#tUp").onclick = () => tab(true);
+const kind = firm => { $("#asOwner").setAttribute("aria-selected", !firm); $("#asFirm").setAttribute("aria-selected", firm); $("#ownerForm").hidden = firm; $("#firmForm").hidden = !firm; };
+$("#asOwner").onclick = () => kind(false); $("#asFirm").onclick = () => kind(true);
+
+async function signIn(role, id) {
+  await api("/signin", { role, id });
+  location.href = role === "owner" ? "/app" : "/firm";
+}
+async function load() {
+  const a = await api("/accounts");
+  $("#owners").innerHTML = a.owners.map(o => `<button class="acct" type="button" data-role="owner" data-id="${o.id}">
+    <span><span class="n">${esc(o.business)}</span><br><span class="s">${esc(o.name)}${o.city ? ", " + esc(o.city) : ""}${o.firm ? ". Accountant: " + esc(o.firm) : ". No accountant yet"}</span></span>
+    ${o.plan === "plus" ? '<span class="tag plus">Plus</span>' : '<span class="tag">Free</span>'}</button>`).join("") || '<p class="empty">No businesses yet. Create one.</p>';
+  $("#firms").innerHTML = a.accountants.map(f => `<button class="acct" type="button" data-role="accountant" data-id="${f.id}">
+    <span><span class="n">${esc(f.name)}</span><br><span class="s">${esc(f.person || "")}${f.city ? ", " + esc(f.city) : ""}</span></span>
+    <span class="small muted fig">${f.clients} client${f.clients === 1 ? "" : "s"}</span></button>`).join("");
+  $$(".acct").forEach(b => b.onclick = () => signIn(b.dataset.role, b.dataset.id).catch(e => toast(e.message, true)));
+  $("#firmPick").innerHTML = `<option value="">Choose later</option>` + a.accountants.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join("");
+}
+for (const id of ["ownerForm", "firmForm"]) {
+  $("#" + id).onsubmit = async e => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target).entries());
+    data.role = id === "firmForm" ? "accountant" : "owner";
+    try { const r = await api("/signup", data); location.href = r.role === "owner" ? "/app#settings" : "/firm"; }
+    catch (err) { $(".err", e.target).textContent = err.message; }
+  };
+}
+$("#reset").onclick = () => confirmBox("Reset the demo data?", "All businesses, bills and chats go back to the starting demo. Linked phones stay linked.", "Reset",
+  async () => { const r = await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); if (!r.ok) throw new Error("Reset failed."); toast("Demo data reset."); load(); });
+load().catch(e => toast(e.message, true));
 </script></body></html>

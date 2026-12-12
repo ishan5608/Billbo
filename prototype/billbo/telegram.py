@@ -57,6 +57,21 @@ def status():
                         if not v]}
 
 
+_me = {"name": None, "checked": 0.0}
+
+
+def bot_username():
+    """The bot's @username for t.me links (asked once; a failure is retried after a minute)."""
+    if _me["name"] or not enabled() or time.time() - _me["checked"] < 60:
+        return _me["name"]
+    _me["checked"] = time.time()
+    try:
+        _me["name"] = (_call("getMe", {}, 10) or {}).get("username")
+    except Exception:
+        pass
+    return _me["name"]
+
+
 def _hide(text):
     """Never let the bot token reach a log."""
     t = config()["token"]
@@ -138,7 +153,7 @@ def to_message(update):
                                             "caption": caption})
     elif "text" in msg:
         text = msg["text"]
-        if text.split(" ", 1)[0].split("@", 1)[0] in ("/start", "/help"):
+        if text.split(" ", 1)[0].split("@", 1)[0] in ("/start", "/help") and len(text.split()) == 1:
             m.update(type="help")
         else:
             m.update(type="text", text={"body": text})
@@ -151,26 +166,40 @@ def to_message(update):
 _told_unlinked = set()
 
 
+def owner_for(chat_id):
+    """TELEGRAM_CHATS in .env, or a chat linked from the workspace with a one-time code."""
+    from . import workspace
+    return config()["chats"].get(str(chat_id)) or workspace.linked_owner("telegram", chat_id)
+
+
 def handle_update(update):
+    from . import workspace
     m = to_message(update)
     if m is None:
         return []
-    chats = config()["chats"]
-    if m["from"] not in chats:
+    if m["type"] == "text" and workspace.LINK_WORD.match(m["text"]["body"]):
+        out = whatsapp.handle_message(m, send=send_text, fetch=download, owner_lookup=owner_for, channel="telegram")
+        if not out and owner_for(m["from"]) is None and whatsapp._first_time(m["id"] + ":bad-code"):
+            send_text(m["from"], "That link code has expired or was already used. Open your Billbo workspace, go to "
+                                 "Business and phone, and tap 'Connect Telegram' for a new one.")
+        return out
+    owner_id = owner_for(m["from"])
+    if owner_id is None:
         db.audit(None, AGENT, "ignored message from a chat that is not linked", m["from"][-4:].rjust(10, "*"))
         if m["from"] not in _told_unlinked:  # once, so a stranger cannot make the bot chatter
             _told_unlinked.add(m["from"])
-            send_text(m["from"], f"This chat is not linked to a Billbo business. Chat id: {m['from']}. "
-                                 "Ask the Billbo team to add it to TELEGRAM_CHATS.")
+            send_text(m["from"], "This chat is not linked to a Billbo business yet. Open your Billbo workspace, "
+                                 "go to Business and phone, and tap 'Connect Telegram'. "
+                                 f"(Or ask the Billbo team to add chat id {m['from']}.)")
         return []
     if m["type"] == "help":
         from .agents import orchestrator
         if not whatsapp._first_time(m["id"]):
             return []
-        r = orchestrator.say(chats[m["from"]], HELP, AGENT)
+        r = orchestrator.say(owner_id, HELP, AGENT)
         send_text(m["from"], r["text"])
         return [r]
-    return whatsapp.handle_message(m, send=send_text, fetch=download, owner_lookup=chats.get)
+    return whatsapp.handle_message(m, send=send_text, fetch=download, owner_lookup=owner_for, channel="telegram")
 
 
 def poll_once(offset=None, wait=POLL_SECONDS):

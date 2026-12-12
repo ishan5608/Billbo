@@ -8,7 +8,7 @@ AGENT = "Ledger"
 
 
 def find(owner_id, bill):
-    return db.one("SELECT * FROM bills WHERE owner_id=? AND invoice=? AND party_gstin=?",
+    return db.one("SELECT * FROM bills WHERE owner_id=? AND invoice=? AND party_gstin=? AND status<>'void'",
                   (owner_id, bill["invoice"], bill["party_gstin"]))
 
 
@@ -22,11 +22,13 @@ def post(owner, bill, problems):
          bill.get("date", ""), bill["taxable"], bill["gst"], route_for(owner["gstin"], bill["party_gstin"]),
          status, bill.get("confidence", 1.0), json.dumps(problems), db.now()))
     db.audit(owner["id"], AGENT, f"{bill['direction']} bill {status}", f"{bill['party']} {bill['invoice']}")
+    from .. import workspace
+    workspace.remember_party(owner["id"], bill["direction"], bill["party"], bill["party_gstin"])
     return db.one("SELECT * FROM bills WHERE id=?", (bill_id,))
 
 
 def register(owner_id, direction):
-    return db.rows("SELECT * FROM bills WHERE owner_id=? AND direction=? ORDER BY date, id",
+    return db.rows("SELECT * FROM bills WHERE owner_id=? AND direction=? AND status<>'void' ORDER BY date, id",
                    (owner_id, direction))
 
 

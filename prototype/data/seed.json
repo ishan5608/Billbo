@@ -1,22 +1,468 @@
 {
   "period": "October 2026",
-  "accountant": {"name": "Suresh Rao & Associates (demo)"},
   "owners": [
-    {"name": "Ramesh", "business": "Ramesh Plastics Trading", "gstin": "29RAMES1234R1Z8", "lang": "en", "plan": "plus"},
-    {"name": "Fathima", "business": "Fathima General Stores", "gstin": "29FATHI5678F1Z1", "lang": "en", "plan": "free"},
-    {"name": "Girish", "business": "Girish Transport", "gstin": "29GIRIS4321G1Z6", "lang": "en", "plan": "free"}
+    {
+      "name": "Ramesh",
+      "business": "Ramesh Plastics Trading",
+      "gstin": "29RAMES1234R1Z8",
+      "lang": "en",
+      "plan": "plus",
+      "accountant": 0,
+      "city": "Mangaluru",
+      "phone": "+91 90000 10001",
+      "parties": [
+        {
+          "kind": "supplier",
+          "name": "Sri Lakshmi Traders",
+          "gstin": "29ABCDE1234F1Z5",
+          "alias": "lakshmi",
+          "city": "Mangaluru"
+        },
+        {
+          "kind": "supplier",
+          "name": "Kaveri Tools",
+          "gstin": "29KLMNO9876P1Z3",
+          "alias": "kaveri",
+          "city": "Mangaluru"
+        },
+        {
+          "kind": "customer",
+          "name": "Pune Polymers",
+          "gstin": "27PUNEP1234P1Z2",
+          "alias": "pune",
+          "city": "Pune"
+        },
+        {
+          "kind": "customer",
+          "name": "Hubli Hardware",
+          "gstin": "29HUBLI1234H1Z7",
+          "alias": "hubli",
+          "city": "Hubballi"
+        }
+      ]
+    },
+    {
+      "name": "Fathima",
+      "business": "Fathima General Stores",
+      "gstin": "29FATHI5678F1Z1",
+      "lang": "en",
+      "plan": "free",
+      "accountant": 0,
+      "city": "Mangaluru",
+      "phone": "+91 90000 10002",
+      "parties": [
+        {
+          "kind": "supplier",
+          "name": "Coastal Foods Distributors",
+          "gstin": "29COAST4455C1Z2",
+          "alias": "coastal",
+          "city": "Mangaluru"
+        },
+        {
+          "kind": "customer",
+          "name": "Mysuru Mart",
+          "gstin": "29MYSUR5678M1Z4",
+          "alias": "mysuru",
+          "city": "Mysuru"
+        }
+      ]
+    },
+    {
+      "name": "Girish",
+      "business": "Girish Transport",
+      "gstin": "29GIRIS4321G1Z6",
+      "lang": "en",
+      "plan": "free",
+      "accountant": 0,
+      "city": "Puttur",
+      "phone": "+91 90000 10003",
+      "parties": [
+        {
+          "kind": "supplier",
+          "name": "Karavali Tyres",
+          "gstin": "29KARAV7788K1Z6",
+          "alias": "tyres",
+          "city": "Mangaluru"
+        }
+      ]
+    },
+    {
+      "name": "Anil",
+      "business": "Anil Electricals",
+      "gstin": "29ANILE2468A1Z3",
+      "lang": "en",
+      "plan": "plus",
+      "accountant": 1,
+      "city": "Udupi",
+      "phone": "+91 90000 10004",
+      "parties": [
+        {
+          "kind": "supplier",
+          "name": "Vidyut Wires Pvt Ltd",
+          "gstin": "29VIDYU1122V1Z4",
+          "alias": "vidyut",
+          "city": "Bengaluru"
+        },
+        {
+          "kind": "supplier",
+          "name": "Goa Switchgear",
+          "gstin": "30GOASW3344G1Z1",
+          "alias": "goa",
+          "city": "Margao"
+        },
+        {
+          "kind": "customer",
+          "name": "Manipal Builders",
+          "gstin": "29MANIP5566M1Z8",
+          "alias": "manipal",
+          "city": "Manipal"
+        }
+      ]
+    },
+    {
+      "name": "Lakshmi",
+      "business": "Lakshmi Textiles",
+      "gstin": "29LAKSH1357L1Z9",
+      "lang": "en",
+      "plan": "free",
+      "accountant": 1,
+      "city": "Udupi",
+      "phone": "+91 90000 10005",
+      "parties": [
+        {
+          "kind": "supplier",
+          "name": "Surat Silk House",
+          "gstin": "24SURAT9988S1Z3",
+          "alias": "surat",
+          "city": "Surat"
+        },
+        {
+          "kind": "customer",
+          "name": "Kundapur Fashions",
+          "gstin": "29KUNDA2211K1Z5",
+          "alias": "kundapur",
+          "city": "Kundapur"
+        }
+      ]
+    },
+    {
+      "name": "Prakash",
+      "business": "Prakash Hardware",
+      "gstin": "29PRAKA9753P1Z2",
+      "lang": "en",
+      "plan": "plus",
+      "accountant": 1,
+      "city": "Karkala",
+      "phone": "+91 90000 10006",
+      "parties": [
+        {
+          "kind": "supplier",
+          "name": "Hubli Hardware",
+          "gstin": "29HUBLI1234H1Z7",
+          "alias": "hubli",
+          "city": "Hubballi"
+        },
+        {
+          "kind": "supplier",
+          "name": "Steel Mart Kerala",
+          "gstin": "32STEEL6677S1Z9",
+          "alias": "steel",
+          "city": "Kasaragod"
+        },
+        {
+          "kind": "customer",
+          "name": "Karkala Constructions",
+          "gstin": "29KARKA4433K1Z1",
+          "alias": "karkala",
+          "city": "Karkala"
+        }
+      ]
+    },
+    {
+      "name": "Zoya",
+      "business": "Zoya Bakery Supplies",
+      "gstin": "29ZOYAB8642Z1Z5",
+      "lang": "en",
+      "plan": "free",
+      "accountant": 1,
+      "city": "Mangaluru",
+      "phone": "+91 90000 10007",
+      "parties": [
+        {
+          "kind": "supplier",
+          "name": "Coastal Foods Distributors",
+          "gstin": "29COAST4455C1Z2",
+          "alias": "coastal",
+          "city": "Mangaluru"
+        },
+        {
+          "kind": "customer",
+          "name": "Hampankatta Cafe",
+          "gstin": "29HAMPA1010H1Z2",
+          "alias": "cafe",
+          "city": "Mangaluru"
+        }
+      ]
+    }
   ],
   "customers": [
-    {"name": "Pune Polymers", "alias": "pune", "gstin": "27PUNEP1234P1Z2"},
-    {"name": "Hubli Hardware", "alias": "hubli", "gstin": "29HUBLI1234H1Z7"},
-    {"name": "Mysuru Mart", "alias": "mysuru", "gstin": "29MYSUR5678M1Z4"}
+    {
+      "name": "Pune Polymers",
+      "alias": "pune",
+      "gstin": "27PUNEP1234P1Z2"
+    },
+    {
+      "name": "Hubli Hardware",
+      "alias": "hubli",
+      "gstin": "29HUBLI1234H1Z7"
+    },
+    {
+      "name": "Mysuru Mart",
+      "alias": "mysuru",
+      "gstin": "29MYSUR5678M1Z4"
+    }
   ],
   "opening_bills": [
-    {"direction": "purchase", "party": "Sri Lakshmi Traders", "party_gstin": "29ABCDE1234F1Z5", "invoice": "SLT/101", "date": "2026-10-03", "taxable": 42000, "gst": 7560}
+    {
+      "direction": "purchase",
+      "party": "Sri Lakshmi Traders",
+      "party_gstin": "29ABCDE1234F1Z5",
+      "invoice": "SLT/101",
+      "date": "2026-10-03",
+      "taxable": 42000,
+      "gst": 7560,
+      "owner": 0
+    },
+    {
+      "owner": 1,
+      "direction": "purchase",
+      "party": "Coastal Foods Distributors",
+      "party_gstin": "29COAST4455C1Z2",
+      "invoice": "CFD/2207",
+      "date": "2026-10-06",
+      "taxable": 24000,
+      "gst": 1200
+    },
+    {
+      "owner": 1,
+      "direction": "sale",
+      "party": "Mysuru Mart",
+      "party_gstin": "29MYSUR5678M1Z4",
+      "invoice": "FGS/045",
+      "date": "2026-10-11",
+      "taxable": 15000,
+      "gst": 750
+    },
+    {
+      "owner": 2,
+      "direction": "purchase",
+      "party": "Karavali Tyres",
+      "party_gstin": "29KARAV7788K1Z6",
+      "invoice": "KT/909",
+      "date": "2026-10-09",
+      "taxable": 36000,
+      "gst": 10080
+    },
+    {
+      "owner": 3,
+      "direction": "purchase",
+      "party": "Vidyut Wires Pvt Ltd",
+      "party_gstin": "29VIDYU1122V1Z4",
+      "invoice": "VW/3301",
+      "date": "2026-10-04",
+      "taxable": 80000,
+      "gst": 14400
+    },
+    {
+      "owner": 3,
+      "direction": "purchase",
+      "party": "Goa Switchgear",
+      "party_gstin": "30GOASW3344G1Z1",
+      "invoice": "GS/118",
+      "date": "2026-10-08",
+      "taxable": 50000,
+      "gst": 9000
+    },
+    {
+      "owner": 3,
+      "direction": "sale",
+      "party": "Manipal Builders",
+      "party_gstin": "29MANIP5566M1Z8",
+      "invoice": "AE/221",
+      "date": "2026-10-14",
+      "taxable": 120000,
+      "gst": 21600
+    },
+    {
+      "owner": 4,
+      "direction": "purchase",
+      "party": "Surat Silk House",
+      "party_gstin": "24SURAT9988S1Z3",
+      "invoice": "SSH/77",
+      "date": "2026-10-05",
+      "taxable": 60000,
+      "gst": 3000
+    },
+    {
+      "owner": 4,
+      "direction": "sale",
+      "party": "Kundapur Fashions",
+      "party_gstin": "29KUNDA2211K1Z5",
+      "invoice": "LT/019",
+      "date": "2026-10-17",
+      "taxable": 45000,
+      "gst": 2250
+    },
+    {
+      "owner": 4,
+      "direction": "purchase",
+      "party": "Surat Silk House",
+      "party_gstin": "24SURAT9988S1Z3",
+      "invoice": "SSH/81",
+      "date": "2026-10-21",
+      "taxable": 22000,
+      "gst": 2640,
+      "status": "needs_review",
+      "problems": [
+        "the GST rate does not match the item (12% on fabric that is usually 5%)"
+      ]
+    },
+    {
+      "owner": 5,
+      "direction": "purchase",
+      "party": "Hubli Hardware",
+      "party_gstin": "29HUBLI1234H1Z7",
+      "invoice": "HH/5502",
+      "date": "2026-10-02",
+      "taxable": 64000,
+      "gst": 11520
+    },
+    {
+      "owner": 5,
+      "direction": "purchase",
+      "party": "Steel Mart Kerala",
+      "party_gstin": "32STEEL6677S1Z9",
+      "invoice": "SMK/76",
+      "date": "2026-10-12",
+      "taxable": 90000,
+      "gst": 16200
+    },
+    {
+      "owner": 5,
+      "direction": "sale",
+      "party": "Karkala Constructions",
+      "party_gstin": "29KARKA4433K1Z1",
+      "invoice": "PH/310",
+      "date": "2026-10-19",
+      "taxable": 150000,
+      "gst": 27000
+    },
+    {
+      "owner": 6,
+      "direction": "purchase",
+      "party": "Coastal Foods Distributors",
+      "party_gstin": "29COAST4455C1Z2",
+      "invoice": "CFD/2291",
+      "date": "2026-10-07",
+      "taxable": 18000,
+      "gst": 900
+    },
+    {
+      "owner": 6,
+      "direction": "sale",
+      "party": "Hampankatta Cafe",
+      "party_gstin": "29HAMPA1010H1Z2",
+      "invoice": "ZB/066",
+      "date": "2026-10-15",
+      "taxable": 21000,
+      "gst": 1050
+    }
   ],
   "gstr2b": [
-    {"gstin": "29ABCDE1234F1Z5", "invoice": "SLT/101", "taxable": 42000, "gst": 7560},
-    {"gstin": "29ABCDE1234F1Z5", "invoice": "SLT/117", "taxable": 18500, "gst": 3330},
-    {"gstin": "27LMNOP4321Q1Z9", "invoice": "BP/88", "taxable": 25000, "gst": 3000}
+    {
+      "gstin": "29ABCDE1234F1Z5",
+      "invoice": "SLT/101",
+      "taxable": 42000,
+      "gst": 7560
+    },
+    {
+      "gstin": "29ABCDE1234F1Z5",
+      "invoice": "SLT/117",
+      "taxable": 18500,
+      "gst": 3330
+    },
+    {
+      "gstin": "27LMNOP4321Q1Z9",
+      "invoice": "BP/88",
+      "taxable": 25000,
+      "gst": 3000
+    }
+  ],
+  "accountants": [
+    {
+      "name": "Suresh Rao & Associates",
+      "person": "Suresh Rao",
+      "city": "Mangaluru",
+      "phone": "+91 98450 00011",
+      "email": "suresh@example.in"
+    },
+    {
+      "name": "Meera Shetty & Co.",
+      "person": "Meera Shetty",
+      "city": "Udupi",
+      "phone": "+91 98450 00022",
+      "email": "meera@example.in"
+    }
+  ],
+  "gstr2b_by_owner": [
+    {
+      "owner": 1,
+      "gstin": "29COAST4455C1Z2",
+      "invoice": "CFD/2207",
+      "taxable": 24000,
+      "gst": 1200
+    },
+    {
+      "owner": 2,
+      "gstin": "29KARAV7788K1Z6",
+      "invoice": "KT/909",
+      "taxable": 36000,
+      "gst": 10080
+    },
+    {
+      "owner": 3,
+      "gstin": "29VIDYU1122V1Z4",
+      "invoice": "VW/3301",
+      "taxable": 80000,
+      "gst": 14400
+    },
+    {
+      "owner": 4,
+      "gstin": "24SURAT9988S1Z3",
+      "invoice": "SSH/77",
+      "taxable": 60000,
+      "gst": 3000
+    },
+    {
+      "owner": 5,
+      "gstin": "29HUBLI1234H1Z7",
+      "invoice": "HH/5502",
+      "taxable": 64000,
+      "gst": 11520
+    },
+    {
+      "owner": 5,
+      "gstin": "32STEEL6677S1Z9",
+      "invoice": "SMK/76",
+      "taxable": 90000,
+      "gst": 12600
+    },
+    {
+      "owner": 6,
+      "gstin": "29COAST4455C1Z2",
+      "invoice": "CFD/2291",
+      "taxable": 18000,
+      "gst": 900
+    }
   ]
 }

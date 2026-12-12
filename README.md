@@ -32,15 +32,17 @@ cd prototype
 python run.py
 ```
 
-Then open http://127.0.0.1:8000. There are three screens:
+Then open http://127.0.0.1:8000 and sign in. It is a multi-user workspace: seven synthetic businesses and two accountant firms to start with, and anyone can create a new business or firm account. Each account sees only its own data.
 
-| Screen | Who it is for | What you can do |
+| Workspace | Who it is for | What you can do |
 |---|---|---|
-| Owner chat | The shop owner | Send sample bill photos, voice notes and notices; Billbo's agents reply |
-| Accountant dashboard | The accountant | See every client sorted, clear the review queue, download the filing-ready pack, see the Billbo fee |
-| Mock GST portal | The government side | Make a supplier report an invoice, generate an e-way bill, file a return (all simulated, all done by a person) |
+| Owner workspace (`/app`) | A shop owner | This month's GST as a ledger (sales tax, safe credit, GST to pay), chat with Billbo (text, bill photos and PDFs, voice notes), bills (add, correct, remove, export), customers and suppliers, input credit and supplier scorecard, returns and documents, business details, choosing an accountant, and connecting a phone |
+| Accountant workspace (`/firm`) | An accountant firm | Every client sorted, a review queue across clients, each client's bills, chat (messages reach the client's Telegram), credit, documents and audit trail, notices and drafts, billing, adding clients |
+| Mock GST portal (`/portal`) | The government side | Make a supplier report an invoice, generate an e-way bill, file a return (all simulated, all done by a person) |
 
-The home page has a 2-minute demo script. `python run.py --reset` reloads the demo data.
+**Phones link themselves:** in the owner workspace, *Business and phone* gives a one-time code inside a Telegram or WhatsApp link. Opening it on the phone links that chat; nobody edits `.env`. Linked phones and sign-ins survive *Reset the demo data* (on the sign-in page, or `python run.py --reset`).
+
+The old single-page demo with sample bill buttons is still at `/classic/chat` and `/classic/dashboard`.
 
 **What is real:** the six agents, the orchestrator and its routing, the rule engine, credit matching, the Free / Plus plan limits, accountant billing, the audit trail, and (with a key) eight AI agents on Lyzr, all on Anthropic Claude models.
 **Also real, on a phone, with keys in `prototype/.env`:**

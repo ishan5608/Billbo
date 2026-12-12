@@ -164,17 +164,32 @@ class MediaUnavailable(Exception):
     """A route that cannot fetch photos or voice notes; the message is said to the owner as is."""
 
 
-def handle_message(m, send=None, fetch=None, owner_lookup=None, combine=False):
+def linked_text(owner):
+    return (f"Linked! This chat is now connected to {owner['business']} on Billbo. Send a bill photo, a voice "
+            "note, or type 'due'. Everything also shows in your Billbo workspace.")
+
+
+def handle_message(m, send=None, fetch=None, owner_lookup=None, combine=False, channel="whatsapp"):
     """Handle one incoming message and send Billbo's replies. Returns the replies sent.
 
     send(sender, text) and fetch(media_id) -> (bytes, mime) default to Meta's Graph API; the other
     routes (Twilio, 360dialog, Telegram) pass their own, so every route shares the rules below.
-    owner_lookup(sender) -> owner id defaults to WHATSAPP_NUMBERS. combine=True sends all of one
-    answer as a single message (for a route that counts messages)."""
+    owner_lookup(sender) -> owner id defaults to WHATSAPP_NUMBERS; phones linked from the workspace
+    (a one-time code sent from the phone) are found too. combine=True sends all of one answer as a
+    single message (for a route that counts messages)."""
     send, fetch = send or send_text, fetch or download_media
+    from . import workspace
     from .agents import orchestrator  # imported here: the orchestrator imports half of Billbo
     phone = str(m.get("from", "")) if owner_lookup else re.sub(r"\D", "", str(m.get("from", "")))
-    owner_id = (owner_lookup or config()["numbers"].get)(phone)
+    if m.get("type") == "text":
+        linked = workspace.redeem(str((m.get("text") or {}).get("body", "")), channel, phone)
+        if linked:
+            if _first_time(m["id"]):
+                r = orchestrator.say(linked["id"], linked_text(linked), "Workspace")
+                send(phone, r["text"])
+                return [r]
+            return []
+    owner_id = (owner_lookup or config()["numbers"].get)(phone) or workspace.linked_owner(channel, phone)
     if owner_id is None or not orchestrator.owner_row(owner_id):
         db.audit(None, AGENT, "ignored message from a number that is not linked", phone[-4:].rjust(10, "*"))
         return []

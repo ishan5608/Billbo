@@ -5,17 +5,20 @@ import csv
 import io
 import json
 import random
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import db, dialog360, lyzr, media, plans, rules, telegram, twilio_wa, whatsapp
+from . import db, dialog360, lyzr, media, plans, rules, telegram, twilio_wa, webapi, whatsapp
 from .agents import intake, itc_guard, ledger, orchestrator, returns
 
 WEB = Path(__file__).resolve().parent.parent / "web"
-PAGES = {"/": "index.html", "/chat": "chat.html", "/dashboard": "dashboard.html", "/portal": "portal.html",
-         "/style.css": "style.css", "/common.js": "common.js"}
-TYPES = {".html": "text/html", ".css": "text/css", ".js": "application/javascript"}
+PAGES = {"/": "index.html", "/app": "app.html", "/firm": "firm.html", "/chat": "app.html", "/dashboard": "firm.html",
+         "/portal": "portal.html", "/classic/chat": "chat.html", "/classic/dashboard": "dashboard.html",
+         "/style.css": "style.css", "/common.js": "common.js", "/ui.css": "ui.css", "/ui.js": "ui.js",
+         "/favicon.svg": "favicon.svg"}
+TYPES = {".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".svg": "image/svg+xml"}
 MAX_BODY = 24 * 1024 * 1024  # a base64 photo or voice note from the web chat; WhatsApp media is fetched
 
 
@@ -100,10 +103,22 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, obj, code=200):
         self._send(code, json.dumps(obj, ensure_ascii=False))
 
+    def _token(self):
+        c = SimpleCookie(self.headers.get("Cookie", ""))
+        return c[webapi.COOKIE].value if webapi.COOKIE in c else ""
+
+    def _v2(self, method, u, q, body):
+        code, payload, headers = webapi.route(method, u.path, q, body, self._token())
+        if isinstance(payload, tuple):
+            return self._send(code, payload[0], payload[1], headers)
+        return self._send(code, json.dumps(payload, ensure_ascii=False, default=str), "application/json", headers)
+
     def do_GET(self):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         try:
+            if u.path.startswith("/api/v2/"):
+                return self._v2("GET", u, q, {})
             if u.path in PAGES:
                 f = WEB / PAGES[u.path]
                 return self._send(200, f.read_bytes(), TYPES[f.suffix])
@@ -144,6 +159,13 @@ class Handler(BaseHTTPRequestHandler):
             if n > MAX_BODY:
                 return self._json({"error": "too large"}, 413)
             raw = self.rfile.read(n)
+            if u.path.startswith("/api/v2/"):
+                try:
+                    body = json.loads(raw or b"{}")
+                except ValueError:
+                    return self._json({"error": "bad json"}, 400)
+                return self._v2("POST", u, {k: v[0] for k, v in parse_qs(u.query).items()},
+                                body if isinstance(body, dict) else {})
             if u.path == "/webhook/whatsapp":
                 return self._whatsapp(raw)
             if u.path == "/webhook/twilio":

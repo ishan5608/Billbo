@@ -1,0 +1,226 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Billbo</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/ui.css"><script src="/ui.js"></script></head><body>
+<script>
+const NAV = [{ id: "home", label: "This month" }, { id: "chat", label: "Chat with Billbo" }, { id: "bills", label: "Bills" },
+  { id: "parties", label: "Customers and suppliers" }, { id: "credit", label: "Input credit" }, { id: "returns", label: "Returns and documents" },
+  { id: "settings", label: "Business and phone" }];
+let me = null, work = null, chat = null;
+
+async function boot() {
+  me = await api("/me");
+  if (me.role !== "owner") { location.href = "/firm"; return; }
+  work = shell({ who: me.user.business, sub: `${me.user.name}${me.user.city ? ", " + me.user.city : ""}. ${me.user.plan === "plus" ? "Billbo Plus" : "Free plan"}`, nav: NAV });
+  window.onhashchange = show; show();
+}
+async function refreshUser() { me = await api("/me"); $(".who .n").textContent = me.user.business;
+  $(".who .s").textContent = `${me.user.name}${me.user.city ? ", " + me.user.city : ""}. ${me.user.plan === "plus" ? "Billbo Plus" : "Free plan"}`; }
+
+async function show() {
+  const id = (location.hash || "#home").slice(1);
+  const page = PAGES[id] ? id : "home";
+  markNav(page);
+  if (chat) { chat.stop(); chat = null; }
+  work.innerHTML = '<p class="muted">Loading…</p>';
+  try { await PAGES[page](); } catch (e) { work.innerHTML = `<div class="sheet"><h2>That did not load</h2><p>${esc(e.message)}</p><button onclick="show()">Try again</button></div>`; }
+  work.focus({ preventScroll: true });
+}
+
+const PAGES = {
+  async home() {
+    const d = await api("/overview"), s = d.summary, c = d.credit;
+    setCount("bills", d.counts.review);
+    const needs = [];
+    if (d.counts.review) needs.push(`<div><span>${d.counts.review} bill${d.counts.review > 1 ? "s" : ""} waiting for your accountant's check</span><a href="#bills">See bills</a></div>`);
+    if (c.at_risk) needs.push(`<div><span><span class="mark bad">${inr(c.at_risk)} of credit at risk</span></span><a href="#credit">See why</a></div>`);
+    for (const x of d.open_items) needs.push(`<div><span>${esc(draftLabel(x))}${x.payload.buyer ? " for " + esc(x.payload.buyer) : ""}</span>${draftStatus(x.status)}</div>`);
+    if (!d.links.telegram && !d.links.whatsapp) needs.push(`<div><span>Connect your phone to send bills from Telegram or WhatsApp</span><a href="#settings">Connect</a></div>`);
+    work.innerHTML = `<div class="head"><div><h1>${esc(me.user.business)}</h1><p>${esc(s.period)}, prepared by Billbo from your bills. Not filed: your accountant checks and files.</p></div>
+      <div class="actions"><a class="btn" href="#chat">Send a bill</a><a class="btn quiet" href="/api/v2/export/pack.csv">Download filing pack</a></div></div>
+      <div class="split"><div>
+        <div class="statement" aria-label="This month's GST">
+          <div class="top"><h2>This month's GST</h2><span class="small muted">${s.sales_invoices} sales invoice${s.sales_invoices === 1 ? "" : "s"}, ${d.counts.purchases} purchase bill${d.counts.purchases === 1 ? "" : "s"}</span></div>
+          <div class="line"><span>Sales before tax</span><span class="amt">${inr(s.sales_taxable)}</span></div>
+          <div class="line"><span>GST you collected on sales</span><span class="amt">${inr(s.output_tax)}</span></div>
+          <div class="line minus"><span>Credit safe to claim (suppliers reported it)</span><span class="amt">${inr(s.itc_safe)}</span></div>
+          <div class="total"><span><h3>GST to pay</h3><span class="small muted">draft, before your accountant's check</span></span><span class="amt">${inr(s.net_payable)}</span></div>
+          <div class="note">${s.itc_safe > s.output_tax ? `${inr(s.itc_safe - s.output_tax)} of credit is more than the tax due; it carries forward to next month. ` : ""}${c.at_risk ? `<span class="risk">${inr(c.at_risk)} more credit is held back until suppliers report it correctly.</span> ` : "All your credit is safe to claim. "}${s.bills_waiting_review ? `${s.bills_waiting_review} bill(s) are not counted until checked.` : ""}</div>
+        </div>
+        <div class="sheet"><h2>Needs you</h2><div class="rows">${needs.join("") || '<p class="muted">Nothing. Billbo will tell you on your phone when something comes up.</p>'}</div></div>
+      </div><div>
+        <div class="sheet"><h2>Due dates</h2>${dueList(d.deadlines)}<p class="small muted" style="margin-top:8px">A late GSTR-3B costs ₹50 a day plus interest.</p></div>
+        <div class="sheet"><h2>Your accountant</h2>${d.firm ? `<div class="kv"><dt>Firm</dt><dd>${esc(d.firm.name)}</dd><dt>Contact</dt><dd>${esc(d.firm.person || "")}${d.firm.phone ? ", " + esc(d.firm.phone) : ""}</dd></div>` : '<p class="muted">No accountant yet. <a href="#settings">Choose one</a> so someone checks and files.</p>'}</div>
+        <div class="sheet"><h2>Recent activity</h2><div class="rows">${d.activity.map(a => `<div><span class="small">${esc(a.agent)}: ${esc(a.action)}</span><span class="small muted">${ago(a.ts)}</span></div>`).join("") || '<p class="muted">Nothing yet.</p>'}</div></div>
+      </div></div>`;
+  },
+
+  async chat() {
+    const ch = me.channels;
+    work.innerHTML = `<div class="head"><div><h1>Chat with Billbo</h1><p>The same conversation as your phone. Send a bill photo or PDF, record a voice note, or type: due, credit, summary, suppliers.</p></div>
+      <div class="actions">${ch.telegram.on && ch.telegram.bot ? `<a class="btn quiet" href="https://t.me/${esc(ch.telegram.bot)}" target="_blank" rel="noopener">Open in Telegram</a>` : ""}
+      ${ch.whatsapp.on ? `<a class="btn quiet" href="https://wa.me/${esc(ch.whatsapp.number)}" target="_blank" rel="noopener">Open in WhatsApp</a>` : ""}</div></div><div id="chatBox"></div>`;
+    chat = mountChat($("#chatBox"), { mode: "owner", placeholder: "Type a message, e.g. 'kal do lakh ka maal Goa ja raha hai'" });
+  },
+
+  async bills() {
+    const all = await api("/bills");
+    let dir = "purchase", term = "";
+    work.innerHTML = `<div class="head"><div><h1>Bills</h1><p>Every bill Billbo read from your photos, voice notes and messages, and every bill you typed in.</p></div>
+      <div class="actions"><button id="add">Add a bill</button><a class="btn quiet" id="exp" href="/api/v2/export/purchases.csv">Download as CSV</a></div></div>
+      <div class="tabs" role="tablist"><button data-d="purchase" aria-selected="true">Purchases</button><button data-d="sale" aria-selected="false">Sales</button>
+      <input class="search" type="search" placeholder="Search party or invoice" aria-label="Search bills" style="margin:0 0 6px auto"></div>
+      <div class="sheet" style="padding:6px 8px"><div class="scroll"><table><thead><tr><th>Date</th><th>Party</th><th>Invoice</th><th class="r">Taxable</th><th class="r">GST</th><th class="r">Total</th><th>Status</th><th>From</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></div>`;
+    const draw = () => {
+      const list = all.filter(b => b.direction === dir && (!term || (b.party + " " + b.invoice + " " + b.party_gstin).toLowerCase().includes(term)));
+      $("#rows").innerHTML = list.map(b => `<tr class="${b.status === "void" ? "void" : ""}"><td>${fdate(b.date)}</td><td>${esc(b.party)}<div class="small muted">${esc(b.party_gstin)}</div></td>
+        <td>${esc(b.invoice)}</td><td class="r">${inr(b.taxable)}</td><td class="r">${inr(b.gst)}</td><td class="r">${inr(b.taxable + b.gst)}</td>
+        <td>${statusMark(b.status)}${b.problems.length ? `<div class="small muted">${esc(b.problems.join("; "))}</div>` : ""}</td><td class="small muted">${esc({ manual: "Typed in", seed: "Opening data" }[b.source] || "Chat")}</td>
+        <td>${b.status !== "void" ? `<button class="link" data-edit="${b.id}">Edit</button>` : ""}</td></tr>`).join("") ||
+        `<tr><td colspan="9" class="empty">No ${dir === "purchase" ? "purchases" : "sales"} yet. Send a bill photo in the chat or add one here.</td></tr>`;
+      $$("[data-edit]").forEach(x => x.onclick = () => billForm(all.find(b => b.id == x.dataset.edit)));
+    };
+    $$(".tabs [data-d]").forEach(t => t.onclick = () => { dir = t.dataset.d; $$(".tabs [data-d]").forEach(x => x.setAttribute("aria-selected", x === t)); $("#exp").href = `/api/v2/export/${dir === "purchase" ? "purchases" : "sales"}.csv`; draw(); });
+    $(".search").oninput = e => { term = e.target.value.trim().toLowerCase(); draw(); };
+    $("#add").onclick = () => billForm(null, dir);
+    draw();
+  },
+
+  async parties() {
+    const list = await api("/parties");
+    work.innerHTML = `<div class="head"><div><h1>Customers and suppliers</h1><p>Billbo adds every party from your bills. Add aliases so it recognises them in messages ("pune" for Pune Polymers).</p></div>
+      <div class="actions"><button id="add">Add customer or supplier</button><a class="btn quiet" href="/api/v2/export/parties.csv">Download as CSV</a></div></div>
+      <div class="sheet" style="padding:6px 8px"><table><thead><tr><th>Name</th><th>Type</th><th>GSTIN</th><th>City</th><th>Alias</th><th class="r">Bills</th><th class="r">Business</th><th></th></tr></thead><tbody>
+      ${list.map(p => `<tr><td>${esc(p.name)}${p.phone ? `<div class="small muted">${esc(p.phone)}</div>` : ""}</td><td>${p.kind === "customer" ? "Customer" : "Supplier"}</td><td class="small">${esc(p.gstin) || '<span class="muted">Not registered</span>'}</td>
+        <td>${esc(p.city)}</td><td class="small">${esc(p.alias)}</td><td class="r">${p.bills}</td><td class="r">${inr(p.taxable)}</td>
+        <td><button class="link" data-edit="${p.id}">Edit</button></td></tr>`).join("") || '<tr><td colspan="8" class="empty">No customers or suppliers yet.</td></tr>'}</tbody></table></div>`;
+    $("#add").onclick = () => partyForm(null);
+    $$("[data-edit]").forEach(x => x.onclick = () => partyForm(list.find(p => p.id == x.dataset.edit)));
+  },
+
+  async credit() {
+    const d = await api("/credit"), c = d.credit;
+    work.innerHTML = `<div class="head"><div><h1>Input credit</h1><p>Your purchase bills matched against what your suppliers reported to GST (GSTR-2B).</p></div></div>
+      <div class="strip" style="grid-template-columns:repeat(2, minmax(0, 1fr))"><div><span class="small muted">Safe to claim</span><span class="fig" style="color:var(--green)">${inr(c.safe)}</span></div>
+      <div><span class="small muted">Held back</span><span class="fig" style="color:${c.at_risk ? "var(--red)" : "inherit"}">${inr(c.at_risk)}</span></div></div>
+      <div class="sheet"><h2>Why credit is held back</h2>${c.issues.length ? `<table><thead><tr><th>Supplier</th><th>Invoice</th><th>Reason</th><th class="r">At risk</th></tr></thead><tbody>
+        ${c.issues.map(i => `<tr><td>${esc(i.supplier)}</td><td>${esc(i.invoice)}</td><td>${esc(i.reason)}</td><td class="r">${inr(i.at_risk)}</td></tr>`).join("")}</tbody></table>
+        <p class="small muted" style="margin-top:10px">${d.plus ? "Ask Billbo in the chat to draft a reminder: type 'credit'. You forward it yourself." : "Billbo Plus drafts reminders to these suppliers. Switch plans under Business and phone."}</p>` : '<p class="muted">Every purchase bill is reported correctly. Nothing is held back.</p>'}</div>
+      <div class="cols" style="margin-top:16px"><div class="sheet"><h2>Supplier scorecard</h2><table><thead><tr><th>Supplier</th><th class="r">Reported correctly</th></tr></thead><tbody>
+        ${d.scorecard.map(s => `<tr><td>${esc(s.supplier)}</td><td class="r">${s.reported_ok} of ${s.invoices} <span class="mark ${s.score === 100 ? "ok" : s.score >= 50 ? "warn" : "bad"}">${s.score}%</span></td></tr>`).join("") || '<tr><td colspan="2" class="empty">No purchases yet.</td></tr>'}</tbody></table></div>
+      <div class="sheet"><h2>What suppliers reported</h2><table><thead><tr><th>GSTIN</th><th>Invoice</th><th class="r">GST</th></tr></thead><tbody>
+        ${d.reported.map(r => `<tr><td class="small">${esc(r.gstin)}</td><td>${esc(r.invoice)}</td><td class="r">${inr(r.gst)}</td></tr>`).join("")}</tbody></table></div></div>`;
+  },
+
+  async returns() {
+    const d = await api("/returns");
+    work.innerHTML = `<div class="head"><div><h1>Returns and documents</h1><p>Drafts for your accountant. Billbo prepares; a person files on the GST portal.</p></div>
+      <div class="actions"><a class="btn" href="/api/v2/export/pack.csv">Download filing pack</a></div></div>
+      <div class="split"><div class="sheet"><h2>What you will sign (draft)</h2><p style="white-space:pre-line">${esc(d.explain)}</p></div>
+      <div><div class="sheet"><h2>Due dates</h2>${dueList(d.deadlines)}</div>
+      <div class="sheet"><h2>Filed</h2>${d.filings.map(f => `<div class="rows"><div><span>${esc(f.return_type)} for ${esc(f.period)}</span><span class="small muted">by ${esc(f.filed_by)}, ${ftime(f.ts)}</span></div></div>`).join("") || '<p class="muted">Nothing filed yet for this period.</p>'}</div></div></div>
+      <div class="sheet"><h2>Documents Billbo prepared</h2>${d.drafts.length ? `<table><thead><tr><th>Document</th><th>Details</th><th>Status</th><th>Prepared</th></tr></thead><tbody>
+        ${d.drafts.map(x => `<tr><td>${esc(draftLabel(x))}</td><td class="small">${esc(docDetail(x))}</td><td>${draftStatus(x.status)}</td><td class="small muted">${ago(x.ts)}</td></tr>`).join("")}</tbody></table>` : '<p class="muted">None yet. E-way bill drafts, notice packs and supplier reminders appear here.</p>'}</div>`;
+  },
+
+  async settings() {
+    const [d, firms] = await Promise.all([api("/overview"), api("/firms")]);
+    const o = d.owner, ch = d.channels;
+    const linkCard = (key, name, on) => `<div class="channel" id="ch-${key}"><h3>${name}</h3>
+      ${d.links[key] ? `<p><span class="mark ok">Linked</span> <span class="small muted">${esc(d.links[key].address)}, ${ago(d.links[key].since)}</span></p>
+        <div class="actions"><button class="quiet" data-link="${key}">Link a different phone</button><button class="danger" data-unlink="${key}">Unlink</button></div>`
+      : on ? `<p class="small muted">${key === "telegram" ? "Send bills, photos and voice notes from Telegram." : "Send text messages from WhatsApp (test number: text only)."}</p><div><button data-link="${key}">Connect ${name}</button></div>`
+      : `<p class="small muted">${name} is not switched on for this Billbo yet.</p>`}<div class="out"></div></div>`;
+    work.innerHTML = `<div class="head"><div><h1>Business and phone</h1><p>Your details, your accountant, your plan, and the phone you chat from.</p></div></div>
+      <div class="sheet"><h2>Connect your phone</h2><p class="small muted">Tap connect, then open the link on your phone. Billbo links it by itself; there is nothing to type.</p>
+        <div class="connect">${linkCard("telegram", "Telegram", ch.telegram.on)}${linkCard("whatsapp", "WhatsApp", ch.whatsapp.on)}</div></div>
+      <div class="sheet"><h2>Business details</h2><form id="biz" class="form">
+        <label class="f">Your name<input name="name" value="${esc(o.name)}" required></label>
+        <label class="f">Business name<input name="business" value="${esc(o.business)}" required></label>
+        <label class="f">GSTIN<input name="gstin" value="${esc(o.gstin)}" maxlength="15" style="text-transform:uppercase" required></label>
+        <label class="f">Phone<input name="phone" value="${esc(o.phone || "")}"></label>
+        <label class="f">City<input name="city" value="${esc(o.city || "")}"></label>
+        <label class="f">Email<input name="email" type="email" value="${esc(o.email || "")}"></label>
+        <label class="f">Accountant<select name="accountant_id"><option value="">No accountant</option>${firms.map(f => `<option value="${f.id}" ${f.id === o.accountant_id ? "selected" : ""}>${esc(f.name)}${f.city ? ", " + esc(f.city) : ""}</option>`).join("")}</select></label>
+        <label class="f">Language for replies<select name="lang">${[["en", "English"], ["hi", "Hindi"], ["kn", "Kannada"]].map(([k, l]) => `<option value="${k}" ${k === o.lang ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label class="f">Plan<select name="plan"><option value="free" ${o.plan === "free" ? "selected" : ""}>Free</option><option value="plus" ${o.plan === "plus" ? "selected" : ""}>Billbo Plus (demo, no payment)</option></select>
+          <span class="hint">Plus adds ${esc(d.plus_features.join(", "))}.</span></label>
+        <p class="err full" aria-live="polite"></p><div class="full"><button type="submit">Save details</button></div></form></div>`;
+    $("#biz").onsubmit = async e => {
+      e.preventDefault();
+      try { await api("/profile", Object.fromEntries(new FormData(e.target).entries())); $(".err", e.target).textContent = ""; toast("Details saved."); refreshUser(); }
+      catch (err) { $(".err", e.target).textContent = err.message; }
+    };
+    $$("[data-link]").forEach(b => b.onclick = async () => {
+      const key = b.dataset.link, out = $(`#ch-${key} .out`);
+      try {
+        const r = await api("/link", { channel: key });
+        out.innerHTML = `<div class="code" aria-label="Link code">${esc(r.code)}</div><p class="small">${esc(r.how)} The code works for ${r.minutes} minutes.</p>
+          ${r.url ? `<a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">Open ${key === "telegram" ? "Telegram" : "WhatsApp"}</a>` : ""}<p class="small muted waiting">Waiting for your phone…</p>`;
+        const t0 = Date.now(), timer = setInterval(async () => {
+          const l = await api("/links").catch(() => null);
+          if (l && l[key] && l[key].since * 1000 >= t0 - 2000) { clearInterval(timer); toast(`${key === "telegram" ? "Telegram" : "WhatsApp"} linked.`); PAGES.settings(); }
+          if (Date.now() - t0 > r.minutes * 60000 || !document.body.contains(out)) clearInterval(timer);
+        }, 2500);
+      } catch (err) { toast(err.message, true); }
+    });
+    $$("[data-unlink]").forEach(b => b.onclick = () => confirmBox("Unlink this phone?", "Messages from it will no longer reach your business.", "Unlink",
+      async () => { await api("/unlink", { channel: b.dataset.unlink }); toast("Unlinked."); PAGES.settings(); }));
+  },
+};
+
+function docDetail(x) {
+  const p = x.payload || {};
+  if (x.kind === "eway") return `${p.buyer || ""}, ${inr(p.value)}${p.vehicle ? ", vehicle " + p.vehicle : ""}${p.simulated_number ? ", " + p.simulated_number : ""}`;
+  if (x.kind === "notice_pack") return `${p.form || "Notice"}${p.title ? ": " + p.title : ""}${p.reply_by ? ", reply by " + p.reply_by : ""}`;
+  if (x.kind === "supplier_reminder") return `To ${p.supplier || "supplier"}`;
+  return p.text ? String(p.text).slice(0, 80) : "";
+}
+
+function billForm(b, dir) {
+  const edit = !!b;
+  dialogForm({
+    title: edit ? `Edit ${b.invoice}` : "Add a bill", save: edit ? "Save changes" : "Add bill",
+    fields: [
+      { name: "direction", label: "Type", type: "select", options: [["purchase", "Purchase (you bought)"], ["sale", "Sale (you sold)"]], value: edit ? b.direction : dir },
+      { name: "date", label: "Date", type: "date", value: edit ? b.date : new Date().toISOString().slice(0, 10) },
+      { name: "party", label: "Party name", value: edit ? b.party : "", required: true },
+      { name: "party_gstin", label: "Party GSTIN", value: edit ? b.party_gstin : "", required: true, placeholder: "29ABCDE1234F1Z5" },
+      { name: "invoice", label: "Invoice number", value: edit ? b.invoice : "", required: true },
+      { name: "taxable", label: "Taxable value (₹)", type: "number", step: "0.01", value: edit ? b.taxable : "", required: true },
+      { name: "rate", label: "GST rate", type: "select", options: [["", "I'll type the GST amount"], ["0", "0%"], ["5", "5%"], ["12", "12%"], ["18", "18%"], ["28", "28%"]], value: "" },
+      { name: "gst", label: "GST amount (₹)", type: "number", step: "0.01", value: edit ? b.gst : "", hint: "Leave empty if you picked a rate" },
+      { name: "note", label: "Note", full: true, value: edit ? (b.note || "") : "" },
+    ],
+    extra: edit ? `<p class="small muted">Changes are checked again and recorded in the audit trail. <button type="button" class="link" id="voidBtn" style="color:var(--red)">Remove this bill</button></p>` : `<p class="small muted">Billbo checks the GSTIN, the GST rate and duplicates. A bill with a problem goes to your accountant before it counts.</p>`,
+    onSave: async data => {
+      const r = edit ? await api(`/bills/${b.id}`, data) : await api("/bills", data);
+      toast(r.status === "needs_review" ? "Saved. It goes to your accountant before it counts." : edit ? "Changes saved." : "Bill added.");
+      PAGES.bills();
+    },
+  });
+  const v = $("#voidBtn");
+  if (v) v.onclick = () => { $("dialog").close(); confirmBox(`Remove ${b.invoice}?`, "It stops counting in your registers and returns. The audit trail keeps a record.", "Remove bill",
+    async () => { await api(`/bills/${b.id}/void`, {}); toast("Bill removed."); PAGES.bills(); }); };
+}
+
+function partyForm(p) {
+  const edit = !!p;
+  dialogForm({
+    title: edit ? `Edit ${p.name}` : "Add customer or supplier", save: edit ? "Save changes" : "Add",
+    fields: [
+      { name: "kind", label: "Type", type: "select", options: [["customer", "Customer"], ["supplier", "Supplier"]], value: edit ? p.kind : "customer" },
+      { name: "name", label: "Name", value: edit ? p.name : "", required: true },
+      { name: "gstin", label: "GSTIN", value: edit ? p.gstin : "", hint: "Leave empty if not registered" },
+      { name: "alias", label: "Short name in messages", value: edit ? p.alias : "", hint: "e.g. pune" },
+      { name: "city", label: "City", value: edit ? p.city : "" },
+      { name: "phone", label: "Phone", value: edit ? p.phone : "" },
+    ],
+    extra: edit ? `<p class="small"><button type="button" class="link" id="delBtn" style="color:var(--red)">Delete from the list</button></p>` : "",
+    onSave: async data => { await api(edit ? `/parties/${p.id}` : "/parties", data); toast(edit ? "Changes saved." : "Added."); PAGES.parties(); },
+  });
+  const d = $("#delBtn");
+  if (d) d.onclick = () => { $("dialog").close(); confirmBox(`Delete ${p.name}?`, "Bills with this party stay as they are.", "Delete",
+    async () => { await api(`/parties/${p.id}/delete`, {}); toast("Deleted."); PAGES.parties(); }); };
+}
+
+boot().catch(e => { document.body.innerHTML = `<p style="padding:30px">${esc(e.message)} <a href="/">Sign in</a></p>`; });
+</script></body></html>

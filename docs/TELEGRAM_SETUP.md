@@ -9,10 +9,12 @@ About 5 minutes.
 2. Give it a name (e.g. `Billbo Demo`) and a username ending in `bot` (e.g. `billbo_welovefrontshots_bot`).
 3. BotFather replies with a **token** like `123456789:AA...`. Paste it after `TELEGRAM_BOT_TOKEN=` in `prototype/.env`. It is a password: never commit it or post it.
 
-## 2. Link your chat
+## 2. Link your chat (no .env editing)
 1. Double-click `prototype\start_telegram.bat` (or run `python run.py` in `prototype`). The window should say `Telegram: on, polling for messages`.
-2. In Telegram, open your bot and send `hi`. It answers with your **chat id** ("This chat is not linked... Chat id: 123456789").
-3. Put it in `prototype/.env`: `TELEGRAM_CHATS=123456789=1` (1 is Ramesh's demo business; use `=2` for a second phone and Fathima). Billbo reads the change at once.
+2. Open http://127.0.0.1:8000, sign in as the business, and go to **Business and phone**.
+3. Tap **Connect Telegram**, then **Open Telegram** on the phone (or send `/start CODE` to the bot). Billbo answers "Linked!" and the workspace shows the phone as linked within a few seconds.
+
+Each business links its own phone the same way, so many owners can use one bot. The code works once, for 30 minutes. Links survive a demo reset. `TELEGRAM_CHATS` in `.env` still works as a fixed list.
 
 ## 3. Try it
 - `due`: due dates
@@ -27,7 +29,7 @@ Open http://127.0.0.1:8000/chat with the same owner selected: the conversation s
 - If the window says "could not reach Telegram", the network is blocking api.telegram.org. Use a phone hotspot.
 
 ## How it is kept safe
-- Only chats listed in `TELEGRAM_CHATS` are served. Any other chat gets one note with its chat id and nothing else.
+- Only chats linked from the workspace (or listed in `TELEGRAM_CHATS`) are served. Any other chat gets one note on how to connect, and nothing else.
 - Each message is handled once, even if Telegram sends it again.
 - The bot token never appears in the audit log or in `/api/ai`.
 - Billbo only replies to the owner who wrote. Supplier reminders stay drafts. Nothing is filed.

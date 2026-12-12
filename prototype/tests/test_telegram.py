@@ -115,7 +115,8 @@ class TelegramTests(unittest.TestCase):
         self.tg.push(chat=STRANGER_CHAT, text="due again")
         self.poll()
         self.assertEqual(len(self.tg.sent), 1)
-        self.assertIn(f"Chat id: {STRANGER_CHAT}", self.tg.sent[0][1])
+        self.assertIn(f"chat id {STRANGER_CHAT}", self.tg.sent[0][1])
+        self.assertIn("Connect Telegram", self.tg.sent[0][1])
         self.assertNotIn("GSTR", self.tg.sent[0][1])
         self.assertEqual(db.rows("SELECT * FROM messages WHERE text LIKE 'due%'"), [])
 
