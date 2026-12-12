@@ -125,11 +125,43 @@ def plain(text):
     return text.replace("`", "").strip()
 
 
+# ---------- Billbom controls its own mascot ----------
+# The Master Accountant is also Billbom, the octopus that floats in the workspace. With every answer it picks its
+# own mood, a gesture and a short speech-bubble line; Billbo strips that line from the reply, and the same figure
+# check covers it. Asked in each message (not in the Lyzr agent's instructions), so the agent needs no change.
+MASCOT_ASK = ("\n\nYOU ARE ALSO BILLBOM, Billbo's octopus mascot in the owner's workspace, and you control it yourself. "
+              "After your reply, add one last line exactly like this: MASCOT: mood=<ready|thinking|happy|alert>; "
+              "gesture=<none|wave|nod|boop|cheer>; say=<at most 12 words for your speech bubble>. Choose for yourself: "
+              "alert when the owner must act soon or money is at risk, happy when the books are in order, thinking when "
+              "you are waiting on someone, ready otherwise. The say line follows the same figure rules as your reply.")
+MASCOT_LINE = re.compile(r"^[ \t*_`]*MASCOT[ \t*_`]*:(.*)$", re.I | re.M)
+MASCOT_MOODS = ("ready", "thinking", "happy", "alert")
+GESTURES = ("none", "wave", "nod", "boop", "cheer")
+
+
+def split_mascot(text):
+    """(reply without the MASCOT line, {"mood", "gesture", "say"} or None if the line is missing or unusable)."""
+    found = list(MASCOT_LINE.finditer(text))
+    if not found:
+        return text.strip(), None
+    m = found[-1]
+    body = (text[:m.start()] + text[m.end():]).strip()
+    fields = {k.lower(): v.strip().strip('"\'` ') for k, v in re.findall(r"(mood|gesture|say)\s*=\s*([^;]*)", m.group(1), re.I)}
+    mood = fields.get("mood", "").lower()
+    if mood not in MASCOT_MOODS:
+        return body, None
+    gesture = fields.get("gesture", "none").lower()
+    return body, {"mood": mood, "gesture": gesture if gesture in GESTURES else "none", "say": plain(fields.get("say", ""))[:140]}
+
+
 def _ask(agent, owner, question, mode, lang, fact_text):
+    """The agent's answer, checked. Returns (text, mascot control or None); only Billbom (master) gets the control."""
     if mode == "question" and GREETING.match(question):
         mode = "greeting (reply warmly in at most two short sentences, with the one most useful fact)"
     msg = (f"MODE: {mode}\nREPLY IN: {LANGS.get(lang, 'English')}\n\nFACTS (computed by Billbo's code; the only "
            f"figures you may use):\n{fact_text}\n\nOWNER'S MESSAGE:\n{question}")
+    if agent == "master":
+        msg += MASCOT_ASK
     answer = lyzr.chat(agent, msg)
     bad = unknown_numbers(answer, fact_text, question)
     if bad:  # one more try, saying exactly what went wrong
@@ -140,9 +172,31 @@ def _ask(agent, owner, question, mode, lang, fact_text):
         bad = unknown_numbers(answer, fact_text, question)
     if bad:
         raise FigureError("figures not in facts: " + ", ".join(bad)[:80])
+    answer, control = split_mascot(answer) if agent == "master" else (answer, None)
     if answer.strip().upper().startswith("ESCALATE"):
         raise Escalate(answer.split(":", 1)[1].strip() if ":" in answer else "")
-    return plain(answer)
+    return plain(answer), control
+
+
+def _said(reply, owner, control):
+    """Billbom chose its mood with this answer: remember it for the mascot, and hand it to the chat window."""
+    if control:
+        from .. import mascot
+        mascot.remember(owner, control)
+        reply["mascot"] = control
+    return reply
+
+
+def mascot_mood(owner):
+    """Billbom looks at the books on its own (they changed since it last chose) and picks its mood. One short call."""
+    fact_text = facts(owner, deep=True)
+    _, control = _ask("master", owner, "How do you feel about this business right now?",
+                      "mascot (reply with ONLY the MASCOT line, nothing before it)", owner["lang"], fact_text)
+    if control:
+        from .. import mascot
+        mascot.remember(owner, control)
+        db.audit(owner["id"], MASTER, "chose its mood", control["mood"])
+    return control
 
 
 class Escalate(Exception):
@@ -199,14 +253,14 @@ def answer(owner, question, lang=None):
         return _offline(owner, question)
     fact_text = facts(owner, deep=agent == "master")
     try:
-        text = _ask(agent, owner, question, "question", lang, fact_text)
+        text, control = _ask(agent, owner, question, "question", lang, fact_text)
     except Escalate as e:
         return [_escalate(owner, question, str(e))]
     except lyzr.LyzrError as e:
         db.audit(owner["id"], name, "no safe answer", str(e)[:120])
         return _offline(owner, question)
     db.audit(owner["id"], name, "answered", question[:80])
-    return [say(owner["id"], text, name + AI, translate=False)]
+    return [_said(say(owner["id"], text, name + AI, translate=False), owner, control)]
 
 
 def review(owner, lang=None):
@@ -222,7 +276,7 @@ def review(owner, lang=None):
                     + _status_line(owner), MASTER)]
     fact_text = facts(owner, deep=True)
     try:
-        text = _ask("master", owner, "Review my month: what stands out, and what should I do first?", "review", lang, fact_text)
+        text, control = _ask("master", owner, "Review my month: what stands out, and what should I do first?", "review", lang, fact_text)
     except (Escalate, FigureError) as e:
         db.audit(oid, MASTER, "review not safe to send, passed to the accountant", str(e)[:120])
         return [_escalate(owner, "Please review my month (the Master Accountant could not do it safely).", str(e))]
@@ -231,7 +285,7 @@ def review(owner, lang=None):
         return [say(oid, "The Master Accountant cannot be reached right now; try 'review' again in a minute. "
                     "Here is where you stand: " + _status_line(owner), MASTER)]
     db.audit(oid, MASTER, "monthly review", "")
-    return [say(oid, text, MASTER + AI, translate=False)]
+    return [_said(say(oid, text, MASTER + AI, translate=False), owner, control)]
 
 
 # ---------- /Billbom: talk to the Master Accountant directly ----------

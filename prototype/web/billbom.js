@@ -3,8 +3,10 @@
 // Billbom is one living octopus (web/octopus.js, Ishan's single-rig design, 13 Dec). Two behaviours: resting
 // while idle, when it only shows the mood of the books (calmer, half-lidded, slower), and awake while active:
 // chatting in its window, or working on a message from the main chat (full motion, eyes follow the pointer).
-// Four moods glide into each other: ready (teal), thinking (indigo), happy (emerald), alert (coral). The mood comes from
-// GET /api/v2/billbom (computed from the owner's own figures, no AI). Tapping Billbom opens its chat window,
+// Four moods glide into each other: ready (teal), thinking (indigo), happy (emerald), alert (coral).
+// Billbom controls itself: with every answer the Master Accountant agent picks its own mood, a gesture and its
+// speech-bubble line, and when the books change it looks at them again on its own (GET /api/v2/billbom says
+// by: "billbom"). Until it has chosen, or without the AI, the mood is computed from the figures. Tapping Billbom opens its chat window,
 // the same as typing "/Billbom <question>" in Telegram, WhatsApp or the chat page.
 const Billbom = (() => {
   const MOODS = { ready: "Ready", thinking: "Waiting on something", happy: "All clear", alert: "Needs you" };
@@ -14,7 +16,7 @@ const Billbom = (() => {
   let el, btn, oct, say, win, info = { mood: "ready", line: "", points: [], ultra: false, messages: [] };
   let look = { ver: "", mood: "" }, open = false, working = 0, flash = null, flashTimer = 0;
   let pos = { x: -1, y: -1 }, parked = 0, wanderTimer = 0, moodTimer = 0, chatTimer = 0, last = 0, busy = false;
-  let opts = {}, near = 0;
+  let opts = {}, near = 0, lastChoice = -1;
 
   const calm = () => reduceMotion();
   const mobile = () => innerWidth <= 900;
@@ -139,7 +141,7 @@ const Billbom = (() => {
   // ---------- the speech bubble: Billbom's mood, for a quick look ----------
   function sayText() {
     const more = (info.points || []).slice(1, 4);
-    say.innerHTML = `<b>${esc(MOODS[info.mood])}</b><span>${esc(info.line)}</span>
+    say.innerHTML = `<b>${esc(info.by === "billbom" ? "Billbom" : MOODS[info.mood])}</b><span>${esc(info.line)}</span>
       ${more.length ? `<ul>${more.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
       <em>${info.ultra ? "Tap me to talk it through." : "Tap me: I am the Master Accountant in Billbo Ultra."}</em>`;
   }
@@ -157,7 +159,14 @@ const Billbom = (() => {
       const changed = d.mood !== info.mood || d.line !== info.line;
       Object.assign(info, d, { messages: info.messages });
       render(); sayText();
-      if (changed && d.mood === "alert" && !open && !el.classList.contains("peek") && Date.now() > busyUntil) {  // once per line per visit, never over your work
+      let spoke = false;
+      if (d.by === "billbom" && d.since !== lastChoice) {  // Billbom chose something new for itself
+        const first = lastChoice === -1; lastChoice = d.since;
+        if (!first && !open) { spoke = true; oct.gesture(d.gesture); if (!el.classList.contains("peek") && Date.now() > busyUntil) showSay(4500); }
+      }
+      if (lastChoice === -1) lastChoice = d.since || 0;
+      if (d.asking) setTimeout(refresh, 15000);  // Billbom is looking at the books right now: check back soon
+      if (!spoke && changed && d.mood === "alert" && !open && !el.classList.contains("peek") && Date.now() > busyUntil) {  // once per line per visit, never over your work
         let seen = ""; try { seen = sessionStorage.getItem("billbom_said") || ""; } catch (e) {}
         if (seen !== d.line) { try { sessionStorage.setItem("billbom_said", d.line); } catch (e) {} showSay(4500); }
       }
@@ -223,7 +232,9 @@ const Billbom = (() => {
     catch (e) { st.textContent = e.message; }
     finally { clearInterval(t); working = Math.max(0, working - 1); await pull(); const ty = $(".typing", box); if (ty) ty.remove(); }
     const passed = replies.some(r => /passed your question|cannot be reached|needs Billbo's AI/i.test(r.text));
-    flashMood(!replies.length || passed ? "alert" : "happy", passed ? 5000 : 3500);
+    const own = replies.map(r => r.mascot).filter(Boolean).pop();  // Billbom chose its own mood and gesture
+    if (own) { flashMood(own.mood, 6000); setTimeout(() => oct.gesture(own.gesture), 250); }
+    else flashMood(!replies.length || passed ? "alert" : "happy", passed ? 5000 : 3500);
     $("input", $(".bb-chatbox", win)).focus();
     document.dispatchEvent(new CustomEvent("billbo:changed"));
   }

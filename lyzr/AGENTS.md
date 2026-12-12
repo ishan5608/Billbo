@@ -349,7 +349,7 @@ Key `"master"` (or `LYZR_AGENT_MASTER_ID`). No tools, no knowledge base.
 
 Used for owners on Billbo Ultra (₹399 a month, target; rule card `PRICE-ULTRA`) in place of the Assistant,
 with deeper FACTS (supplier scorecard, parties by business, up to 30 bills), and for the monthly review
-(`review` or `/Billbom review` in any chat, or "Review my month" in Billbom's chat window). Since 13 Dec the agent is presented to owners as **Billbom**, Billbo's mascot; `/Billbom <question>` in any chat goes straight to this agent. Same figure check,
+(`review` or `/Billbom review` in any chat, or "Review my month" in Billbom's chat window). Since 13 Dec the agent is presented to owners as **Billbom**, Billbo's mascot; `/Billbom <question>` in any chat goes straight to this agent. Billbom also controls its own mascot: every message Billbo sends it ends with an instruction to add one last line, `MASCOT: mood=<ready|thinking|happy|alert>; gesture=<none|wave|nod|boop|cheer>; say=<at most 12 words>`, which Billbo strips and checks for figures (`advisor.split_mascot`). `MODE: mascot` asks for only that line, when the books changed since Billbom last chose. Same figure check,
 escalation and offline fallback as the Assistant.
 
 - **Role:** `Senior chartered-accountant-style advisor for Indian micro businesses on Billbo Ultra`

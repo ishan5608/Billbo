@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, ts REAL, owner_id INTEG
 CREATE TABLE IF NOT EXISTS filings(id INTEGER PRIMARY KEY, owner_id INTEGER, period TEXT,
     return_type TEXT, filed_by TEXT, ts REAL);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS billbom_state(owner_id INTEGER PRIMARY KEY, mood TEXT, gesture TEXT, say TEXT, basis TEXT, ts REAL);
 CREATE TABLE IF NOT EXISTS wa_seen(msg_id TEXT PRIMARY KEY, ts REAL);
 CREATE TABLE IF NOT EXISTS parties(id INTEGER PRIMARY KEY, owner_id INTEGER, kind TEXT, name TEXT, gstin TEXT,
     alias TEXT, phone TEXT, city TEXT, ts REAL);
@@ -51,7 +52,7 @@ COLUMNS = {
 # Tables a demo reset clears. Sessions, channel links, link codes, the WhatsApp seen-list and the
 # 360dialog message counter survive a reset, so nobody has to sign in or link a phone again.
 RESET_TABLES = ("accountants", "owners", "customers", "messages", "bills", "gstr2b", "drafts", "audit",
-                "filings", "meta", "parties")
+                "filings", "meta", "parties", "billbom_state")
 
 
 def conn():

@@ -29,6 +29,8 @@ class FakeLyzrCase(unittest.TestCase):
         self.fake = FakeLyzr()
         lyzr._transport = self.fake
         self._sleep, lyzr.time.sleep = lyzr.time.sleep, (lambda s: None)
+        from billbo import mascot
+        mascot.BACKGROUND, mascot._asked = False, {}  # no agent calls from background threads in tests
         db.reset()
 
     def tearDown(self):
@@ -217,6 +219,57 @@ class BillbomTests(FakeLyzrCase):
         after = out["messages"][-1]["id"]
         self.assertEqual(webapi.route("GET", "/api/v2/billbom", {"thread": "1", "after": str(after)}, {}, tok)[1]["messages"], [])
         self.assertEqual(webapi.route("GET", "/api/v2/billbom", {}, {}, tok)[1]["messages"], [])  # mood only
+
+    def test_billbom_controls_its_own_mascot(self):
+        from billbo import mascot
+        self.fake.handlers.update(master=lambda m: "Chase Goa Switchgear today, then keep the GST aside.\n"
+                                  "MASCOT: mood=alert; gesture=wave; say=Chase Goa Switchgear today")
+        out = orch.handle(ANIL, "text", "/Billbom what first?")
+        self.assertIn("YOU ARE ALSO BILLBOM", self.fake.calls[-1][1])
+        self.assertNotIn("MASCOT", out[0]["text"])  # the owner never sees the control line
+        self.assertEqual(out[0]["mascot"], {"mood": "alert", "gesture": "wave", "say": "Chase Goa Switchgear today"})
+        anil = orch.owner_row(ANIL)
+        now = mascot.state(anil)
+        self.assertEqual((now["by"], now["mood"], now["line"]), ("billbom", "alert", "Chase Goa Switchgear today"))
+        db.run("UPDATE bills SET status='void' WHERE id=(SELECT MAX(id) FROM bills WHERE owner_id=?)", (ANIL,))
+        self.assertEqual(mascot.state(anil)["by"], "rules")  # the books changed: its choice no longer holds
+
+    def test_mascot_line_is_checked_like_the_answer(self):
+        self.fake.handlers.update(master=lambda m: "All in order.\nMASCOT: mood=happy; gesture=cheer; say=You saved 123456 rupees")
+        out = texts(orch.handle(ANIL, "text", "/Billbom how am I doing?"))
+        self.assertIn("passed your question", out)  # a made-up figure in the bubble is caught too
+        self.fake.handlers.update(master=lambda m: "Fine.\nMASCOT: mood=ecstatic; gesture=moonwalk; say=hi")
+        r = orch.handle(ANIL, "text", "/Billbom ok?")[0]
+        self.assertNotIn("mascot", r)  # an unknown mood is ignored; the computed mood stays
+        self.assertEqual(advisor.split_mascot("**MASCOT:** Mood=Ready; gesture=nod; say=\"Here\"")[1],
+                         {"mood": "ready", "gesture": "nod", "say": "Here"})
+
+    def test_escalation_still_wins_over_the_mascot_line(self):
+        self.fake.handlers.update(master=lambda m: "ESCALATE: needs a lawyer\nMASCOT: mood=alert; gesture=none; say=Asking Meera")
+        self.assertIn("passed your question", texts(orch.handle(ANIL, "text", "/Billbom can I sue my supplier?")))
+
+    def test_billbom_checks_the_books_itself(self):
+        from billbo import mascot
+        self.fake.handlers.update(master=lambda m: "MASCOT: mood=thinking; gesture=nod; say=Waiting on Goa Switchgear")
+        anil = orch.owner_row(ANIL)
+        control = advisor.mascot_mood(anil)
+        self.assertEqual(control["mood"], "thinking")
+        self.assertIn("MODE: mascot", self.fake.calls[-1][1])
+        self.assertEqual(mascot.state(anil)["line"], "Waiting on Goa Switchgear")
+        tok = workspace.sign_in("owner", ANIL)
+        self.assertEqual(webapi.route("GET", "/api/v2/billbom", {}, {}, tok)[1]["by"], "billbom")
+        mascot.BACKGROUND = True  # once its choice is stale, one background check, then none for a while
+        db.run("UPDATE billbom_state SET basis='old' WHERE owner_id=?", (ANIL,))
+        self.assertTrue(mascot.maybe_ask(anil, mascot.state(anil)))
+        self.assertFalse(mascot.maybe_ask(anil, mascot.state(anil)))
+        import time
+        for _ in range(50):
+            if mascot.state(anil)["by"] == "billbom":
+                break
+            time.sleep(0.05)
+        self.assertEqual(mascot.state(anil)["by"], "billbom")
+        mascot.BACKGROUND = False
+        self.assertFalse(mascot.maybe_ask(orch.owner_row(RAMESH), mascot.state(orch.owner_row(RAMESH))))  # not on Ultra
 
     def test_mood_follows_the_books(self):
         from billbo import mascot

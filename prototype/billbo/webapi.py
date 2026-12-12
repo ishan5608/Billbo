@@ -232,7 +232,9 @@ def _route(method, path, q, body, token):
             return 200, {"replies": orchestrator.handle(o["id"], "text", text)}, {}
         if p == "/billbom" and method == "GET":  # the floating mascot: its mood, and its chat window's thread
             after = int(q.get("after", 0) or 0)
-            return 200, dict(mascot.mood(o), ultra=plans.is_ultra(o), price=rules.value("PRICE-ULTRA"),
+            now = mascot.state(o)
+            asking = mascot.maybe_ask(o, now)  # Billbom checks the books itself when they changed
+            return 200, dict(now, asking=asking, ultra=plans.is_ultra(o), price=rules.value("PRICE-ULTRA"),
                              features=plans.ULTRA_FEATURES, ai=lyzr.enabled() and lyzr.has_agent("master"), name=o["name"],
                              messages=db.rows("SELECT * FROM messages WHERE owner_id=? AND kind='billbom' AND id>? "
                                               "ORDER BY id", (o["id"], after)) if q.get("thread") else []), {}

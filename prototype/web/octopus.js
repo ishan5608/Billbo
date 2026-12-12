@@ -10,7 +10,7 @@
 // Under "reduce motion" it draws one still frame per change and never animates.
 //
 //   const o = BillbomOctopus.create(hostElement, { mood: "ready", active: false });
-//   o.setMood("alert"); o.setActive(true); o.boop(); o.swim(dx, 2600); o.destroy();
+//   o.setMood("alert"); o.setActive(true); o.boop(); o.gesture("wave"); o.swim(dx, 2600); o.destroy();
 const BillbomOctopus = (() => {
   const NS = "http://www.w3.org/2000/svg";
 
@@ -321,6 +321,13 @@ const BillbomOctopus = (() => {
         S.scaleX.vel += 2.6; S.scaleY.vel -= 2.4; S.headY.vel += 95;
         S.arms.forEach((a, i) => { a.tx.vel += ARM_CONFIG[i].side * 130; a.ty.vel -= 75; });
         blinking = true; blinkP = 0;
+      },
+      gesture(name) {  // Billbom picks these itself with each answer: wave, nod, boop, cheer
+        if (still() || !name || name === "none") return;
+        if (name === "boop") return this.boop();
+        if (name === "nod") { S.headY.vel += 90; S.headTilt.vel += 25; setTimeout(() => { S.headY.vel -= 70; }, 260); return; }
+        if (name === "wave") { const a = S.arms[7]; [0, 380, 760].forEach(t => setTimeout(() => { a.ty.vel -= 240; a.tx.vel += 90; }, t)); return; }
+        if (name === "cheer") { S.headY.vel -= 70; [0, 3, 4, 7].forEach(i => { S.arms[i].ty.vel -= 200; S.arms[i].tx.vel += ARM_CONFIG[i].side * 60; }); }
       },
       swim(dx, ms = 2600) {  // gliding across the page: lean in, arms trail behind
         if (still() || !dx) return;
