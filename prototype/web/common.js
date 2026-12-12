@@ -16,7 +16,7 @@ function topbar(active) {
   btn.onclick = () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
-    try { localStorage.setItem("billbo_theme", next); } catch (e) {}
+    try { localStorage.setItem("billbo_theme_v2", next); } catch (e) {}
     label();
   };
   label();

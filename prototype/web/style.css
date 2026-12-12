@@ -1,13 +1,13 @@
-:root { --bg:#FBFCFC; --card:#FFFFFF; --ink:#0F3D3E; --sand:#E7EFEB; --line:#D3E1DC; --green:#14746F; --amber:#8EB69B;
-  --on-amber:#0F3D3E; --on-green:#FFFFFF; --muted:#5B7473; --red:#B3402E; --field:#FFFFFF;
-  --ok-bg:#E0EFEB; --ok-text:#0F5C58; --warn-bg:#F8DDD6; --warn-text:#B3402E;
-  --header:#0F3D3E; --header-text:#FBFCFC; --header-hover:#175153; --header-muted:#9DBAB1;
-  --phone:#0F3D3E; --phone-text:#FBFCFC; --msgs:#123F40; --bubble:#FBFCFC; --bubble-text:#0F3D3E; color-scheme:light; }
-:root[data-theme="dark"] { --bg:#0B2122; --card:#0F2B2C; --ink:#E6F0EC; --sand:#143536; --line:#214546; --green:#4DB3A8;
-  --on-green:#062122; --muted:#8FAAA2; --red:#F08A7A; --field:#0C2526;
-  --ok-bg:#123D3C; --ok-text:#A8DCD3; --warn-bg:#4A221B; --warn-text:#F5B5A8;
-  --header:#071819; --header-text:#E6F0EC; --header-hover:#123536; --header-muted:#8FAAA2;
-  --phone:#0F3D3E; --phone-text:#E6F0EC; --msgs:#0B2122; --bubble:#143536; --bubble-text:#E6F0EC; color-scheme:dark; }
+:root, :root[data-theme="dark"] { --bg:#222629; --card:#2A2E31; --ink:#EEF0EF; --sand:#35393C; --line:#474B4F; --green:#86C232; --amber:#86C232;
+  --on-amber:#222629; --on-green:#222629; --muted:#9A9D9F; --red:#F08A7A; --field:#1C1F22;
+  --ok-bg:#33401F; --ok-text:#B5DC7E; --warn-bg:#472823; --warn-text:#F5B5A8;
+  --header:#1B1E21; --header-text:#EEF0EF; --header-hover:#2F3337; --header-muted:#9A9D9F;
+  --phone:#1B1E21; --phone-text:#EEF0EF; --msgs:#222629; --bubble:#33373B; --bubble-text:#EEF0EF; color-scheme:dark; }
+:root[data-theme="light"] { --bg:#F3F4F4; --card:#FFFFFF; --ink:#222629; --sand:#EBECED; --line:#D9DBDC; --green:#55792A; --amber:#86C232;
+  --on-amber:#222629; --on-green:#FFFFFF; --muted:#6B6E70; --red:#B3402E; --field:#FFFFFF;
+  --ok-bg:#E6F1D6; --ok-text:#3F5A1F; --warn-bg:#F8DDD6; --warn-text:#B3402E;
+  --header:#222629; --header-text:#EEF0EF; --header-hover:#33373B; --header-muted:#A3A6A8;
+  --phone:#222629; --phone-text:#EEF0EF; --msgs:#2A2E31; --bubble:#F3F4F4; --bubble-text:#222629; color-scheme:light; }
 * { box-sizing: border-box; }
 html, body { margin:0; height:100%; }
 a.card:hover { border-color:var(--green); }

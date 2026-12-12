@@ -1,7 +1,7 @@
 // Billbo workspace: shared helpers, the page shell and the chat. Plain JavaScript, no libraries.
 (function () {
-  let t; try { t = localStorage.getItem("billbo_theme"); } catch (e) {}
-  if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  let t; try { t = localStorage.getItem("billbo_theme_v2"); } catch (e) {}
+  if (t !== "light") t = "dark";  // dark is Billbo's default look
   document.documentElement.dataset.theme = t;
 })();
 
@@ -36,7 +36,7 @@ function toast(msg, bad) {
 function toggleTheme() {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = next;
-  try { localStorage.setItem("billbo_theme", next); } catch (e) {}
+  try { localStorage.setItem("billbo_theme_v2", next); } catch (e) {}
   const b = $("#themeBtn"); if (b) b.textContent = next === "dark" ? "Light theme" : "Dark theme";
 }
 

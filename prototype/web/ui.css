@@ -1,23 +1,23 @@
-/* Billbo workspace. Palette: Ledger green (team decision). Figures in Bahnschrift (built into Windows),
-   tabular so columns of rupees line up like an account book. */
-:root {
-  /* Billbo palette (team decision, 12 Dec 2026): #FBFCFC paper, #0F3D3E deep teal, #14746F teal, #8EB69B sage.
-     Amber and red are kept only for warnings and risk. */
-  --paper:#FBFCFC; --sheet:#FFFFFF; --ink:#0F3D3E; --ink-2:#365858; --muted:#5B7473; --rule:#D3E1DC; --rule-2:#E7EFEB;
-  --green:#14746F; --green-ink:#FFFFFF; --green-soft:#E0EFEB; --sage:#8EB69B; --sage-ink:#0F3D3E; --sage-soft:#E5EFE8;
-  --amber:#E2A33B; --amber-ink:#3D2B00; --amber-soft:#FBEFD5;
-  --red:#B3402E; --red-soft:#F8DDD6; --field:#FFFFFF; --side:#0F3D3E; --side-ink:#E8F1EE; --side-muted:#9DBAB1;
-  --side-on:#175153; --bubble-me:#14746F; --bubble-me-ink:#FFFFFF; --bubble:#FFFFFF; --bubble-acc:#E5EFE8;
+/* Billbo workspace. Figures in Bahnschrift (built into Windows), tabular so columns of rupees line up
+   like an account book.
+   Palette (Ishan, 12 Dec 2026): #222629 charcoal, #474B4F graphite, #6B6E70 slate, #86C232 lime, #61892F moss.
+   Dark is the default; the light theme is derived from the same five colours. Amber and red only for risk. */
+:root, :root[data-theme="dark"] {
+  --paper:#222629; --sheet:#2A2E31; --ink:#EEF0EF; --ink-2:#C9CBCC; --muted:#9A9D9F; --rule:#474B4F; --rule-2:#35393C;
+  --green:#86C232; --green-ink:#222629; --green-soft:#33401F; --sage:#86C232; --sage-ink:#222629; --moss:#61892F;
+  --amber:#F2B441; --amber-ink:#2A1D00; --amber-soft:#3D3320;
+  --red:#F08A7A; --red-soft:#472823; --field:#1C1F22; --side:#1B1E21; --side-ink:#EEF0EF; --side-muted:#9A9D9F;
+  --side-on:#2F3337; --bubble-me:#86C232; --bubble-me-ink:#222629; --bubble:#33373B; --bubble-acc:#2F3A24;
   --num:"Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
   --body:"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-  --r-lg:14px; --r-md:10px; --r-sm:6px; color-scheme:light;
+  --r-lg:14px; --r-md:10px; --r-sm:6px; color-scheme:dark;
 }
-:root[data-theme="dark"] {
-  --paper:#0B2122; --sheet:#0F2B2C; --ink:#E6F0EC; --ink-2:#C0D3CC; --muted:#8FAAA2; --rule:#214546; --rule-2:#183738;
-  --green:#4DB3A8; --green-ink:#062122; --green-soft:#123D3C; --sage:#8EB69B; --sage-ink:#0B2122; --sage-soft:#1C3A2D;
-  --amber:#F2B441; --amber-ink:#2A1D00; --amber-soft:#3A2E12;
-  --red:#F08A7A; --red-soft:#43211B; --field:#0C2526; --side:#071819; --side-ink:#E3EEEA; --side-muted:#8FAAA2;
-  --side-on:#123536; --bubble-me:#14746F; --bubble-me-ink:#F2FFFC; --bubble:#143536; --bubble-acc:#1C3A2D; color-scheme:dark;
+:root[data-theme="light"] {
+  --paper:#F3F4F4; --sheet:#FFFFFF; --ink:#222629; --ink-2:#474B4F; --muted:#6B6E70; --rule:#D9DBDC; --rule-2:#EBECED;
+  --green:#55792A; --green-ink:#FFFFFF; --green-soft:#E6F1D6; --sage:#86C232; --sage-ink:#222629; --moss:#61892F;
+  --amber:#C98A1E; --amber-ink:#3D2B00; --amber-soft:#FBEFD5;
+  --red:#B3402E; --red-soft:#F8DDD6; --field:#FFFFFF; --side:#222629; --side-ink:#EEF0EF; --side-muted:#A3A6A8;
+  --side-on:#33373B; --bubble-me:#86C232; --bubble-me-ink:#222629; --bubble:#FFFFFF; --bubble-acc:#EAF3DD; color-scheme:light;
 }
 * { box-sizing:border-box; }
 html, body { margin:0; height:100%; }
@@ -98,8 +98,8 @@ tr.void td { color:var(--muted); text-decoration:line-through; }
 .mark::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--muted); }
 .mark.ok::before { background:var(--green); } .mark.warn::before { background:var(--amber); } .mark.bad::before { background:var(--red); }
 .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:9px; background:var(--rule-2); color:var(--ink-2); }
-.tag.plus { background:var(--sage); color:var(--sage-ink); font-weight:600; }
-.tag.ultra { background:var(--side); color:var(--sage); font-weight:600; }
+.tag.plus { background:transparent; color:var(--green); box-shadow:inset 0 0 0 1px var(--green); font-weight:600; }
+.tag.ultra { background:var(--sage); color:var(--sage-ink); font-weight:600; }
 .kv { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; font-size:14px; }
 .kv dt { color:var(--muted); } .kv dd { margin:0; }
 .rows > div { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--rule-2); }
