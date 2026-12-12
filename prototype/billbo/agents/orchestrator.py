@@ -6,10 +6,10 @@ import re
 from .. import db, lyzr, media, plans
 from ..i18n import t
 from ..util import find_amount, find_vehicle, inr, route_for
-from . import dispatch, intake, itc_guard, ledger, notice, returns
+from . import advisor, dispatch, intake, itc_guard, ledger, notice, returns
 
 AGENT = "Orchestrator"
-HELP = ("You can send me: a bill photo, a notice photo, or a voice note. Or type: 'credit' (is my input "
+HELP = ("You can send me: a bill photo, a notice photo, or a voice note, or ask me anything about your GST. Or type: 'credit' (is my input "
         "credit safe), 'suppliers' (scorecard), 'due' (due dates), 'summary' (what am I signing), "
         "'hindi' / 'kannada' / 'english', 'plan', 'upgrade'.")
 
@@ -272,6 +272,10 @@ def _on_text(owner, text):
         if low.strip() == word:
             db.run("UPDATE owners SET lang=? WHERE id=?", (lang, oid))
             return [say(oid, reply + " (Only my most common replies are translated in this prototype.)")]
+    if "upgrade" in low and "ultra" in low:
+        plans.set_plan(oid, "ultra")
+        return [say(oid, "Billbo Ultra is on (demo, no payment taken). You now get " + "; ".join(plans.ULTRA_FEATURES)
+                    + ". Type 'review' any time for the Master Accountant's review of your month.", "Plans")]
     if "upgrade" in low:
         plans.set_plan(oid, "plus")
         return [say(oid, "Billbo Plus is on (demo, no payment taken). You now get " +
@@ -280,8 +284,13 @@ def _on_text(owner, text):
         plans.set_plan(oid, "free")
         return [say(oid, "You are back on the Free plan: bill capture, registers and due-date reminders.", "Plans")]
     if low.strip() == "plan":
-        return [say(oid, "You are on " + ("Billbo Plus." if plans.is_plus(owner) else "the Free plan. ") +
-                    ("" if plans.is_plus(owner) else plans.upsell_line()), "Plans")]
+        line = {"ultra": "Billbo Ultra, with the Master Accountant. Type 'review' for your monthly review.",
+                "plus": "Billbo Plus. " + plans.ultra_line()}.get(owner["plan"], "the Free plan. " + plans.upsell_line())
+        return [say(oid, "You are on " + line, "Plans")]
+    if advisor.REVIEW.match(text):
+        return advisor.review(owner)
+    if low.strip(" ./?!") in ("help", "menu", "commands"):
+        return [say(oid, HELP)]
     parsed = intake.parse_text(text)
     if parsed:
         return _post_bill(owner, parsed)
@@ -305,7 +314,7 @@ def _on_text(owner, text):
         return [say(oid, returns.deadline_text(), returns.AGENT)]
     if re.search(r"sign|summary|return", low):
         return [_summary(owner)]
-    return [say(oid, HELP)]
+    return advisor.answer(owner, text)  # anything else: a real answer, not a menu
 
 
 def _summary(owner):
@@ -327,7 +336,8 @@ def _route(owner, text):
     out = {"intent": str(r.get("intent", "")).strip().lower(), "amount": lyzr.to_int(e.get("amount")),
            "buyer": str(e["buyer"])[:60] if e.get("buyer") else None,
            "buyer_state": str(e.get("buyer_state") or "").lower() or None,
-           "vehicle": find_vehicle(str(e.get("vehicle") or "")), "language": str(e.get("language") or "")}
+           "vehicle": find_vehicle(str(e.get("vehicle") or "")), "language": str(e.get("language") or ""),
+           "reply_language": str(r.get("reply_language") or "")}
     db.audit(owner["id"], "Router", f"intent {out['intent']}", text[:80])
     return out
 
@@ -367,8 +377,9 @@ def _on_text_ai(owner, text):
     if intent == "language" and r["language"] in ("en", "hi", "kn"):
         return _on_text(owner, {"en": "english", "hi": "hindi", "kn": "kannada"}[r["language"]])
     if intent in ("plan", "upgrade", "downgrade"):
-        return _on_text(owner, intent)
-    return None
+        return _on_text(owner, text if "ultra" in text.lower() else intent)
+    # Greetings, questions, advice, anything else: the Assistant (or, on Billbo Ultra, the Master Accountant).
+    return advisor.answer(owner, text, r["reply_language"])
 
 
 def _on_ai_bill(owner, text, direction=None):

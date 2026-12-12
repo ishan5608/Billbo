@@ -1,0 +1,133 @@
+"""Billbo answers every message: the Assistant (all plans) and the Master Accountant (Billbo Ultra).
+Fake Lyzr only. Run from the prototype folder: python -m unittest discover -s tests"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+os.environ.setdefault("BILLBO_DB", os.path.join(tempfile.mkdtemp(), "test.db"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from billbo import db, lyzr, plans, rules, webapi, workspace  # noqa: E402
+from billbo.agents import advisor, orchestrator as orch, returns  # noqa: E402
+from billbo.util import inr  # noqa: E402
+from test_lyzr import FakeLyzr, route, texts  # noqa: E402
+
+RAMESH, FATHIMA, ANIL = 1, 2, 4
+
+
+class AdvisorTests(unittest.TestCase):
+    def setUp(self):
+        keys = ("BILLBO_AI", "LYZR_API_KEY", "LYZR_AGENT_ASSISTANT_ID", "LYZR_AGENT_MASTER_ID")
+        self._env = {k: os.environ.get(k) for k in keys}
+        os.environ.update({"BILLBO_AI": "on", "LYZR_API_KEY": "test-key",
+                           "LYZR_AGENT_ASSISTANT_ID": "fake-assistant", "LYZR_AGENT_MASTER_ID": "fake-master"})
+        self._env_file, lyzr.ENV_FILE = lyzr.ENV_FILE, Path(tempfile.mkdtemp()) / "none.env"
+        self.fake = FakeLyzr()
+        lyzr._transport = self.fake
+        self._sleep, lyzr.time.sleep = lyzr.time.sleep, (lambda s: None)
+        db.reset()
+
+    def tearDown(self):
+        lyzr.ENV_FILE = self._env_file
+        lyzr._transport, lyzr.time.sleep = lyzr._http_post, self._sleep
+        for k, v in self._env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def test_ultra_is_a_priced_plan(self):
+        self.assertEqual(rules.value("PRICE-ULTRA"), 399)
+        anil = orch.owner_row(ANIL)
+        self.assertTrue(plans.is_ultra(anil) and plans.is_plus(anil))  # Ultra includes Plus
+        b = plans.billing(2)
+        self.assertEqual(b["ultra_clients"], 1)
+        self.assertEqual(b["total"], b["clients"] * 99 + b["plus_clients"] * 149 + 399)
+
+    def test_a_question_gets_a_real_answer_from_facts(self):
+        s = returns.summary(RAMESH)
+        payable = inr(s["net_payable"])
+        self.fake.handlers.update(router=route("other"),
+                                  assistant=lambda m: f"Ramesh, your draft GST to pay is {payable}. Your accountant files it.")
+        replies = orch.handle(RAMESH, "text", "bhai is mahine kitna GST bharna padega aur kyun?")
+        self.assertIn(payable, texts(replies))
+        self.assertEqual(self.fake.agents_called(), ["router", "assistant"])
+        msg = self.fake.calls[-1][1]
+        self.assertIn("FACTS", msg)
+        self.assertIn(payable, msg)  # the figure comes from code, in the facts
+        self.assertIn("Billbo Assistant", replies[0]["agent"])
+
+    def test_greeting_is_answered_not_a_menu(self):
+        self.fake.handlers.update(router=route("help"), assistant=lambda m: "Namaskara Ramesh! Send me a bill any time.")
+        replies = orch.handle(RAMESH, "text", "hello there")
+        self.assertIn("Namaskara", texts(replies))
+
+    def test_invented_figure_is_retried_then_passed_to_the_accountant(self):
+        self.fake.handlers.update(router=route("other"), assistant=lambda m: "You will save 73,519 rupees this year.")
+        replies = orch.handle(FATHIMA, "text", "how much tax will I save if I switch to composition?")
+        self.assertEqual(self.fake.agents_called().count("assistant"), 2)  # asked once more, then gave up
+        self.assertNotIn("73,519", texts(replies))
+        self.assertIn("passed your question to your accountant", texts(replies))
+        q = db.one("SELECT * FROM drafts WHERE owner_id=? AND kind='question'", (FATHIMA,))
+        self.assertEqual(q["status"], "sent_to_accountant")
+        self.assertIn("composition", json.loads(q["payload"])["question"])
+        # the accountant's reply marks it answered
+        o = db.one("SELECT * FROM owners WHERE id=?", (FATHIMA,))
+        workspace.accountant_note(db.one("SELECT * FROM accountants WHERE id=?", (o["accountant_id"],)), o,
+                                  "Composition does not suit you: you sell to registered buyers.")
+        self.assertEqual(db.one("SELECT status FROM drafts WHERE id=?", (q["id"],))["status"], "answered")
+
+    def test_agent_can_ask_for_a_person(self):
+        self.fake.handlers.update(router=route("other"), assistant=lambda m: "ESCALATE: needs a legal opinion")
+        replies = orch.handle(RAMESH, "text", "can I fight a penalty from 2019 in court?")
+        self.assertIn("passed your question", texts(replies))
+
+    def test_ultra_owner_gets_the_master_accountant(self):
+        self.fake.handlers.update(router=route("other"),
+                                  master=lambda m: "First, chase the supplier holding back your credit. Then sign.")
+        replies = orch.handle(ANIL, "text", "what should I do first this month?")
+        self.assertEqual(self.fake.agents_called(), ["router", "master"])
+        self.assertIn("Master Accountant", replies[0]["agent"])
+        self.assertIn("SUPPLIER SCORECARD", self.fake.calls[-1][1])  # the deeper facts
+
+    def test_review_is_ultra_only(self):
+        self.fake.handlers.update(master=lambda m: "Your month: sales are steady and all credit is safe.")
+        self.assertIn("Billbo Ultra", texts(orch.handle(RAMESH, "text", "review")))
+        self.assertNotIn("master", self.fake.agents_called())
+        self.assertIn("sales are steady", texts(orch.handle(ANIL, "text", "review")))
+        self.assertIn("MODE: review", self.fake.calls[-1][1])
+
+    def test_upgrade_to_ultra_by_chat(self):
+        self.fake.handlers.update(router=route("upgrade"))
+        self.assertIn("Billbo Ultra is on", texts(orch.handle(FATHIMA, "text", "upgrade to ultra")))
+        self.assertEqual(orch.owner_row(FATHIMA)["plan"], "ultra")
+
+    def test_offline_still_answers(self):
+        os.environ["BILLBO_AI"] = "off"
+        hi = texts(orch.handle(RAMESH, "text", "hi"))
+        self.assertIn("GST to pay", hi)
+        out = texts(orch.handle(RAMESH, "text", "can my brother's shop use my GSTIN for his sales?"))
+        self.assertIn("accountant", out)
+        self.assertEqual(self.fake.calls, [])
+
+    def test_master_endpoint(self):
+        self.fake.handlers.update(master=lambda m: "Keep the GST to pay aside now; your accountant files on time.")
+        tok = workspace.sign_in("owner", RAMESH)
+        call = lambda m, body=None: webapi.route(m, "/api/v2/master", {}, body or {}, tok)
+        self.assertFalse(call("GET")[1]["ultra"])
+        self.assertEqual(call("POST")[0], 403)
+        self.assertEqual(webapi.route("POST", "/api/v2/profile", {}, {"plan": "ultra"}, tok)[0], 200)
+        st, out, _ = call("POST")
+        self.assertEqual(st, 200)
+        self.assertIn("Keep the GST", out["replies"][0]["text"])
+        self.assertEqual(len(call("GET")[1]["answers"]), 1)
+        acc = workspace.sign_in("accountant", 1)  # accountants cannot use an owner's Master Accountant
+        self.assertNotEqual(webapi.route("POST", "/api/v2/master", {"owner": RAMESH}, {}, acc)[0], 200)
+
+
+if __name__ == "__main__":
+    unittest.main()

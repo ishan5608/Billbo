@@ -2,7 +2,13 @@
 
 Read this first if you are picking the project up (a teammate, or an AI assistant on any model).
 
-## STATUS (12 Dec 2026, evening): the Billbo workspace
+## STATUS (12 Dec 2026, night): Billbo answers everything; Billbo Ultra and the Master Accountant; new palette
+- **Every message gets a real answer.** Anything the fixed commands and specialist agents do not take (questions, greetings, advice, "kitna GST bharna hai aur kyun?") now goes to a new Lyzr agent, **Billbo Assistant** (Claude Sonnet 5.5), instead of the old help menu. `billbo/agents/advisor.py` builds a FACTS block in code (month summary, credit held back and why, bills waiting, due dates, documents, latest bills, rule values) and the agent may only use figures from it. An answer with any other figure is asked again once, then the question goes to the accountant as a "Question for the accountant" draft (shown on both workspaces; the accountant's next message marks it answered). The agent can also say `ESCALATE:` itself. With AI off, greetings get a status line and real questions go to the accountant, so nothing is left unanswered.
+- **Billbo Ultra (₹399 a month, target; rule card `PRICE-ULTRA`)** includes Plus and adds the **Billbo Master Accountant** agent (Claude Opus 5.5): deeper FACTS (supplier scorecard, parties), judgement and priorities, and a monthly review ("review" in any chat, or the new **Master Accountant** page in the owner workspace). Free and Plus owners see an upsell there. Ultra is a plan choice on sign-up, in Business and phone, in the accountant's "Add a client", and by chat ("upgrade to ultra"). Accountant billing counts Ultra revenue. Anil Electricals (Meera Shetty & Co.) is the seeded Ultra business.
+- **Palette** changed by Ishan (12 Dec): paper `#FBFCFC`, deep teal `#0F3D3E` (text and sidebar), teal `#14746F` (buttons, totals), sage `#8EB69B` (brand, current page, plan tags). Amber and red stay only for warnings and risk. Applies to the workspace (`ui.css`), the classic pages (`style.css`) and the favicon.
+- Agent specs: `lyzr/AGENTS.md` sections 9 and 10. Tests: `tests/test_advisor.py` (10 tests; 117 in all).
+
+## Earlier status (12 Dec 2026, evening): the Billbo workspace
 Billbo is now a multi-user working environment, not a demo page (built 12 Dec for the 14 Dec target). Open http://127.0.0.1:8000 and sign in:
 - **Sign-in:** pick an account or create a business or firm account. It's a local demo, so there are no passwords, but every `/api/v2` call is checked: an owner sees only their own business, and an accountant only their own clients.
 - **Owner workspace (`/app`):** this month's GST as a ledger, chat with Billbo (text, photos and PDFs, voice), bills (add, correct, remove; checked and audited), customers and suppliers (filled automatically from bills), input credit, returns and documents, CSV exports, business details, accountant and plan.
@@ -60,7 +66,7 @@ GitHub: https://github.com/ishan5608/Billbo (public; renamed by Ishan, the local
 | `docs/TELEGRAM_SETUP.md` | Telegram bot setup (the main channel) |
 | `prototype/` | Working prototype (run `python run.py`, open http://127.0.0.1:8000) |
 | `rules/rule_cards.json` | Every limit, due date, GST rate, price and notice explanation |
-| `lyzr/AGENTS.md` | The eight AI agents on Lyzr Agent Studio: IDs, models, exact instructions, test results |
+| `lyzr/AGENTS.md` | The ten AI agents on Lyzr Agent Studio: IDs, models, exact instructions, test results |
 | `prototype/billbo/lyzr.py` | Lyzr client plus the checks every AI answer must pass |
 | `prototype/billbo/whatsapp.py` | Meta WhatsApp Cloud API route, and the message handling every channel shares |
 | `prototype/billbo/dialog360.py` | 360dialog Sandbox route (text only, 25-message budget, secret webhook path) |
@@ -73,10 +79,10 @@ GitHub: https://github.com/ishan5608/Billbo (public; renamed by Ishan, the local
 The claude.ai project "T4B" holds copies of the plan and submission text.
 
 ## Decisions already made (do not change without asking the team)
-- Name Billbo; palette "Ledger green" (cream `#FAF6EE`, ink `#1E2B25`, green `#1F7A5A`, amber `#F2B441`), with a matching dark theme.
-- Business model: Free for owners; Accountant plan at a target of Rs 99 per client per month (main revenue); Billbo Plus for owners at a target of Rs 149 per month. First town: Mangaluru.
+- Name Billbo; palette (Ishan, 12 Dec, replacing "Ledger green"): paper `#FBFCFC`, deep teal `#0F3D3E`, teal `#14746F`, sage `#8EB69B`, with a matching dark theme; amber and red only for warnings and risk.
+- Business model: Free for owners; Accountant plan at a target of Rs 99 per client per month (main revenue); Billbo Plus for owners at a target of Rs 149 per month; Billbo Ultra (Plus and the Master Accountant agent) at a target of Rs 399 per month (Ishan, 12 Dec). First town: Mangaluru.
 - Six agents: Intake, Ledger, ITC Guard, Dispatch, Returns & Deadlines, Notice Helper, plus an orchestrator.
-- AI runs on Lyzr Agent Studio (the team got $100 of Lyzr credits on being shortlisted). Eight Lyzr agents: Router, Intake, Notice Helper, Photo Reader, Supplier Reminder, Returns Explainer, Reply Writer, and a manager Orchestrator. **Anthropic models only** (decided 4 Dec): Claude Sonnet 5.5 for Intake, Router, Notice Helper, Photo Reader and Orchestrator; Claude Haiku 5.5 for Reply Writer, Supplier Reminder and Returns Explainer. The code calls the specialists directly; the manager agent is for demos inside Lyzr Studio.
+- AI runs on Lyzr Agent Studio (the team got $100 of Lyzr credits on being shortlisted). Ten Lyzr agents: Router, Intake, Notice Helper, Photo Reader, Supplier Reminder, Returns Explainer, Reply Writer, Assistant, Master Accountant (Ultra only), and a manager Orchestrator. **Anthropic models only** (decided 4 Dec): Claude Sonnet 5.5 for Intake, Router, Notice Helper, Photo Reader and Orchestrator; Claude Haiku 5.5 for Reply Writer, Supplier Reminder and Returns Explainer; Sonnet 5.5 for the Assistant and Opus 5.5 for the Master Accountant (12 Dec). The code calls the specialists directly; the manager agent is for demos inside Lyzr Studio.
 - Speech-to-text for voice notes: Hugging Face's Whisper model (`small`) running on the laptop with faster-whisper: free, no key, offline after one download (`prototype/setup_voice.bat`). Lyzr's voice agents only handle live calls. Hosted Hugging Face Whisper needs paid credits.
 - WhatsApp tunnel: ngrok free fixed domain (5 Dec), because free localhost.run tunnels dropped every ~10 minutes and Cloudflare quick tunnels hung on the campus network.
 - **Main chat platform: Telegram** (12 Dec). WhatsApp (360dialog Sandbox now; Meta Cloud API once the business is verified) is the second channel. The pitch still says owners live on WhatsApp; Billbo is channel-agnostic and every channel shares the same agents and rules. A web-only demo is always kept on `demo-web`.
@@ -127,6 +133,7 @@ Check both light and dark themes after any change to `prototype/web/`.
 - Git through the desktop bridge: lock files under `.git` cannot be deleted, so move them aside (`stale-*`) after each commit. Pushing: commit locally, make a bundle, push it from the cloud workspace with Ishan's GitHub connection, then `git update-ref refs/remotes/origin/<branch> <sha>` on the laptop. Scan for secrets and run the tests before every push.
 - Native speakers should check the Reply Writer's Hindi and Kannada.
 - Lyzr Responsible AI guardrail policies are not set up; the safety checks live in code.
+- Assistant and Master Accountant: run a few live questions in Hindi and Kannada and a live "review" on Anil Electricals; tune the prompts if answers trip the figure check too often.
 
 ## Next build steps
 1. Record the 3-minute demo video on Telegram (photos and voice), with the web chat and accountant dashboard alongside; WhatsApp via 360dialog as a short text-only extra.

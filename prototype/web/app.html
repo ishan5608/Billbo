@@ -3,17 +3,17 @@
 <script>
 const NAV = [{ id: "home", label: "This month" }, { id: "chat", label: "Chat with Billbo" }, { id: "bills", label: "Bills" },
   { id: "parties", label: "Customers and suppliers" }, { id: "credit", label: "Input credit" }, { id: "returns", label: "Returns and documents" },
-  { id: "settings", label: "Business and phone" }];
+  { id: "master", label: "Master Accountant" }, { id: "settings", label: "Business and phone" }];
 let me = null, work = null, chat = null;
 
 async function boot() {
   me = await api("/me");
   if (me.role !== "owner") { location.href = "/firm"; return; }
-  work = shell({ who: me.user.business, sub: `${me.user.name}${me.user.city ? ", " + me.user.city : ""}. ${me.user.plan === "plus" ? "Billbo Plus" : "Free plan"}`, nav: NAV });
+  work = shell({ who: me.user.business, sub: `${me.user.name}${me.user.city ? ", " + me.user.city : ""}. ${planName(me.user.plan)}`, nav: NAV });
   window.onhashchange = show; show();
 }
 async function refreshUser() { me = await api("/me"); $(".who .n").textContent = me.user.business;
-  $(".who .s").textContent = `${me.user.name}${me.user.city ? ", " + me.user.city : ""}. ${me.user.plan === "plus" ? "Billbo Plus" : "Free plan"}`; }
+  $(".who .s").textContent = `${me.user.name}${me.user.city ? ", " + me.user.city : ""}. ${planName(me.user.plan)}`; }
 
 async function show() {
   const id = (location.hash || "#home").slice(1);
@@ -121,6 +121,43 @@ const PAGES = {
         ${d.drafts.map(x => `<tr><td>${esc(draftLabel(x))}</td><td class="small">${esc(docDetail(x))}</td><td>${draftStatus(x.status)}</td><td class="small muted">${ago(x.ts)}</td></tr>`).join("")}</tbody></table>` : '<p class="muted">None yet. E-way bill drafts, notice packs and supplier reminders appear here.</p>'}</div>`;
   },
 
+  async master() {
+    const m = await api("/master");
+    const head = `<div class="head"><div><h1>Master Accountant</h1><p>An AI accountant that knows your whole month: it reviews your books, tells you what to do first, and answers any GST question about your business. It advises; your accountant still checks and files.</p></div></div>`;
+    if (!m.ultra) {
+      work.innerHTML = head + `<div class="statement" style="max-width:640px"><div class="top"><h2>Part of Billbo Ultra</h2><span class="tag ultra">Ultra</span></div>
+        ${m.features.map(f => `<div class="line"><span>${esc(f[0].toUpperCase() + f.slice(1))}</span><span></span></div>`).join("")}
+        <div class="total"><span><h3>Billbo Ultra</h3><span class="small muted">target price, per month</span></span><span class="amt">${inr(m.price)}</span></div>
+        <div class="note">Demo: switching plans takes no payment. <button id="goUltra">Switch to Billbo Ultra</button></div></div>`;
+      $("#goUltra").onclick = async () => { await api("/profile", { plan: "ultra" }); toast("Billbo Ultra is on."); await refreshUser(); PAGES.master(); };
+      return;
+    }
+    const answer = a => `<article class="advice"><div class="small muted">${esc(a.agent || "Master Accountant")}, ${ago(a.ts)}</div><div class="body">${esc(a.text)}</div></article>`;
+    work.innerHTML = head + `<div class="split"><div>
+        <div class="sheet"><h2>Ask the Master Accountant</h2><form id="ask" class="ask">
+          <textarea name="question" rows="3" placeholder="For example: should I pay Kaveri Traders before they report my invoice? How much cash should I keep for GST this month?" aria-label="Your question"></textarea>
+          <div class="actions"><button type="submit">Ask</button><button type="button" class="quiet" id="review">Review my month</button></div></form>
+          ${m.ai ? "" : '<p class="small muted">Billbo\'s AI is off, so answers come from your figures and open questions go to your accountant.</p>'}</div>
+        <div id="answers">${m.answers.map(answer).join("") || '<div class="sheet"><p class="muted">No advice yet. Start with "Review my month".</p></div>'}</div>
+      </div><div>
+        <div class="sheet"><h2>How it works</h2><div class="rows">
+          <div><span class="small">Every figure comes from your bills, computed by Billbo, not guessed by the AI.</span></div>
+          <div><span class="small">If an answer would use a figure Billbo cannot check, it is not sent: the question goes to your accountant.</span></div>
+          <div><span class="small">It never files anything. Your accountant checks and files.</span></div>
+          <div><span class="small">The same agent answers you on Telegram and WhatsApp. Type "review" there.</span></div></div></div>
+      </div></div>`;
+    const run = async (body, btn) => {
+      btn.disabled = true; const old = btn.textContent; btn.textContent = "Thinking…";
+      try { const r = await api("/master", body); const list = $("#answers");
+        if (list.querySelector(".muted")) list.innerHTML = "";
+        list.insertAdjacentHTML("afterbegin", r.replies.map(x => answer({ agent: x.agent, text: x.text, ts: Date.now() / 1000 })).join(""));
+      } catch (e) { toast(e.message); } finally { btn.disabled = false; btn.textContent = old; }
+    };
+    $("#ask").onsubmit = e => { e.preventDefault(); const q = e.target.question.value.trim(); if (!q) return;
+      run({ question: q }, $("button[type=submit]", e.target)).then(() => { e.target.question.value = ""; }); };
+    $("#review").onclick = e => run({}, e.target);
+  },
+
   async settings() {
     const [d, firms] = await Promise.all([api("/overview"), api("/firms")]);
     const o = d.owner, ch = d.channels;
@@ -141,8 +178,8 @@ const PAGES = {
         <label class="f">Email<input name="email" type="email" value="${esc(o.email || "")}"></label>
         <label class="f">Accountant<select name="accountant_id"><option value="">No accountant</option>${firms.map(f => `<option value="${f.id}" ${f.id === o.accountant_id ? "selected" : ""}>${esc(f.name)}${f.city ? ", " + esc(f.city) : ""}</option>`).join("")}</select></label>
         <label class="f">Language for replies<select name="lang">${[["en", "English"], ["hi", "Hindi"], ["kn", "Kannada"]].map(([k, l]) => `<option value="${k}" ${k === o.lang ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-        <label class="f">Plan<select name="plan"><option value="free" ${o.plan === "free" ? "selected" : ""}>Free</option><option value="plus" ${o.plan === "plus" ? "selected" : ""}>Billbo Plus (demo, no payment)</option></select>
-          <span class="hint">Plus adds ${esc(d.plus_features.join(", "))}.</span></label>
+        <label class="f">Plan<select name="plan">${PLAN_OPTIONS.map(([k, l]) => `<option value="${k}" ${k === o.plan ? "selected" : ""}>${l}</option>`).join("")}</select>
+          <span class="hint">Plus (${inr(d.prices.plus)} a month) adds ${esc(d.plus_features.join(", "))}. Ultra (${inr(d.prices.ultra)} a month) adds the Master Accountant. Demo: no payment.</span></label>
         <p class="err full" aria-live="polite"></p><div class="full"><button type="submit">Save details</button></div></form></div>`;
     $("#biz").onsubmit = async e => {
       e.preventDefault();
@@ -172,6 +209,7 @@ function docDetail(x) {
   if (x.kind === "eway") return `${p.buyer || ""}, ${inr(p.value)}${p.vehicle ? ", vehicle " + p.vehicle : ""}${p.simulated_number ? ", " + p.simulated_number : ""}`;
   if (x.kind === "notice_pack") return `${p.form || "Notice"}${p.title ? ": " + p.title : ""}${p.reply_by ? ", reply by " + p.reply_by : ""}`;
   if (x.kind === "supplier_reminder") return `To ${p.supplier || "supplier"}`;
+  if (x.kind === "question") return p.question || "";
   return p.text ? String(p.text).slice(0, 80) : "";
 }
 

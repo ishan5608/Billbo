@@ -183,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"replies": orchestrator.handle(oid, kind, str(body.get("text", ""))[:4000],
                                                                  body.get("sample_id"))})
             if u.path == "/api/owner":
-                if body.get("plan") in ("free", "plus"):
+                if body.get("plan") in ("free", "plus", "ultra"):
                     plans.set_plan(oid, body["plan"])
                 if body.get("lang") in ("en", "hi", "kn"):
                     db.run("UPDATE owners SET lang=? WHERE id=?", (body["lang"], oid))

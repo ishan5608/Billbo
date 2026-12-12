@@ -87,6 +87,14 @@
       "unit": "INR",
       "source": "Billbo business model, to be tested in field interviews",
       "effective_from": "2026-11-16"
+    },
+    {
+      "id": "PRICE-ULTRA",
+      "title": "Billbo Ultra for owners, per month, with the Master Accountant agent (target price)",
+      "value": 399,
+      "unit": "INR",
+      "source": "Billbo business model (Ishan, 12 Dec 2026), to be tested in field interviews",
+      "effective_from": "2026-12-12"
     }
   ],
   "notices": {

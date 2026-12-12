@@ -41,7 +41,7 @@ const PAGES = {
       <div class="sheet"><h2>Due dates for every client</h2>${dueList(f.deadlines)}</div>`;
     const draw = term => {
       $("#rows").innerHTML = f.clients.filter(c => !term || (c.business + c.name + c.gstin + (c.city || "")).toLowerCase().includes(term)).map(c => `<tr style="cursor:pointer" data-go="${c.id}">
-        <td><a href="#client/${c.id}">${esc(c.business)}</a> ${c.plan === "plus" ? '<span class="tag plus">Plus</span>' : ""}<div class="small muted">${esc(c.name)}${c.city ? ", " + esc(c.city) : ""}. ${esc(c.gstin)}</div></td>
+        <td><a href="#client/${c.id}">${esc(c.business)}</a> ${planTag(c.plan)}<div class="small muted">${esc(c.name)}${c.city ? ", " + esc(c.city) : ""}. ${esc(c.gstin)}</div></td>
         <td class="r">${c.bills}</td><td class="r">${c.review ? `<span class="mark warn">${c.review}</span>` : "0"}</td><td class="r">${c.at_risk ? `<span style="color:var(--red)">${inr(c.at_risk)}</span>` : inr(0)}</td>
         <td class="r">${inr(c.payable)}</td><td>${c.ready ? '<span class="mark ok">Ready to file</span>' : c.bills ? '<span class="mark warn">Checks pending</span>' : '<span class="mark">No bills yet</span>'}${c.notices ? '<div class="small"><span class="mark bad">GST notice</span></div>' : ""}</td>
         <td class="small">${phoneMarks(c.links)}</td><td class="small muted">${c.last_message ? ago(c.last_message) : ""}</td></tr>`).join("") || '<tr><td colspan="8" class="empty">No clients match. Add a client, or ask a business to choose your firm.</td></tr>';
@@ -51,7 +51,7 @@ const PAGES = {
     $("#add").onclick = () => dialogForm({ title: "Add a client", save: "Add client",
       fields: [{ name: "name", label: "Owner's name", required: true }, { name: "business", label: "Business name", required: true },
         { name: "gstin", label: "GSTIN", required: true, placeholder: "29ABCDE1234F1Z5" }, { name: "phone", label: "Phone" }, { name: "city", label: "City" },
-        { name: "plan", label: "Plan", type: "select", options: [["free", "Free"], ["plus", "Billbo Plus"]] }],
+        { name: "plan", label: "Plan", type: "select", options: PLAN_OPTIONS }],
       extra: '<p class="small muted">The client can sign in to their own workspace and connect their phone from Business and phone.</p>',
       onSave: async d => { const o = await api("/clients", d); toast(`${o.business} added.`); location.hash = `client/${o.id}`; } });
     draw("");
@@ -60,7 +60,7 @@ const PAGES = {
   async client(id) {
     const d = await api(`/client?owner_id=${id}`), o = d.owner, s = d.summary;
     work.innerHTML = `<div class="head"><div><p class="small"><a href="#clients">Clients</a></p><h1>${esc(o.business)}</h1>
-      <p>${esc(o.name)}${o.city ? ", " + esc(o.city) : ""}. GSTIN ${esc(o.gstin)}. ${o.plan === "plus" ? "Billbo Plus" : "Free plan"}. Phone: ${phoneMarks(d.links)}</p></div>
+      <p>${esc(o.name)}${o.city ? ", " + esc(o.city) : ""}. GSTIN ${esc(o.gstin)}. ${planName(o.plan)}. Phone: ${phoneMarks(d.links)}</p></div>
       <div class="actions"><a class="btn" href="/api/v2/export/pack.csv?owner_id=${o.id}">Download filing pack</a><a class="btn quiet" href="/portal?owner=${o.id}">File on the mock portal</a></div></div>
       <div class="tabs" role="tablist">${["Overview", "Bills", "Chat", "Credit", "Documents", "Activity"].map((t, i) => `<button role="tab" data-t="${t}" aria-selected="${i === 0}">${t}${t === "Bills" && d.review.length ? ` (${d.review.length} to review)` : ""}</button>`).join("")}</div>
       <div id="pane"></div>`;
@@ -124,6 +124,7 @@ const PAGES = {
       <div class="statement" style="max-width:560px"><div class="top"><h2>Monthly, target prices</h2></div>
         <div class="line"><span>${b.clients} client${b.clients === 1 ? "" : "s"} at ${inr(b.price_accountant)} each</span><span class="amt">${inr(b.accountant_fee)}</span></div>
         <div class="line"><span>${b.plus_clients} on Billbo Plus at ${inr(b.price_plus)} (paid by the owner)</span><span class="amt">${inr(b.plus_revenue)}</span></div>
+        <div class="line"><span>${b.ultra_clients} on Billbo Ultra at ${inr(b.price_ultra)} (paid by the owner)</span><span class="amt">${inr(b.ultra_revenue)}</span></div>
         <div class="total"><h3>Total</h3><span class="amt">${inr(b.total)}</span></div>
         <div class="note">Target prices from the business model; to be confirmed in field interviews.</div></div>`;
   },
@@ -147,6 +148,7 @@ function docDetail(x) {
   if (x.kind === "eway") return `${p.buyer || ""}, ${inr(p.value)}${p.vehicle ? ", vehicle " + p.vehicle : ""}${p.simulated_number ? ", " + p.simulated_number : ""}`;
   if (x.kind === "notice_pack") return `${p.form || "Notice"}${p.title ? ": " + p.title : ""}${p.reply_by ? ", reply by " + p.reply_by : ""}`;
   if (x.kind === "supplier_reminder") return `To ${p.supplier || "supplier"}`;
+  if (x.kind === "question") return p.question || "";
   return p.text ? String(p.text).slice(0, 80) : "";
 }
 

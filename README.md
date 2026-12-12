@@ -44,7 +44,7 @@ Then open http://127.0.0.1:8000 and sign in. It is a multi-user workspace: seven
 
 The old single-page demo with sample bill buttons is still at `/classic/chat` and `/classic/dashboard`.
 
-**What is real:** the six agents, the orchestrator and its routing, the rule engine, credit matching, the Free / Plus plan limits, accountant billing, the audit trail, and (with a key) eight AI agents on Lyzr, all on Anthropic Claude models.
+**What is real:** the six agents, the orchestrator and its routing, the rule engine, credit matching, the Free / Plus / Ultra plans, accountant billing, the audit trail, and (with a key) ten AI agents on Lyzr, all on Anthropic Claude models.
 **Also real, on a phone, with keys in `prototype/.env`:**
 
 | Channel | What works | Setup |
@@ -94,6 +94,7 @@ There is also a smaller command-line demo of just the rule engine: `python demo/
 | Free | Nobody | ₹0 | Bill capture, registers, due dates, safety warnings |
 | Accountant plan | The accountant | ₹99 per client per month | Dashboard, review queue, filing-ready pack |
 | Billbo Plus | The owner | ₹149 per month | Credit alerts and reminders, supplier scorecard, e-way drafts, notice explanations |
+| Billbo Ultra | The owner | ₹399 per month | Everything in Plus, and the Master Accountant agent: monthly review, priorities and advice from the owner's own books |
 
 Prices live in `rules/rule_cards.json` and are targets to test in field interviews.
 

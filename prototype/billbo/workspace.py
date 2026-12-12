@@ -62,7 +62,7 @@ def create_owner(data, accountant_id=None, by="Owner"):
         raise Invalid("A business with this GSTIN already has an account.")
     acc = accountant_id or data.get("accountant_id")
     acc = int(acc) if acc not in (None, "") and db.one("SELECT 1 FROM accountants WHERE id=?", (int(acc),)) else None
-    plan = data.get("plan") if data.get("plan") in ("free", "plus") else "free"
+    plan = data.get("plan") if data.get("plan") in ("free", "plus", "ultra") else "free"
     lang = data.get("lang") if data.get("lang") in ("en", "hi", "kn") else "en"
     oid = db.run("INSERT INTO owners(name,business,gstin,lang,plan,accountant_id,phone,city,email,ts) "
                  "VALUES(?,?,?,?,?,?,?,?,?,?)", (name, business, gstin, lang, plan, acc, _clean(data.get("phone"), 20),
@@ -110,7 +110,7 @@ def update_owner(owner_id, data, by="Owner"):
             fields["accountant_id"] = int(a)
     for k, v in fields.items():
         db.run(f"UPDATE owners SET {k}=? WHERE id=?", (v, owner_id))
-    if data.get("plan") in ("free", "plus") and data["plan"] != o["plan"]:
+    if data.get("plan") in ("free", "plus", "ultra") and data["plan"] != o["plan"]:
         plans.set_plan(owner_id, data["plan"])
     if fields:
         db.audit(owner_id, by, "business details updated", ", ".join(sorted(fields)))
@@ -383,6 +383,8 @@ def accountant_note(acc, owner, text):
     db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
            (owner["id"], "accountant", "text", text, f"{who} ({acc['name']})", db.now()))
     db.audit(owner["id"], "Accountant", "message to client", text[:80])
+    db.run("UPDATE drafts SET status='answered' WHERE owner_id=? AND kind='question' AND status='sent_to_accountant'",
+           (owner["id"],))
     sent = []
     tg = db.one("SELECT address FROM links WHERE owner_id=? AND channel='telegram'", (owner["id"],))
     if tg:

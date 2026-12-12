@@ -17,7 +17,7 @@ async function load() {
     [b.plus_clients, `clients on Billbo Plus (${inr(b.price_plus)} each, paid by them)`], [inr(b.total) + " / month", "Billbo's revenue from this practice"]]
     .map(([n, l]) => `<div class="card"><div class="num">${n}</div><div class="lbl">${l}</div></div>`).join("");
   $("#clients").innerHTML = d.clients.map(c => `<tr class="pick ${c.id === current ? "sel" : ""}" data-id="${c.id}"><td><b>${esc(c.business)}</b><br><span class="muted">${esc(c.name)}</span></td>
-    <td><span class="pill ${c.plan}">${c.plan === "plus" ? "Plus" : "Free"}</span></td><td class="r">${c.bills}</td><td class="r">${c.review || "–"}</td>
+    <td><span class="pill ${c.plan}">${{plus: "Plus", ultra: "Ultra"}[c.plan] || "Free"}</span></td><td class="r">${c.bills}</td><td class="r">${c.review || "–"}</td>
     <td class="r ${c.at_risk ? "risk" : ""}">${c.at_risk ? inr(c.at_risk) : "–"}</td><td class="r">${c.open_items || "–"}</td>
     <td>${c.bills === 0 ? '<span class="pill free">No bills yet</span>' : c.ready ? '<span class="pill ok">Ready to check and file</span>' : '<span class="pill warn">Needs your review</span>'}</td></tr>`).join("");
   document.querySelectorAll("tr.pick").forEach(r => r.onclick = () => { current = Number(r.dataset.id); load(); });

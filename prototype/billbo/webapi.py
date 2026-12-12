@@ -11,7 +11,7 @@ import json
 import re
 
 from . import db, dialog360, lyzr, media, plans, rules, telegram, whatsapp, workspace
-from .agents import itc_guard, ledger, orchestrator, returns
+from .agents import advisor, itc_guard, ledger, orchestrator, returns
 from .workspace import Denied, Invalid
 
 COOKIE = "billbo_session"
@@ -55,7 +55,8 @@ def overview(o):
     return {"owner": o, "firm": _firm(o["accountant_id"]), "summary": s, "credit": rec,
             "counts": {k: int(v or 0) for k, v in counts.items()}, "deadlines": rules.deadlines(),
             "open_items": open_items, "links": workspace.links_of(o["id"]), "channels": channels(),
-            "plus": plans.is_plus(o), "plus_features": plans.PLUS_FEATURES,
+            "plus": plans.is_plus(o), "ultra": plans.is_ultra(o), "plus_features": plans.PLUS_FEATURES,
+            "ultra_features": plans.ULTRA_FEATURES, "prices": {"plus": rules.value("PRICE-PLUS"), "ultra": rules.value("PRICE-ULTRA")},
             "activity": db.rows("SELECT * FROM audit WHERE owner_id=? ORDER BY id DESC LIMIT 8", (o["id"],))}
 
 
@@ -229,6 +230,19 @@ def _route(method, path, q, body, token):
             if not text:
                 raise Invalid("Type a message first.")
             return 200, {"replies": orchestrator.handle(o["id"], "text", text)}, {}
+        if p == "/master" and method == "GET":
+            return 200, {"ultra": plans.is_ultra(o), "price": rules.value("PRICE-ULTRA"), "features": plans.ULTRA_FEATURES,
+                         "ai": lyzr.enabled() and lyzr.has_agent("master"),
+                         "answers": db.rows("SELECT * FROM messages WHERE owner_id=? AND agent LIKE ? ORDER BY id DESC LIMIT 6",
+                                            (o["id"], advisor.MASTER + "%"))}, {}
+        if p == "/master" and method == "POST":
+            if not plans.is_ultra(o):
+                raise Denied("The Master Accountant is part of Billbo Ultra. Switch plans under Business and phone.")
+            question = str(body.get("question", "")).strip()[:2000]
+            if question:
+                db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
+                       (o["id"], "owner", "text", question, None, db.now()))
+            return 200, {"replies": advisor.answer(o, question) if question else advisor.review(o)}, {}
         if p == "/chat/media" and method == "POST":
             try:
                 data = base64.b64decode(str(body.get("data", "")), validate=True)

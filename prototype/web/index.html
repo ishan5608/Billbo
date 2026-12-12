@@ -39,7 +39,7 @@
         <label class="f">City<input name="city"></label>
         <label class="f">Accountant<select name="accountant_id" id="firmPick"></select><span class="hint">They will see your bills and file for you</span></label>
         <label class="f">Language for replies<select name="lang"><option value="en">English</option><option value="hi">Hindi</option><option value="kn">Kannada</option></select></label>
-        <label class="f">Plan<select name="plan"><option value="free">Free</option><option value="plus">Billbo Plus (demo, no payment)</option></select></label>
+        <label class="f">Plan<select name="plan"><option value="free">Free</option><option value="plus">Billbo Plus (demo, no payment)</option><option value="ultra">Billbo Ultra, with the Master Accountant (demo, no payment)</option></select></label>
         <p class="err full" aria-live="polite"></p>
         <div class="full"><button type="submit">Create account and open it</button></div>
       </form>
@@ -71,7 +71,7 @@ async function load() {
   const a = await api("/accounts");
   $("#owners").innerHTML = a.owners.map(o => `<button class="acct" type="button" data-role="owner" data-id="${o.id}">
     <span><span class="n">${esc(o.business)}</span><br><span class="s">${esc(o.name)}${o.city ? ", " + esc(o.city) : ""}${o.firm ? ". Accountant: " + esc(o.firm) : ". No accountant yet"}</span></span>
-    ${o.plan === "plus" ? '<span class="tag plus">Plus</span>' : '<span class="tag">Free</span>'}</button>`).join("") || '<p class="empty">No businesses yet. Create one.</p>';
+    ${planTag(o.plan, '<span class="tag">Free</span>')}</button>`).join("") || '<p class="empty">No businesses yet. Create one.</p>';
   $("#firms").innerHTML = a.accountants.map(f => `<button class="acct" type="button" data-role="accountant" data-id="${f.id}">
     <span><span class="n">${esc(f.name)}</span><br><span class="s">${esc(f.person || "")}${f.city ? ", " + esc(f.city) : ""}</span></span>
     <span class="small muted fig">${f.clients} client${f.clients === 1 ? "" : "s"}</span></button>`).join("");

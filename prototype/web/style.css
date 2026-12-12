@@ -1,13 +1,13 @@
-:root { --bg:#FAF6EE; --card:#FFFDF8; --ink:#1E2B25; --sand:#F1EADB; --line:#E3D9C4; --green:#1F7A5A; --amber:#F2B441;
-  --on-amber:#3D2B00; --on-green:#FFFFFF; --muted:#5E6A62; --red:#B3402E; --field:#FFFFFF;
-  --ok-bg:#D8EFE4; --ok-text:#12563E; --warn-bg:#F8DDD6; --warn-text:#B3402E;
-  --header:#1E2B25; --header-text:#FAF6EE; --header-hover:#31433A; --header-muted:#BFD0C6;
-  --phone:#1E2B25; --phone-text:#FAF6EE; --msgs:#26352E; --bubble:#FAF6EE; --bubble-text:#1E2B25; color-scheme:light; }
-:root[data-theme="dark"] { --bg:#141C18; --card:#1E2B25; --ink:#EDE7DA; --sand:#26352E; --line:#31433A; --green:#4CC38A;
-  --on-green:#0E1F17; --muted:#A3B0A8; --red:#F08A7A; --field:#17211C;
-  --ok-bg:#1D4635; --ok-text:#9FE1CB; --warn-bg:#4A221B; --warn-text:#F5B5A8;
-  --header:#0E1411; --header-text:#EDE7DA; --header-hover:#26352E; --header-muted:#A3B0A8;
-  --phone:#1E2B25; --phone-text:#EDE7DA; --msgs:#141C18; --bubble:#26352E; --bubble-text:#EDE7DA; color-scheme:dark; }
+:root { --bg:#FBFCFC; --card:#FFFFFF; --ink:#0F3D3E; --sand:#E7EFEB; --line:#D3E1DC; --green:#14746F; --amber:#8EB69B;
+  --on-amber:#0F3D3E; --on-green:#FFFFFF; --muted:#5B7473; --red:#B3402E; --field:#FFFFFF;
+  --ok-bg:#E0EFEB; --ok-text:#0F5C58; --warn-bg:#F8DDD6; --warn-text:#B3402E;
+  --header:#0F3D3E; --header-text:#FBFCFC; --header-hover:#175153; --header-muted:#9DBAB1;
+  --phone:#0F3D3E; --phone-text:#FBFCFC; --msgs:#123F40; --bubble:#FBFCFC; --bubble-text:#0F3D3E; color-scheme:light; }
+:root[data-theme="dark"] { --bg:#0B2122; --card:#0F2B2C; --ink:#E6F0EC; --sand:#143536; --line:#214546; --green:#4DB3A8;
+  --on-green:#062122; --muted:#8FAAA2; --red:#F08A7A; --field:#0C2526;
+  --ok-bg:#123D3C; --ok-text:#A8DCD3; --warn-bg:#4A221B; --warn-text:#F5B5A8;
+  --header:#071819; --header-text:#E6F0EC; --header-hover:#123536; --header-muted:#8FAAA2;
+  --phone:#0F3D3E; --phone-text:#E6F0EC; --msgs:#0B2122; --bubble:#143536; --bubble-text:#E6F0EC; color-scheme:dark; }
 * { box-sizing: border-box; }
 html, body { margin:0; height:100%; }
 a.card:hover { border-color:var(--green); }
@@ -65,3 +65,4 @@ textarea { width:100%; box-sizing:border-box; resize:vertical; }
   .g3, .g4, .g2 { grid-template-columns:1fr; } }
 label.btnlike { display:inline-block; background:var(--green); color:var(--on-green); border-radius:10px; padding:4px 10px; font-size:13px; font-weight:600; cursor:pointer; margin-right:6px; }
 label.btnlike:hover { filter:brightness(1.08); }
+.pill.ultra { background:var(--header); color:var(--amber); }

@@ -37,9 +37,9 @@ async function loadOwners() {
   $("#owner").innerHTML = os.map(o => `<option value="${o.id}" ${o.id === owner ? "selected" : ""}>${esc(o.name)} · ${esc(o.business)}</option>`).join("");
 }
 function showOwner(o) {
-  $("#plan").innerHTML = `<span class="pill ${o.plan}">${o.plan === "plus" ? "Billbo Plus" : "Free"}</span>`;
-  $("#toggle").textContent = o.plan === "plus" ? "Switch to Free" : "Upgrade to Plus";
-  $("#toggle").dataset.to = o.plan === "plus" ? "free" : "plus";
+  $("#plan").innerHTML = `<span class="pill ${o.plan}">${{plus: "Billbo Plus", ultra: "Billbo Ultra"}[o.plan] || "Free"}</span>`;
+  $("#toggle").textContent = o.plan !== "free" ? "Switch to Free" : "Upgrade to Plus";
+  $("#toggle").dataset.to = o.plan !== "free" ? "free" : "plus";
   $("#lang").value = o.lang; $("#title").textContent = "Billbo · chat with " + o.name;
 }
 async function poll() {
