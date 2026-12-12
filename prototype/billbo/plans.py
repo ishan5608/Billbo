@@ -5,7 +5,7 @@ from . import db, rules
 PLANS = ("free", "plus", "ultra")
 NAMES = {"free": "Free plan", "plus": "Billbo Plus", "ultra": "Billbo Ultra"}
 PLUS_FEATURES = ("credit alerts", "supplier scorecard", "e-way bill drafts", "notice explanations")
-ULTRA_FEATURES = ("everything in Plus", "the Master Accountant agent: monthly review, advice on credit, cash and "
+ULTRA_FEATURES = ("everything in Plus", "Billbom, the Master Accountant agent: monthly review, advice on credit, cash and "
                   "notices, and answers to any GST question about your business")
 
 
@@ -30,7 +30,7 @@ def upsell_line():
 
 
 def ultra_line():
-    return (f"Billbo Ultra ({rules.value('PRICE-ULTRA')} rupees a month, target price) adds the Master Accountant: "
+    return (f"Billbo Ultra ({rules.value('PRICE-ULTRA')} rupees a month, target price) adds Billbom, the Master Accountant: "
             "a monthly review of your business, advice on credit, cash and notices, and answers to any GST "
             "question. Type 'upgrade to ultra' to switch it on in this demo (no payment).")
 

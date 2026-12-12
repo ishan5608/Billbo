@@ -3,8 +3,10 @@ agents do not:
 
 * Billbo Assistant (every plan): any question about the owner's business, GST or Billbo, a greeting, a
   thank-you. It answers from FACTS that Billbo's code computes for this business (never from memory).
-* Billbo Master Accountant (Billbo Ultra only): the same, with more facts and more judgement: a monthly
-  review, what to do first, which supplier to chase, cash to keep aside, how to prepare for a notice.
+* Billbom, the Master Accountant (Billbo Ultra only; also Billbo's mascot): the same, with more facts and
+  more judgement: a monthly review, what to do first, which supplier to chase, cash to keep aside, how to
+  prepare for a notice. Owners reach Billbom with "/Billbom <question>" on Telegram, WhatsApp or the web
+  chat, or by tapping the floating mascot in the workspace.
 
 The rules that keep Billbo safe still hold:
 * No AI arithmetic on tax. Every figure an agent may use is in FACTS, computed in code. An answer with a
@@ -22,11 +24,11 @@ from ..util import inr
 from . import itc_guard, returns
 
 ASSISTANT = "Billbo Assistant"
-MASTER = "Master Accountant"
+MASTER = "Billbom"  # the Master Accountant, shown as Billbo's mascot
 LANGS = {"en": "English", "hi": "Hindi (Devanagari; simple words, Hinglish is fine)", "kn": "Kannada"}
 GREETING = re.compile(r"^\s*(hi+|hello|hey|namaste|namaskara|good (morning|afternoon|evening)|thanks?( you)?|"
                       r"thank you|ok(ay)?|ठीक है|धन्यवाद|ನಮಸ್ಕಾರ)\W*$", re.I)
-REVIEW = re.compile(r"^\s*(review|monthly review|month review|master|master accountant|ca review|"
+REVIEW = re.compile(r"^\s*(review|monthly review|month review|master|master accountant|ca review|billbom review|"
                     r"review my (month|business))\W*$", re.I)
 
 
@@ -158,7 +160,7 @@ def _escalate(owner, question, why=""):
     firm = db.one("SELECT * FROM accountants WHERE id=?", (owner["accountant_id"],)) if owner["accountant_id"] else None
     db.run("INSERT INTO drafts(owner_id,kind,payload,status,ts) VALUES(?,?,?,?,?)",
            (oid, "question", json.dumps({"question": question[:1000], "why": why[:200]}), "sent_to_accountant", db.now()))
-    db.audit(oid, ASSISTANT, "question passed to the accountant", question[:80])
+    db.audit(oid, MASTER if plans.is_ultra(owner) else ASSISTANT, "question passed to the accountant", question[:80])
     who = (firm["person"] or firm["name"]) if firm else None
     return say(oid, (f"I want to get this right, so I have passed your question to your accountant {who}. Their answer "
                      "will come here." if who else "I want to get this right, so I have noted your question for an "
@@ -230,3 +232,27 @@ def review(owner, lang=None):
                     "Here is where you stand: " + _status_line(owner), MASTER)]
     db.audit(oid, MASTER, "monthly review", "")
     return [say(oid, text, MASTER + AI, translate=False)]
+
+
+# ---------- /Billbom: talk to the Master Accountant directly ----------
+
+BILLBOM = re.compile(r"^\s*/billbom(?:@\w+)?(?![\w])[\s:,.-]*(.*)$", re.I | re.S)
+
+
+def billbom(owner, question):
+    """'/Billbom <question>' from any chat: straight to the Master Accountant, whatever the question is about
+    (credit, due dates, a summary), so the owner gets advice and not a one-word command's figures."""
+    from .orchestrator import HELP, say
+    oid, q = owner["id"], question.strip()
+    if not plans.is_ultra(owner):
+        return [say(oid, "Billbom is Billbo's Master Accountant, part of Billbo Ultra. " + plans.ultra_line()
+                    + " Until then, ask me anything without /Billbom and the Billbo Assistant answers.", "Plans")]
+    if not q or GREETING.match(q):
+        return [say(oid, f"Billbom here, {owner['name']}: your Master Accountant. Where you stand: {_status_line(owner)} "
+                    "Ask me anything after /Billbom, for example '/Billbom should I pay a supplier who has not reported "
+                    "my invoice?', or type '/Billbom review' for a review of your month.", MASTER)]
+    if REVIEW.match(q):
+        return review(owner)
+    if not lyzr.enabled() or not lyzr.has_agent("master"):
+        return _offline(owner, q)
+    return answer(owner, q)

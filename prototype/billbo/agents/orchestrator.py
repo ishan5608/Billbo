@@ -1,5 +1,6 @@
 """Orchestrator: routes every owner message to the right agent, keeps an audit trail, and applies
 the plan (Free or Plus). Nothing here files a return or generates a real e-way bill."""
+import contextvars
 import json
 import re
 
@@ -11,7 +12,9 @@ from . import advisor, dispatch, intake, itc_guard, ledger, notice, returns
 AGENT = "Orchestrator"
 HELP = ("You can send me: a bill photo, a notice photo, or a voice note, or ask me anything about your GST. Or type: 'credit' (is my input "
         "credit safe), 'suppliers' (scorecard), 'due' (due dates), 'summary' (what am I signing), "
-        "'hindi' / 'kannada' / 'english', 'plan', 'upgrade'.")
+        "'hindi' / 'kannada' / 'english', 'plan', 'upgrade'. On Billbo Ultra, start with /Billbom to ask Billbom, "
+        "your Master Accountant: '/Billbom what should I do first this month?'")
+_THREAD = contextvars.ContextVar("thread", default="text")  # "billbom" while answering a /Billbom message
 
 
 def owner_row(owner_id):
@@ -48,7 +51,7 @@ def say(owner_id, text, agent=AGENT, translate=True):
     if translate:
         text, agent = _in_owner_language(owner_id, text, agent)
     db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
-           (owner_id, "billbo", "text", text, agent, db.now()))
+           (owner_id, "billbo", _THREAD.get(), text, agent, db.now()))
     return {"text": text, "agent": agent}
 
 
@@ -59,6 +62,17 @@ def handle(owner_id, kind, text="", sample_id=None, log=True):
     if not owner:
         raise ValueError("unknown owner")
     label = text
+    ask_billbom = advisor.BILLBOM.match(text) if kind in ("text", "voice") else None
+    if ask_billbom:  # the whole exchange is Billbom's thread (the mascot's chat window shows it)
+        token = _THREAD.set("billbom")
+        try:
+            if log:
+                db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
+                       (owner_id, "owner", "billbom", text.strip(), None, db.now()))
+                db.audit(owner_id, AGENT, "received /Billbom", text[:120])
+            return advisor.billbom(owner, ask_billbom.group(1))
+        finally:
+            _THREAD.reset(token)
     if kind == "bill":
         b = intake.read_photo(sample_id)
         label = "Photo: " + (b["label"] if b else "unknown bill")
@@ -275,7 +289,8 @@ def _on_text(owner, text):
     if "upgrade" in low and "ultra" in low:
         plans.set_plan(oid, "ultra")
         return [say(oid, "Billbo Ultra is on (demo, no payment taken). You now get " + "; ".join(plans.ULTRA_FEATURES)
-                    + ". Type 'review' any time for the Master Accountant's review of your month.", "Plans")]
+                    + ". Type '/Billbom' followed by any question to ask Billbom, your Master Accountant, or '/Billbom review' "
+                    "for a review of your month.", "Plans")]
     if "upgrade" in low:
         plans.set_plan(oid, "plus")
         return [say(oid, "Billbo Plus is on (demo, no payment taken). You now get " +
@@ -284,7 +299,7 @@ def _on_text(owner, text):
         plans.set_plan(oid, "free")
         return [say(oid, "You are back on the Free plan: bill capture, registers and due-date reminders.", "Plans")]
     if low.strip() == "plan":
-        line = {"ultra": "Billbo Ultra, with the Master Accountant. Type 'review' for your monthly review.",
+        line = {"ultra": "Billbo Ultra, with Billbom, your Master Accountant. Type '/Billbom' and a question, or '/Billbom review'.",
                 "plus": "Billbo Plus. " + plans.ultra_line()}.get(owner["plan"], "the Free plan. " + plans.upsell_line())
         return [say(oid, "You are on " + line, "Plans")]
     if advisor.REVIEW.match(text):

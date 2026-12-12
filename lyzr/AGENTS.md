@@ -349,7 +349,7 @@ Key `"master"` (or `LYZR_AGENT_MASTER_ID`). No tools, no knowledge base.
 
 Used for owners on Billbo Ultra (₹399 a month, target; rule card `PRICE-ULTRA`) in place of the Assistant,
 with deeper FACTS (supplier scorecard, parties by business, up to 30 bills), and for the monthly review
-(`review` in any chat, or "Review my month" on the workspace's Master Accountant page). Same figure check,
+(`review` or `/Billbom review` in any chat, or "Review my month" in Billbom's chat window). Since 13 Dec the agent is presented to owners as **Billbom**, Billbo's mascot; `/Billbom <question>` in any chat goes straight to this agent. Same figure check,
 escalation and offline fallback as the Assistant.
 
 - **Role:** `Senior chartered-accountant-style advisor for Indian micro businesses on Billbo Ultra`

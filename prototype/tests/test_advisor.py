@@ -19,7 +19,7 @@ from test_lyzr import FakeLyzr, route, texts  # noqa: E402
 RAMESH, FATHIMA, ANIL = 1, 2, 4
 
 
-class AdvisorTests(unittest.TestCase):
+class FakeLyzrCase(unittest.TestCase):
     def setUp(self):
         keys = ("BILLBO_AI", "LYZR_API_KEY", "LYZR_AGENT_ASSISTANT_ID", "LYZR_AGENT_MASTER_ID")
         self._env = {k: os.environ.get(k) for k in keys}
@@ -40,6 +40,8 @@ class AdvisorTests(unittest.TestCase):
             else:
                 os.environ[k] = v
 
+
+class AdvisorTests(FakeLyzrCase):
     def test_demo_month_matches_the_due_dates(self):
         from datetime import date
         self.assertEqual(db.demo_period(date(2026, 12, 12)), date(2026, 11, 30))
@@ -101,7 +103,7 @@ class AdvisorTests(unittest.TestCase):
                                   master=lambda m: "First, chase the supplier holding back your credit. Then sign.")
         replies = orch.handle(ANIL, "text", "what should I do first this month?")
         self.assertEqual(self.fake.agents_called(), ["router", "master"])
-        self.assertIn("Master Accountant", replies[0]["agent"])
+        self.assertIn("Billbom", replies[0]["agent"])
         self.assertIn("SUPPLIER SCORECARD", self.fake.calls[-1][1])  # the deeper facts
 
     def test_a_real_question_about_a_summary_gets_advice_not_just_figures(self):
@@ -152,6 +154,79 @@ class AdvisorTests(unittest.TestCase):
         self.assertEqual(len(call("GET")[1]["answers"]), 1)
         acc = workspace.sign_in("accountant", 1)  # accountants cannot use an owner's Master Accountant
         self.assertNotEqual(webapi.route("POST", "/api/v2/master", {"owner": RAMESH}, {}, acc)[0], 200)
+
+
+class BillbomTests(FakeLyzrCase):
+    """'/Billbom <question>' talks to the Master Accountant from any chat; the mascot shows a mood and a thread."""
+
+    def test_billbom_goes_straight_to_the_master_accountant(self):
+        self.fake.handlers.update(master=lambda m: "Chase the supplier first, then keep the GST aside.")
+        out = orch.handle(ANIL, "text", "/Billbom is my credit safe this month?")  # a 'credit' question, still advice
+        self.assertEqual(self.fake.agents_called(), ["master"])  # no router: /Billbom names the agent
+        self.assertEqual(out[0]["agent"], "Billbom \u00b7 Lyzr")
+        self.assertIn("OWNER'S MESSAGE:\nis my credit safe this month?", self.fake.calls[-1][1])
+        kinds = [m["kind"] for m in db.rows("SELECT kind FROM messages WHERE owner_id=? ORDER BY id DESC LIMIT 2", (ANIL,))]
+        self.assertEqual(kinds, ["billbom", "billbom"])  # the question and the answer are Billbom's thread
+        orch.handle(ANIL, "text", "due")
+        self.assertEqual(db.one("SELECT kind FROM messages WHERE owner_id=? ORDER BY id DESC LIMIT 1", (ANIL,))["kind"], "text")
+
+    def test_billbom_spellings_hello_and_review(self):
+        for t in ("/billbom", "/Billbom@BillboBot", "  /BILLBOM  hi"):
+            self.assertIn("Billbom here", texts(orch.handle(ANIL, "text", t)), t)
+        self.assertEqual(self.fake.calls, [])  # the hello is computed, no AI credits
+        self.assertIsNone(advisor.BILLBOM.match("/billboms"))
+        self.fake.handlers.update(master=lambda m: "Your month: steady.")
+        orch.handle(ANIL, "text", "/Billbom review")
+        self.assertIn("MODE: review", self.fake.calls[-1][1])
+
+    def test_billbom_beats_a_waiting_question(self):
+        db.set_pending(ANIL, {"type": "vehicle", "draft_id": 1})
+        self.fake.handlers.update(master=lambda m: "Generate it once the vehicle is loaded.")
+        self.assertIn("vehicle is loaded", texts(orch.handle(ANIL, "text", "/Billbom when should I generate the e-way bill?")))
+
+    def test_billbom_is_ultra_only(self):
+        out = texts(orch.handle(RAMESH, "text", "/Billbom what should I do first?"))
+        self.assertIn("part of Billbo Ultra", out)
+        self.assertEqual(self.fake.calls, [])
+
+    def test_billbom_from_telegram(self):
+        from billbo import telegram
+        sent = []
+        self._send, telegram.send_text = telegram.send_text, (lambda chat, text: sent.append(text) or True)
+        self._owner, telegram.owner_for = telegram.owner_for, (lambda chat: ANIL)
+        try:
+            self.fake.handlers.update(master=lambda m: "Keep the GST aside this week.")
+            telegram.handle_update({"update_id": 1, "message": {"message_id": 77, "date": 1, "chat": {"id": 555},
+                                                                "text": "/Billbom how much cash should I keep?"}})
+        finally:
+            telegram.send_text, telegram.owner_for = self._send, self._owner
+        self.assertEqual(sent, ["Keep the GST aside this week."])
+        self.assertEqual(telegram.COMMANDS[0]["command"], "billbom")
+
+    def test_mascot_endpoint(self):
+        tok = workspace.sign_in("owner", ANIL)
+        self.fake.handlers.update(master=lambda m: "Chase the supplier first.")
+        st, out, _ = webapi.route("POST", "/api/v2/billbom", {}, {"text": "what first?"}, tok)
+        self.assertEqual(st, 200)
+        self.assertIn("Chase the supplier", out["replies"][0]["text"])
+        st, out, _ = webapi.route("GET", "/api/v2/billbom", {"thread": "1"}, {}, tok)
+        self.assertIn(out["mood"], ("ready", "thinking", "happy", "alert"))
+        self.assertTrue(out["line"] and out["ultra"])
+        self.assertEqual([m["sender"] for m in out["messages"]], ["owner", "billbo"])
+        self.assertEqual(out["messages"][0]["text"], "/Billbom what first?")
+        after = out["messages"][-1]["id"]
+        self.assertEqual(webapi.route("GET", "/api/v2/billbom", {"thread": "1", "after": str(after)}, {}, tok)[1]["messages"], [])
+        self.assertEqual(webapi.route("GET", "/api/v2/billbom", {}, {}, tok)[1]["messages"], [])  # mood only
+
+    def test_mood_follows_the_books(self):
+        from billbo import mascot
+        anil = orch.owner_row(ANIL)
+        m = mascot.mood(anil)
+        self.assertEqual(m["mood"], "alert")  # Anil's seed has credit held back
+        self.assertIn("credit is held back", m["line"])
+        db.run("DELETE FROM bills WHERE owner_id=?", (ANIL,))
+        db.run("DELETE FROM drafts WHERE owner_id=?", (ANIL,))
+        self.assertIn(mascot.mood(anil)["mood"], ("ready", "alert"))  # alert only if a due date is close today
 
 
 class OneServerPerPortTests(unittest.TestCase):

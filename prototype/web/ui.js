@@ -217,7 +217,7 @@ const statusMark = s => ({ posted: '<span class="mark ok">Counted</span>', needs
 const PLAN_NAMES = { free: "Free plan", plus: "Billbo Plus", ultra: "Billbo Ultra" };
 const planName = p => PLAN_NAMES[p] || p;
 const planTag = (p, free = "") => p === "ultra" ? '<span class="tag ultra">Ultra</span>' : p === "plus" ? '<span class="tag plus">Plus</span>' : free;
-const PLAN_OPTIONS = [["free", "Free"], ["plus", "Billbo Plus"], ["ultra", "Billbo Ultra (Master Accountant)"]];
+const PLAN_OPTIONS = [["free", "Free"], ["plus", "Billbo Plus"], ["ultra", "Billbo Ultra (Billbom, the Master Accountant)"]];
 const draftLabel = d => ({ eway: "E-way bill draft", notice_pack: "GST notice", bill_photo: "Bill photo to enter", supplier_reminder: "Supplier reminder", question: "Question for the accountant" }[d.kind] || d.kind);
 const draftStatus = s => ({ needs_vehicle: '<span class="mark warn">Waiting for vehicle number</span>', ready: '<span class="mark ok">Ready to generate on the portal</span>',
   sent_to_accountant: '<span class="mark warn">With the accountant</span>', generated_simulated: '<span class="mark ok">Generated (simulated)</span>',
@@ -267,7 +267,8 @@ function mountChat(el, { mode, ownerId, onChange, placeholder, chips = [] }) {
   const box = $(".msgs", el), status = $(".status", el), input = $("input[type=text]", el);
   let last = 0, busy = false, stopped = false, rec = null, first = true;
   const q = ownerId ? `&owner_id=${ownerId}` : "";
-  const who = m => m.sender === "owner" ? "You" : m.sender === "accountant" ? (m.agent || "Accountant") : (m.agent ? `Billbo, ${m.agent}` : "Billbo");
+  const who = m => m.sender === "owner" ? "You" : m.sender === "accountant" ? (m.agent || "Accountant") :
+    /^Billbom/.test(m.agent || "") ? m.agent : (m.agent ? `Billbo, ${m.agent}` : "Billbo");
   const label = m => mode === "accountant" && m.sender === "owner" ? "Client" : who(m);
   async function poll() {
     if (busy || stopped) return; busy = true;
@@ -277,7 +278,7 @@ function mountChat(el, { mode, ownerId, onChange, placeholder, chips = [] }) {
         last = Math.max(last, m.id);
         const typing = $(".typing", box);
         if (typing && m.sender !== "owner") typing.remove();
-        box.insertAdjacentHTML("beforeend", `<div class="msg ${esc(m.sender)}${first ? "" : " new"}"><span class="by">${esc(label(m))}</span>${esc(m.text)}<time>${ftime(m.ts)}</time></div>`);
+        box.insertAdjacentHTML("beforeend", `<div class="msg ${esc(m.sender)}${m.kind === "billbom" ? " k-billbom" : ""}${first ? "" : " new"}"><span class="by">${esc(label(m))}</span>${esc(m.text)}<time>${ftime(m.ts)}</time></div>`);
       }
       first = false;
       if (d.messages.length) { box.scrollTop = box.scrollHeight; onChange && onChange(); }
@@ -286,9 +287,11 @@ function mountChat(el, { mode, ownerId, onChange, placeholder, chips = [] }) {
   async function send(fn, waiting) {
     // a "Billbo is typing" bubble while the agents work; the status line says what is happening
     status.textContent = waiting; const t = setInterval(poll, 800); let done = false;
+    document.dispatchEvent(new CustomEvent("billbo:working"));  // Billbom (the mascot) switches to its active look
     setTimeout(() => { if (!done && !$(".typing", box)) { box.insertAdjacentHTML("beforeend", '<div class="msg billbo typing" aria-label="Billbo is working"><i></i><i></i><i></i></div>'); box.scrollTop = box.scrollHeight; } }, 350);
     try { await fn(); status.textContent = ""; } catch (e) { status.textContent = e.message; }
-    finally { done = true; clearInterval(t); await poll(); const ty = $(".typing", box); if (ty) ty.remove(); }
+    finally { done = true; clearInterval(t); await poll(); const ty = $(".typing", box); if (ty) ty.remove();
+      document.dispatchEvent(new CustomEvent("billbo:done")); }
   }
   $$(".chip", el).forEach(b => b.onclick = () => { const c = chips[+b.dataset.n]; if (c.run) return c.run(); input.value = c.text; $("form", el).requestSubmit(); });
   $("form", el).onsubmit = e => {

@@ -33,7 +33,10 @@ MAX_TEXT = 4000            # Telegram allows 4096 characters per message
 MAX_FILE = 20 * 1024 * 1024  # bots can download files up to 20 MB
 AGENT = "Telegram"
 HELP = ("Hi, I am Billbo. Send me a bill photo (or a PDF bill), a GST notice photo, a voice note, "
-        "or a message like 'due' or 'kal do lakh ka maal Ram Traders Goa ja raha hai'.")
+        "or a message like 'due' or 'kal do lakh ka maal Ram Traders Goa ja raha hai'. On Billbo Ultra, "
+        "type /Billbom and a question to ask Billbom, your Master Accountant.")
+COMMANDS = [{"command": "billbom", "description": "Ask Billbom, your Master Accountant (Billbo Ultra)"},
+            {"command": "help", "description": "What Billbo can do"}]
 
 
 def config():
@@ -228,6 +231,10 @@ def _run():
     offset, backoff = None, 2
     try:
         _call("deleteWebhook", {"drop_pending_updates": False}, 30)  # polling and a webhook cannot mix
+    except Exception:
+        pass
+    try:  # the "/" menu in Telegram lists /billbom (Telegram command names are lower case; /Billbom works too)
+        _call("setMyCommands", {"commands": COMMANDS}, 30)
     except Exception:
         pass
     while not _stop.is_set():

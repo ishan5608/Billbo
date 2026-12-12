@@ -10,7 +10,7 @@ import io
 import json
 import re
 
-from . import db, dialog360, lyzr, media, plans, rules, telegram, whatsapp, workspace
+from . import db, dialog360, lyzr, mascot, media, plans, rules, telegram, whatsapp, workspace
 from .agents import advisor, itc_guard, ledger, orchestrator, returns
 from .workspace import Denied, Invalid
 
@@ -230,6 +230,15 @@ def _route(method, path, q, body, token):
             if not text:
                 raise Invalid("Type a message first.")
             return 200, {"replies": orchestrator.handle(o["id"], "text", text)}, {}
+        if p == "/billbom" and method == "GET":  # the floating mascot: its mood, and its chat window's thread
+            after = int(q.get("after", 0) or 0)
+            return 200, dict(mascot.mood(o), ultra=plans.is_ultra(o), price=rules.value("PRICE-ULTRA"),
+                             features=plans.ULTRA_FEATURES, ai=lyzr.enabled() and lyzr.has_agent("master"), name=o["name"],
+                             messages=db.rows("SELECT * FROM messages WHERE owner_id=? AND kind='billbom' AND id>? "
+                                              "ORDER BY id", (o["id"], after)) if q.get("thread") else []), {}
+        if p == "/billbom" and method == "POST":  # the chat window: the same as typing /Billbom in any chat
+            text = str(body.get("text", "")).strip()[:2000]
+            return 200, {"replies": orchestrator.handle(o["id"], "text", "/Billbom " + text)}, {}
         if p == "/master" and method == "GET":
             return 200, {"ultra": plans.is_ultra(o), "price": rules.value("PRICE-ULTRA"), "features": plans.ULTRA_FEATURES,
                          "ai": lyzr.enabled() and lyzr.has_agent("master"),
