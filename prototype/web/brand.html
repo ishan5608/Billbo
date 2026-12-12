@@ -29,7 +29,7 @@
 <main class="brandpage">
   <header><div id="brand"></div><div class="actions"><button class="quiet" id="theme" type="button">Switch theme</button><a class="btn quiet" href="/">Back to Billbo</a></div></header>
   <h1>Logo and the Master Accountant</h1>
-  <p class="lead">Billbo's mark is a bill with a torn edge, two printed lines and a tick: your bills, sorted. The Master Accountant is the same bill, grown up into a chartered accountant with an eyeshade, round glasses, a bow tie and a pencil. He is the face of Billbo Ultra and will float around the workspace later; on this page he is only a design.</p>
+  <p class="lead">Billbo's mark is a bill with a torn edge, two printed lines and a tick: your bills, sorted. The Master Accountant is a plush lobster in a lime accountant's eyeshade: soft, round and a little proud of his claws, drawn in the same friendly spirit as today's AI companions. He is the face of Billbo Ultra and will float around the workspace later; on this page he is only a design.</p>
 
   <h2>Logo</h2>
   <div class="logos">
@@ -44,12 +44,12 @@
   </div>
 
   <h2>The Master Accountant</h2>
-  <p class="lead">Four moods, one for each moment Billbo has to show. Every part of the drawing has a name (eyes, mouth, arm-right, visor), so he can blink, wave and bob later without redrawing him.</p>
+  <p class="lead">Four moods, one for each moment Billbo has to show. He already breathes, blinks and sways his antennae; when he is thinking, three dots hop above him. All of it stops for people who ask their computer for less motion.</p>
   <div class="poses">
     <div class="tile"><div class="art"><img src="/mascot/master.svg" alt="Master Accountant, ready"></div><p><b>Ready.</b> Answering a question, the default.</p></div>
-    <div class="tile"><div class="art"><img src="/mascot/master-thinking.svg" alt="Master Accountant, thinking"></div><p><b>Thinking.</b> While the agents work.</p></div>
-    <div class="tile"><div class="art"><img src="/mascot/master-happy.svg" alt="Master Accountant, happy"></div><p><b>Happy.</b> All checks pass, a return is filed.</p></div>
-    <div class="tile"><div class="art"><img src="/mascot/master-alert.svg" alt="Master Accountant, alert"></div><p><b>Alert.</b> A due date, held-back credit or a GST notice.</p></div>
+    <div class="tile"><div class="art"><img src="/mascot/master-thinking.svg" alt="Master Accountant, thinking"></div><p><b>Thinking.</b> While the agents work. Claw at his chin, three dots hopping.</p></div>
+    <div class="tile"><div class="art"><img src="/mascot/master-happy.svg" alt="Master Accountant, happy"></div><p><b>Happy.</b> All checks pass, a return is filed. Claws up.</p></div>
+    <div class="tile"><div class="art"><img src="/mascot/master-alert.svg" alt="Master Accountant, alert"></div><p><b>Alert.</b> A due date, held-back credit or a GST notice. Antennae straight up.</p></div>
   </div>
 
   <h2>How he could float (preview only)</h2>
@@ -64,6 +64,7 @@
   </div>
 </main>
 <script>
+bgGrid();
 $("#brand").outerHTML = brandHTML(false).replace('class="brand"', 'class="brand" style="padding:0;color:var(--ink)"');
 $("#theme").onclick = toggleTheme;
 </script></body></html>

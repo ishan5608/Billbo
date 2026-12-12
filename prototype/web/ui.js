@@ -61,6 +61,69 @@ function countUp(el, value, ms = 700) {
 const skeleton = () => `<div class="skel" aria-busy="true" aria-label="Loading"><div class="b w40"></div><div class="b w60 thin"></div>
   <div class="grid2"><div class="b tall"></div><div class="b tall"></div></div></div>`;
 
+// ---- the background grid: faint ledger lines that light up in lime around the pointer ----
+function bgGrid() {
+  if ($("canvas.grid-bg")) return;
+  const cv = document.createElement("canvas"); cv.className = "grid-bg"; cv.setAttribute("aria-hidden", "true");
+  document.body.prepend(cv);
+  const ctx = cv.getContext("2d"), base = document.createElement("canvas"), bctx = base.getContext("2d");
+  const GAP = 32, R = 170;
+  let w = 0, h = 0, dpr = 1, px = -9999, py = -9999, ripples = [], frame = 0, colors = {};
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const rgba = (hex, a) => { const m = hex.replace("#", ""), n = parseInt(m.length === 3 ? m.replace(/./g, "$&$&") : m, 16);
+    return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+  function paintBase() {
+    colors = { line: css("--rule") || "#474B4F", hi: css("--green") || "#86C232" };
+    dpr = Math.min(window.devicePixelRatio || 1, 2); w = innerWidth; h = innerHeight;
+    for (const c of [cv, base]) { c.width = w * dpr; c.height = h * dpr; }
+    cv.style.width = w + "px"; cv.style.height = h + "px";
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0); bctx.clearRect(0, 0, w, h);
+    bctx.strokeStyle = rgba(colors.line, .28); bctx.lineWidth = 1; bctx.beginPath();
+    for (let x = .5; x < w; x += GAP) { bctx.moveTo(x, 0); bctx.lineTo(x, h); }
+    for (let y = .5; y < h; y += GAP) { bctx.moveTo(0, y); bctx.lineTo(w, y); }
+    bctx.stroke();
+    bctx.fillStyle = rgba(colors.line, .55);
+    for (let x = .5; x < w; x += GAP) for (let y = .5; y < h; y += GAP) bctx.fillRect(x - 1, y - 1, 2, 2);
+    draw();
+  }
+  function glow(cx, cy, radius, strength) {  // lines and dots near (cx, cy) take the lime colour
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    g.addColorStop(0, rgba(colors.hi, .55 * strength)); g.addColorStop(1, rgba(colors.hi, 0));
+    ctx.strokeStyle = g; ctx.lineWidth = 1; ctx.beginPath();
+    const x0 = Math.max(.5, Math.floor((cx - radius) / GAP) * GAP + .5), x1 = Math.min(w, cx + radius);
+    const y0 = Math.max(.5, Math.floor((cy - radius) / GAP) * GAP + .5), y1 = Math.min(h, cy + radius);
+    for (let x = x0; x <= x1; x += GAP) { ctx.moveTo(x, cy - radius); ctx.lineTo(x, cy + radius); }
+    for (let y = y0; y <= y1; y += GAP) { ctx.moveTo(cx - radius, y); ctx.lineTo(cx + radius, y); }
+    ctx.stroke();
+    for (let x = x0; x <= x1; x += GAP) for (let y = y0; y <= y1; y += GAP) {
+      const d = Math.hypot(x - cx, y - cy); if (d > radius) continue;
+      const k = (1 - d / radius) * strength, s = 2 + 3 * k;
+      ctx.fillStyle = rgba(colors.hi, .25 + .75 * k); ctx.fillRect(x - s / 2, y - s / 2, s, s);
+    }
+  }
+  function draw() {
+    frame = 0;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(base, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (px > -999) glow(px, py, R, 1);
+    const now = performance.now();
+    ripples = ripples.filter(r => now - r.t < 900);
+    for (const r of ripples) {  // a ring of light that spreads from a click
+      const k = (now - r.t) / 900, rad = 40 + k * 260;
+      ctx.strokeStyle = rgba(colors.hi, .45 * (1 - k)); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (ripples.length) ask();
+  }
+  const ask = () => { if (!frame) frame = requestAnimationFrame(draw); };
+  const calm = () => reduceMotion() || !matchMedia("(hover: hover)").matches;
+  addEventListener("pointermove", e => { if (calm()) return; px = e.clientX; py = e.clientY; ask(); }, { passive: true });
+  document.addEventListener("pointerleave", () => { px = py = -9999; ask(); });
+  addEventListener("pointerdown", e => { if (calm()) return; ripples.push({ x: e.clientX, y: e.clientY, t: performance.now() }); ask(); }, { passive: true });
+  addEventListener("resize", () => paintBase());
+  new MutationObserver(paintBase).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  paintBase();
+}
+
 // ---- the command palette: Ctrl+K (or /) to jump to any page, client or action ----
 let paletteSource = () => [];
 function openPalette() {
@@ -109,6 +172,7 @@ function shell({ who, sub, nav, extra = "", commands }) {
     <div class="foot">${extra}<button id="themeBtn" type="button">${document.documentElement.dataset.theme === "dark" ? "Light theme" : "Dark theme"}</button>
     <button id="outBtn" type="button">Sign out</button></div></aside><main class="work" id="work" tabindex="-1"></main></div>`;
   $("#themeBtn").onclick = toggleTheme; $("#outBtn").onclick = signOut; $("#jumpBtn").onclick = openPalette;
+  bgGrid();
   paletteSource = async () => [
     ...nav.map(n => ({ label: n.label, group: "Page", href: "#" + n.id })),
     ...(commands ? await commands() : []),

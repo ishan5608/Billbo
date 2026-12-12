@@ -278,3 +278,9 @@ dialog.palette::backdrop { background:rgba(10,12,13,.55); backdrop-filter:blur(2
 @media (max-width: 900px) { .jump { display:none; } .skel .grid2 { grid-template-columns:1fr; }
   .chips { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } .chip { flex:none; }
   .chat .bar { flex-wrap:wrap; } .chat .bar input[type=text] { flex:1 1 100%; order:-1; } }
+
+/* the interactive background grid (drawn by bgGrid() in ui.js) sits under everything */
+canvas.grid-bg { position:fixed; inset:0; z-index:0; pointer-events:none; }
+.shell, .gate, .brandpage { position:relative; z-index:1; }
+.work { background:transparent; }
+.gate .pick { background:transparent; }

@@ -58,6 +58,7 @@
   </section>
 </div>
 <script>
+bgGrid();
 $("#brandSlot").outerHTML = brandHTML(false).replace('class="brand"', 'class="brand" style="padding:0"');
 const tab = up => { $("#tIn").setAttribute("aria-selected", !up); $("#tUp").setAttribute("aria-selected", up); $("#signin").hidden = up; $("#signup").hidden = !up; };
 $("#tIn").onclick = () => tab(false); $("#tUp").onclick = () => tab(true);
