@@ -306,7 +306,7 @@ def _on_text(owner, text):
     amount = find_amount(text)
     if amount and re.search(r"order|going|sold|sale|dispatch|send|ship|deliver", low):
         return _on_dispatch_text(owner, text, amount)
-    if re.search(r"credit|itc|safe", low):
+    if re.search(r"\b(credit|itc|safe)\b", low):
         return [_credit_status(owner)]
     if re.search(r"supplier|scorecard", low):
         return [_scorecard(owner)]

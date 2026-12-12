@@ -128,7 +128,7 @@ def _ask(agent, owner, question, mode, lang, fact_text):
                            + "). Answer again using only figures from FACTS, or none.")
         bad = unknown_numbers(answer, fact_text, question)
     if bad:
-        raise lyzr.LyzrError("figures not in facts: " + ", ".join(bad)[:80])
+        raise FigureError("figures not in facts: " + ", ".join(bad)[:80])
     if answer.strip().upper().startswith("ESCALATE"):
         raise Escalate(answer.split(":", 1)[1].strip() if ":" in answer else "")
     return answer.strip()
@@ -136,6 +136,10 @@ def _ask(agent, owner, question, mode, lang, fact_text):
 
 class Escalate(Exception):
     """The agent says a person should answer this."""
+
+
+class FigureError(lyzr.LyzrError):
+    """The agent's answer used a figure Billbo cannot check, twice."""
 
 
 def _escalate(owner, question, why=""):
@@ -207,8 +211,12 @@ def review(owner, lang=None):
     fact_text = facts(owner, deep=True)
     try:
         text = _ask("master", owner, "Review my month: what stands out, and what should I do first?", "review", lang, fact_text)
-    except (Escalate, lyzr.LyzrError) as e:
+    except (Escalate, FigureError) as e:
         db.audit(oid, MASTER, "review not safe to send, passed to the accountant", str(e)[:120])
         return [_escalate(owner, "Please review my month (the Master Accountant could not do it safely).", str(e))]
+    except lyzr.LyzrError as e:  # Lyzr is down: say so, with the figures Billbo has
+        db.audit(oid, MASTER, "Lyzr unavailable for the review", str(e)[:120])
+        return [say(oid, "The Master Accountant cannot be reached right now; try 'review' again in a minute. "
+                    "Here is where you stand: " + _status_line(owner), MASTER)]
     db.audit(oid, MASTER, "monthly review", "")
     return [say(oid, text, MASTER + AI, translate=False)]

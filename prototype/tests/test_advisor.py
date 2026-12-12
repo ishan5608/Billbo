@@ -101,6 +101,11 @@ class AdvisorTests(unittest.TestCase):
         self.assertIn("sales are steady", texts(orch.handle(ANIL, "text", "review")))
         self.assertIn("MODE: review", self.fake.calls[-1][1])
 
+    def test_review_when_lyzr_is_down(self):
+        out = texts(orch.handle(ANIL, "text", "review"))  # no fake handler: the call fails
+        self.assertIn("cannot be reached", out)
+        self.assertIsNone(db.one("SELECT * FROM drafts WHERE owner_id=? AND kind='question'", (ANIL,)))
+
     def test_upgrade_to_ultra_by_chat(self):
         self.fake.handlers.update(router=route("upgrade"))
         self.assertIn("Billbo Ultra is on", texts(orch.handle(FATHIMA, "text", "upgrade to ultra")))

@@ -391,6 +391,9 @@ Confident, warm, specific. Plain words a shop owner understands; GST terms expla
 | Reply Writer (Haiku 5.5) | e-way warning to Kannada (₹2,00,000, ₹50,000, KA19AB1234, INV-112, 04/12/2026) | every number kept; passes the code's same-numbers check (4.1 s) |
 | Photo Reader (Sonnet 5.5) | Photo of a synthetic Kaveri Tools bill (`docs/samples/kaveri_bill.jpg`) | every line copied exactly (2.7 s) |
 
+| Assistant (Sonnet 5.5), 12 Dec | Ramesh's real FACTS block, Hinglish "bhai is mahine kitna GST bharna padega aur kyun?", reply in Hindi | Devanagari answer: GST to pay ₹0 because there are no sales and the ₹7,560 credit carries forward; flagged GSTR-1 date passed; next step: call Suresh Rao. Every figure from FACTS; passes `advisor.unknown_numbers` (1.7 s) |
+| Master Accountant (Opus 5.5), 12 Dec | Anil Electricals' deep FACTS, MODE review | Priorities: call Meera Shetty about the missed GSTR-1, chase Goa Switchgear for GS/118 before GSTR-2B on 14 Dec (₹9,000 held back), keep ₹7,200 aside for GSTR-3B on 20 Dec; watch Goa Switchgear's reporting. Every figure from FACTS; passes the figure check |
+
 Not re-run on the Anthropic models yet: Supplier Reminder, Returns Explainer, Orchestrator.
 
 ## Earlier playground checks (2 Dec 2026, on the old OpenAI models)
