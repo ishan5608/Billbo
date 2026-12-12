@@ -42,45 +42,94 @@ const Billbom = (() => {
   function flashMood(m, ms) { flash = m; clearTimeout(flashTimer); render(); flashTimer = setTimeout(() => { flash = null; render(); }, ms); }
 
   // ---------- where Billbom floats ----------
-  function place(x, y, glide) {
+  function place(x, y, glide, peek) {
     const s = size();
-    x = Math.max(4, Math.min(innerWidth - s - 4, x)); y = Math.max(4, Math.min(innerHeight - s - 4, y));
+    x = Math.max(4, Math.min(innerWidth - s * (peek ? .45 : 1) - 4, x)); y = Math.max(4, Math.min(innerHeight - s - 4, y));
     const dx = x - pos.x;
     el.classList.toggle("glide", !!glide && !calm());
-    if (glide) setTimeout(() => { if (pos.x === x && pos.y === y) el.classList.remove("glide"); }, 2700);
+    el.classList.toggle("dash", glide === "fast" && !calm());  // getting out of the way is quick; wandering is slow
+    el.classList.toggle("peek", !!peek);
+    if (glide) setTimeout(() => { if (pos.x === x && pos.y === y) el.classList.remove("glide", "dash"); }, glide === "fast" ? 700 : 2700);
     if (glide && !calm() && Math.abs(dx) > 30) oct.swim(dx);  // leans in, arms trailing
     pos = { x, y };
     el.style.setProperty("--s", s + "px");
     el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
     sayPlace();
   }
-  function perches() {  // the edges of the work area, never the sidebar; on the chat page, away from the message bar
-    const s = size(), vw = innerWidth, vh = innerHeight, side = $(".side");
-    const left = side && !mobile() ? side.getBoundingClientRect().right + 20 : 12;
-    const right = vw - s - 18, bottom = vh - s - 14, onChat = (location.hash || "").slice(1) === "chat";
-    const r = (a, b) => a + Math.random() * Math.max(0, b - a), out = [];
-    for (let i = 0; i < 5; i++) out.push([right, r(mobile() ? 90 : 120, onChat ? vh - s - 170 : bottom)]);
-    if (!onChat) for (let i = 0; i < 4; i++) out.push([r(left + (vw - left) * .35, right), bottom]);
+
+  // Billbom stays out of the way: it only rests where nothing is under it (no card, text, button or field), and
+  // moves to the nearest such spot whenever the page changes (navigating, scrolling, a dialog, a toast).
+  // If a page has no empty spot big enough, it tucks into the right edge and peeks out.
+  const BLOCK = ".side, .sheet, .statement, .strip, .chat, .head > *, .tabs, .channel, .skel, table, dialog[open], .palette, " +
+    ".toast, .msg, form, h1, h2, h3, p, button, a[href], input, select, textarea, label";
+  const CONTAINERS = ".side, .sheet, .statement, .strip, .chat, .head > *, .tabs, .channel, .skel, table, dialog, .palette, form";
+  function obstacles() {
+    const out = [], vw = innerWidth, vh = innerHeight;
+    for (const e of document.querySelectorAll(BLOCK)) {
+      if (el.contains(e) || win.contains(e)) continue;
+      const parent = e.parentElement && e.parentElement.closest(CONTAINERS);
+      if (parent && !el.contains(parent) && !win.contains(parent)) continue;  // its box already covers this one
+      const r = e.getBoundingClientRect();
+      if (r.width && r.height && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw) out.push(r);
+    }
     return out;
   }
-  function wander() {
+  const hits = (x, y, s, obs, pad = 10) => {  // the octopus's own shape, not its whole square
+    const l = x + s * .12, t = y + s * .1, r = x + s * .88, b = y + s * .94;
+    return obs.some(o => l < o.right + pad && r > o.left - pad && t < o.bottom + pad && b > o.top - pad);
+  };
+  let pointer = { x: -999, y: -999 }, busyUntil = 0;
+  function freeSpots(obs) {
+    const s = size(), out = [];
+    for (let y = 8; y <= innerHeight - s - 8; y += 16) for (let x = 8; x <= innerWidth - s - 8; x += 16) {
+      if (Math.hypot(x + s / 2 - pointer.x, y + s / 2 - pointer.y) < s) continue;  // never right under the pointer
+      if (!hits(x, y, s, obs)) out.push([x, y]);
+    }
+    return out;
+  }
+  function peekSpot(obs) {  // half tucked into the right edge, where it covers the least
+    const s = size(), x = innerWidth - s * .45;
+    let best = null;
+    for (let y = 70; y <= innerHeight - s - 8; y += 16) {
+      const cover = obs.reduce((a, o) => a + Math.max(0, Math.min(innerWidth, o.right + 8) - x) * Math.max(0, Math.min(y + s, o.bottom + 8) - Math.max(y, o.top - 8)), 0);
+      if (!best || cover < best[2] - 1 || (cover <= best[2] + 1 && y > best[1])) best = [x, y, cover];
+    }
+    return best;
+  }
+  function settle(glide = true) {  // go to the nearest free spot (stay put if already in one)
+    if (open || el.classList.contains("held")) return;
+    const s = size(), obs = obstacles();
+    if (!el.classList.contains("peek") && pos.x >= 0 && !hits(pos.x, pos.y, s, obs)) return;
+    if (Date.now() < parked) return;  // you parked it there yourself (navigating to another page clears this)
+    const spots = freeSpots(obs);
+    const how = glide && pos.x >= 0 ? "fast" : false;
+    if (!spots.length) { const p = peekSpot(obs); if (p) place(p[0], p[1], how, true); return; }
+    const from = pos.x >= 0 ? pos : { x: innerWidth, y: innerHeight };  // first time: start bottom right
+    const edge = (x, y) => Math.min(x, innerWidth - s - x, innerHeight - s - y) * .3;
+    spots.sort((a, b) => Math.hypot(a[0] - from.x, a[1] - from.y) + edge(...a) - Math.hypot(b[0] - from.x, b[1] - from.y) - edge(...b));
+    parked = 0; place(spots[0][0], spots[0][1], how);
+  }
+  let settleTimer = 0;
+  const settleSoon = (ms = 260) => { clearTimeout(settleTimer); settleTimer = setTimeout(() => settle(), ms); };
+  function wander() {  // now and then, while you are not using the page, float to another free spot
     clearTimeout(wanderTimer);
     wanderTimer = setTimeout(wander, 11000 + Math.random() * 9000);
-    if (open || calm() || document.hidden || Date.now() < parked || Date.now() < near || el.matches(":hover") || el.contains(document.activeElement)) return;
-    const p = perches().sort(() => Math.random() - .5).find(([x, y]) => Math.hypot(x - pos.x, y - pos.y) > 140);
-    if (p) place(p[0], p[1], true);
+    if (open || calm() || document.hidden || Date.now() < parked || Date.now() < near || Date.now() < busyUntil ||
+        el.matches(":hover") || el.contains(document.activeElement)) return;
+    const far = freeSpots(obstacles()).filter(([x, y]) => Math.hypot(x - pos.x, y - pos.y) > 160);
+    if (far.length) { const p = far[Math.floor(Math.random() * far.length)]; place(p[0], p[1], true); }
   }
   function hold() {  // the pointer is coming for Billbom: stop where it is, mid-glide or not
     near = Date.now() + 5000;
     if (!el.classList.contains("glide")) return;
     const m = new DOMMatrix(getComputedStyle(el).transform);
-    el.classList.remove("glide"); pos = { x: m.m41, y: m.m42 };
+    el.classList.remove("glide", "dash"); pos = { x: m.m41, y: m.m42 };
     el.style.transform = `translate3d(${Math.round(m.m41)}px, ${Math.round(m.m42)}px, 0)`; sayPlace();
   }
   function home() {
     let saved = null; try { saved = JSON.parse(sessionStorage.getItem(POS_KEY) || "null"); } catch (e) {}
-    if (saved && Date.now() < saved.until) { parked = saved.until; place(saved.x * innerWidth, saved.y * innerHeight); return; }
-    const s = size(); place(innerWidth - s - 18, innerHeight - s - (((location.hash || "").slice(1) === "chat") ? 170 : 14));
+    if (saved && Date.now() < saved.until) { parked = saved.until; place(saved.x * innerWidth, saved.y * innerHeight); settle(false); return; }
+    settle(false);
   }
   function dock() {  // perched on the top-left corner of the chat window
     const r = win.getBoundingClientRect(), s = size();
@@ -108,9 +157,9 @@ const Billbom = (() => {
       const changed = d.mood !== info.mood || d.line !== info.line;
       Object.assign(info, d, { messages: info.messages });
       render(); sayText();
-      if (changed && d.mood === "alert" && !open) {  // say it once per line per visit
+      if (changed && d.mood === "alert" && !open && !el.classList.contains("peek") && Date.now() > busyUntil) {  // once per line per visit, never over your work
         let seen = ""; try { seen = sessionStorage.getItem("billbom_said") || ""; } catch (e) {}
-        if (seen !== d.line) { try { sessionStorage.setItem("billbom_said", d.line); } catch (e) {} showSay(6500); }
+        if (seen !== d.line) { try { sessionStorage.setItem("billbom_said", d.line); } catch (e) {} showSay(4500); }
       }
       if (open && !info.ultra !== !win.dataset.ultra) drawWindow();
     } catch (e) { /* the mascot is decoration; the page itself shows any error */ }
@@ -190,7 +239,7 @@ const Billbom = (() => {
     if (!open) return;
     open = false; btn.setAttribute("aria-expanded", "false"); clearInterval(chatTimer);
     if (calm()) win.hidden = true; else { win.classList.add("closing"); setTimeout(() => { if (!open) win.hidden = true; }, 180); }
-    render(); home(); btn.focus();
+    render(); setTimeout(() => settle(), 200); btn.focus();
   }
 
   // ---------- drag to park Billbom somewhere ----------
@@ -236,17 +285,23 @@ const Billbom = (() => {
     btn.addEventListener("blur", () => el.classList.remove("talk"));
     draggable();
     addEventListener("pointermove", e => {
+      pointer = { x: e.clientX, y: e.clientY }; busyUntil = Date.now() + 5000;  // you are using the page: no wandering
       if (open) return;
       const r = el.getBoundingClientRect();
       if (Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < 190) hold();
     }, { passive: true });
     btn.addEventListener("pointerdown", hold);
-    render(); home(); refresh();
+    render(); home(); refresh(); setTimeout(() => settle(), 900);
     document.addEventListener("billbo:working", () => { working++; render(); });
     document.addEventListener("billbo:done", () => { working = Math.max(0, working - 1); flashMood("happy", 2600); refresh(); });
     document.addEventListener("billbo:changed", refresh);
-    addEventListener("hashchange", () => { if (!open && Date.now() > parked) home(); refresh(); });
-    addEventListener("resize", () => { open ? dock() : home(); });
+    addEventListener("hashchange", () => { parked = 0; settleSoon(450); refresh(); });  // a new page: find a new free spot
+    addEventListener("resize", () => { open ? dock() : settleSoon(150); });
+    addEventListener("scroll", () => { busyUntil = Date.now() + 6000; settleSoon(); }, { capture: true, passive: true });
+    addEventListener("keydown", () => { busyUntil = Date.now() + 6000; }, true);
+    const work = $("#work");
+    new MutationObserver(() => settleSoon()).observe(document.body, { childList: true });  // dialogs, toasts
+    if (work) new MutationObserver(() => settleSoon(320)).observe(work, { childList: true, subtree: true });  // the page rendered
     moodTimer = setInterval(refresh, 60000);
     wanderTimer = setTimeout(wander, 6000);
     return api_;

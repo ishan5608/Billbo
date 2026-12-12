@@ -3,7 +3,7 @@
 // to the next instead of swapping pictures:
 //   ready    teal mantle, lime glow, one arm waving
 //   thinking indigo, eyes narrowed, an arm curled to the chin, three orbiting pearls
-//   happy    emerald, smiling crescent eyes, arms raised, sparkles
+//   happy    emerald, smiling crescent eyes, one arm up, a few slow sparkles (toned down 13 Dec)
 //   alert    coral and amber, wide eyes, arms flared, pulsing rings
 // Two behaviours for the same creature: resting (idle, just showing the mood: slower, calmer, half-lidded,
 // 30 frames a second) and awake (chatting or working: full motion, eyes follow the pointer, 60 frames).
@@ -36,15 +36,15 @@ const BillbomOctopus = (() => {
         [236, 198, 250, 232, 232, 254, 4.0, 1.4], [74, 186, 52, 166, 66, 144, 5.5, 1.6], [138, 218, 136, 252, 152, 266, 3.5, 1.5],
         [198, 208, 206, 178, 174, 172, 2.5, 1.6], [232, 202, 246, 236, 220, 256, 4.5, 1.5]],
     },
-    happy: {
+    happy: {  // calmer than the first design (Ishan, 13 Dec): a soft smile, one arm up, slow sparkles
       mantleHi: [64, 214, 176], mantleMid: [24, 140, 118], mantleLo: [12, 76, 67], armFHi: [36, 166, 140], armFLo: [16, 92, 80],
       armBHi: [22, 112, 95], armBLo: [10, 58, 52], spotCol: [172, 240, 78], irisCol: [168, 232, 74], cheekCol: [255, 136, 132],
-      suckerCol: [192, 246, 222], cheekAlpha: 0.52, headY: -12, headTilt: 3.5, scaleX: 1.04, scaleY: 0.98, bobAmp: 9.5, bobFreq: 2.75, finAngle: 14,
-      eyeTop: 15, eyeBot: 14, eyeBotArch: 0.88, pupilScale: 1.08, lookOffsetX: 0, lookOffsetY: -1.5, browY: -26, browTiltL: -6, browTiltR: 6,
-      browAlpha: 0.82, mouthW: 17.5, mouthSmile: 10.5, mouthOpen: 11.5, mouthSkewX: 0, mouthY: 162, fxBubbles: 0.45, fxThink: 0, fxHappy: 1, fxAlert: 0,
-      arms: [[62, 168, 34, 132, 48, 100, 8.5, 3.0], [104, 210, 84, 240, 96, 256, 7.0, 2.8], [216, 210, 236, 240, 224, 256, 7.0, 2.8],
-        [258, 168, 286, 132, 272, 100, 8.5, 3.0], [74, 180, 46, 152, 60, 122, 9.5, 3.1], [126, 216, 114, 246, 132, 260, 6.5, 2.9],
-        [194, 216, 206, 246, 188, 260, 6.5, 2.9], [246, 180, 274, 152, 260, 122, 9.5, 3.1]],
+      suckerCol: [192, 246, 222], cheekAlpha: 0.38, headY: -5, headTilt: 2.5, scaleX: 1.02, scaleY: 0.99, bobAmp: 5.5, bobFreq: 1.8, finAngle: 7,
+      eyeTop: 15, eyeBot: 14, eyeBotArch: 0.8, pupilScale: 1.04, lookOffsetX: 0, lookOffsetY: -1, browY: -24, browTiltL: -4, browTiltR: 4,
+      browAlpha: 0.75, mouthW: 14.5, mouthSmile: 8, mouthOpen: 4.5, mouthSkewX: 0, mouthY: 163, fxBubbles: 0.55, fxThink: 0, fxHappy: 0.55, fxAlert: 0,
+      arms: [[70, 186, 50, 218, 64, 244, 6.0, 1.9], [110, 214, 98, 248, 112, 264, 5.0, 2.0], [210, 214, 222, 248, 208, 264, 5.0, 2.0],
+        [250, 186, 270, 218, 256, 244, 6.0, 1.9], [84, 196, 64, 230, 86, 252, 6.0, 2.0], [132, 218, 124, 252, 142, 268, 4.5, 2.0],
+        [188, 218, 196, 252, 178, 268, 4.5, 2.0], [238, 182, 268, 150, 256, 118, 7.5, 2.3]],
     },
     alert: {
       mantleHi: [236, 102, 86], mantleMid: [184, 52, 54], mantleLo: [104, 24, 34], armFHi: [206, 68, 62], armFLo: [118, 28, 38],
@@ -277,7 +277,7 @@ const BillbomOctopus = (() => {
         d.setAttribute("cx", f1(218 + Math.cos(ang) * 20)); d.setAttribute("cy", f1(66 + Math.sin(ang) * 9 + hy * 0.5)); });
       const fh = Math.max(0, step(S.fxHappy, dt)); dom.happyfx.setAttribute("opacity", fh.toFixed(2));
       if (fh > 0.02) { const at = [[74, 62], [248, 56], [234, 114]]; dom.sparkEls.forEach((s, i) => {
-        s.setAttribute("transform", `translate(${at[i][0]} ${f1(at[i][1] + hy * 0.4)}) rotate(${f1(elapsed * 28 * (i % 2 ? -1 : 1))}) scale(${(0.65 + 0.45 * Math.sin(elapsed * 4.2 + i * 2.1)).toFixed(2)})`); }); }
+        s.setAttribute("transform", `translate(${at[i][0]} ${f1(at[i][1] + hy * 0.4)}) rotate(${f1(elapsed * 12 * (i % 2 ? -1 : 1))}) scale(${(0.7 + 0.18 * Math.sin(elapsed * 2.2 + i * 2.1)).toFixed(2)})`); }); }
       const fa = step(S.fxAlert, dt);
       [[dom.ring1, 0, 0.65], [dom.ring2, 0.5, 0.55]].forEach(([r, off, a]) => {
         const q = (elapsed * 1.15 + off) % 1; r.setAttribute("r", f1(68 + q * 76)); r.setAttribute("opacity", fa > 0.02 ? ((1 - q) * a * fa).toFixed(2) : "0"); });
@@ -311,7 +311,7 @@ const BillbomOctopus = (() => {
       setMood(m) {
         if (!TARGETS[m] || m === cur) return;
         const was = cur; cur = m; target(m);
-        S.scaleX.vel += m === "alert" ? 1.5 : -0.9; S.scaleY.vel += m === "alert" ? -1.1 : 1.1; S.headY.vel += m === "happy" ? -95 : 42;
+        S.scaleX.vel += m === "alert" ? 1.5 : -0.9; S.scaleY.vel += m === "alert" ? -1.1 : 1.1; S.headY.vel += m === "happy" ? -45 : 42;
         if (still()) still_frame();
         return was;
       },

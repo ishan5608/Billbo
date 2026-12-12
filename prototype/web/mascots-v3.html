@@ -783,7 +783,7 @@
           <strong>3. Happy</strong>
           <span class="mc-swatch" style="background:linear-gradient(90deg,#188A74,#A8E84A)"></span>
         </div>
-        <p>Radiant emerald glow, joyful smiling crescent eyes, rosy cheeks, and celebratory raised arms.</p>
+        <p>Soft emerald glow, smiling crescent eyes, rosy cheeks and one arm raised.</p>
       </div>
 
       <div class="mood-card" data-card="alert">
@@ -827,7 +827,7 @@
         happy: {
           tag: "STATE · HAPPY",
           title: "Happy · <span>Books Balanced</span>",
-          desc: "Radiant emerald shimmer, buoyant lift, warm crescent smile, and all eight arms sweeping upward in celebration.",
+          desc: "Soft emerald glow, a gentle lift, smiling crescent eyes and one arm raised: pleased, not over the top.",
           pill: "ALL CLEAR",
           bubble: "All checks passed: ₹14,400 of credit is safe to claim. Your accountant checks and files.",
           auraRgb: "60, 232, 168"
@@ -966,61 +966,25 @@
           ]
         },
 
-        happy: {
-          mantleHi:   [64, 214, 176],
-          mantleMid:  [24, 140, 118],
-          mantleLo:   [12, 76, 67],
-          armFHi:     [36, 166, 140],
-          armFLo:     [16, 92, 80],
-          armBHi:     [22, 112, 95],
-          armBLo:     [10, 58, 52],
-          spotCol:    [172, 240, 78],
-          irisCol:    [168, 232, 74],
-          cheekCol:   [255, 136, 132],
-          suckerCol:  [192, 246, 222],
-          cheekAlpha: 0.52,
-
-          headY: -12,
-          headTilt: 3.5,
-          scaleX: 1.04,
-          scaleY: 0.98,
-          bobAmp: 9.5,
-          bobFreq: 2.75,
-          finAngle: 14,
-
-          eyeTop: 15.0,
-          eyeBot: 14.0,
-          eyeBotArch: 0.88,  // Joyful smiling crescent eyes!
-          pupilScale: 1.08,
-          lookOffsetX: 0,
-          lookOffsetY: -1.5,
-          browY: -26,
-          browTiltL: -6,
-          browTiltR: 6,
-          browAlpha: 0.82,
-
-          mouthW: 17.5,
-          mouthSmile: 10.5,
-          mouthOpen: 11.5,
-          mouthSkewX: 0,
-          mouthY: 162,
-
-          fxBubbles: 0.45,
-          fxThink: 0,
-          fxHappy: 1,
-          fxAlert: 0,
-
+        happy: {  // calmer than the first version (13 Dec): soft smile, one arm up, slow sparkles
+          mantleHi:   [64, 214, 176], mantleMid: [24, 140, 118], mantleLo: [12, 76, 67],
+          armFHi:     [36, 166, 140], armFLo: [16, 92, 80], armBHi: [22, 112, 95], armBLo: [10, 58, 52],
+          spotCol:    [172, 240, 78], irisCol: [168, 232, 74], cheekCol: [255, 136, 132], suckerCol: [192, 246, 222],
+          cheekAlpha: 0.38,
+          headY: -5, headTilt: 2.5, scaleX: 1.02, scaleY: 0.99, bobAmp: 5.5, bobFreq: 1.8, finAngle: 7,
+          eyeTop: 15.0, eyeBot: 14.0, eyeBotArch: 0.8, pupilScale: 1.04, lookOffsetX: 0, lookOffsetY: -1,
+          browY: -24, browTiltL: -4, browTiltR: 4, browAlpha: 0.75,
+          mouthW: 14.5, mouthSmile: 8, mouthOpen: 4.5, mouthSkewX: 0, mouthY: 163,
+          fxBubbles: 0.55, fxThink: 0, fxHappy: 0.55, fxAlert: 0,
           arms: [
-            // Joyful buoyant sweep — outer arms raised high in celebration!
-            [62, 168,  34, 132,  48, 100,  8.5, 3.0],
-            [104, 210, 84, 240,  96, 256,  7.0, 2.8],
-            [216, 210, 236, 240, 224, 256, 7.0, 2.8],
-            [258, 168, 286, 132, 272, 100, 8.5, 3.0],
-            // Front 4: High cheering curves + bouncy lower curls
-            [74, 180,  46, 152,  60, 122,  9.5, 3.1],
-            [126, 216, 114, 246, 132, 260, 6.5, 2.9],
-            [194, 216, 206, 246, 188, 260, 6.5, 2.9],
-            [246, 180, 274, 152, 260, 122, 9.5, 3.1]
+            [70, 186, 50, 218, 64, 244, 6.0, 1.9],
+            [110, 214, 98, 248, 112, 264, 5.0, 2.0],
+            [210, 214, 222, 248, 208, 264, 5.0, 2.0],
+            [250, 186, 270, 218, 256, 244, 6.0, 1.9],
+            [84, 196, 64, 230, 86, 252, 6.0, 2.0],
+            [132, 218, 124, 252, 142, 268, 4.5, 2.0],
+            [188, 218, 196, 252, 178, 268, 4.5, 2.0],
+            [238, 182, 268, 150, 256, 118, 7.5, 2.3]
           ]
         },
 
@@ -1410,7 +1374,7 @@
         if (changing) {
           state.scaleX.vel += mood === "alert" ? 1.5 : -0.9;
           state.scaleY.vel += mood === "alert" ? -1.1 : 1.1;
-          state.headY.vel  += mood === "happy" ? -95 : 42;
+          state.headY.vel  += mood === "happy" ? -45 : 42;
         }
 
         // Sync UI Labels & Mood Aura
@@ -1663,8 +1627,8 @@
         if (fxH > 0.02) {
           const coords = [[74, 62], [248, 56], [234, 114]];
           dom.fxSparks.forEach((sp, i) => {
-            const sc = 0.65 + 0.45 * Math.sin(elapsed * 4.2 + i * 2.1);
-            const rot = elapsed * 28 * (i % 2 === 0 ? 1 : -1);
+            const sc = 0.7 + 0.18 * Math.sin(elapsed * 2.2 + i * 2.1);
+            const rot = elapsed * 12 * (i % 2 === 0 ? 1 : -1);
             sp.setAttribute("transform", `translate(${coords[i][0]} ${(coords[i][1] + hy * 0.4).toFixed(1)}) rotate(${rot.toFixed(1)}) scale(${sc.toFixed(2)})`);
           });
         }
