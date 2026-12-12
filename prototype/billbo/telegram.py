@@ -167,9 +167,10 @@ _told_unlinked = set()
 
 
 def owner_for(chat_id):
-    """TELEGRAM_CHATS in .env, or a chat linked from the workspace with a one-time code."""
+    """A chat linked from the workspace with a one-time code, or else TELEGRAM_CHATS in .env.
+    The workspace link wins: it is the newer, deliberate choice (".env" is only the first setup)."""
     from . import workspace
-    return config()["chats"].get(str(chat_id)) or workspace.linked_owner("telegram", chat_id)
+    return workspace.linked_owner("telegram", chat_id) or config()["chats"].get(str(chat_id))
 
 
 def handle_update(update):

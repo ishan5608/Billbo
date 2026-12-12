@@ -189,7 +189,7 @@ def handle_message(m, send=None, fetch=None, owner_lookup=None, combine=False, c
                 send(phone, r["text"])
                 return [r]
             return []
-    owner_id = (owner_lookup or config()["numbers"].get)(phone) or workspace.linked_owner(channel, phone)
+    owner_id = workspace.linked_owner(channel, phone) or (owner_lookup or config()["numbers"].get)(phone)
     if owner_id is None or not orchestrator.owner_row(owner_id):
         db.audit(None, AGENT, "ignored message from a number that is not linked", phone[-4:].rjust(10, "*"))
         return []

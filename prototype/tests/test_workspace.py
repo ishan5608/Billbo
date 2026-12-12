@@ -228,6 +228,15 @@ class WorkspaceTests(unittest.TestCase):
         self.call("/api/v2/unlink", {"channel": "telegram"}, cookie=c)
         self.assertIsNone(telegram.owner_for(chat))
 
+    def test_a_workspace_link_wins_over_the_env_file(self):
+        os.environ["TELEGRAM_CHATS"] = f"777003={RAMESH}"
+        try:
+            self.assertEqual(telegram.owner_for(777003), RAMESH)  # first setup in .env
+            workspace.redeem("/start " + workspace.link_code(ANIL, "telegram"), "telegram", "777003")
+            self.assertEqual(telegram.owner_for(777003), ANIL)  # relinked from the workspace
+        finally:
+            os.environ.pop("TELEGRAM_CHATS", None)
+
     def test_old_code_does_not_link(self):
         code = workspace.link_code(ANIL, "telegram")
         db.run("UPDATE link_codes SET ts=ts-3600")

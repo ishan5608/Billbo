@@ -342,6 +342,15 @@ def _route(owner, text):
     return out
 
 
+ADVICE = re.compile(r"\b(why|how|should|suggest|advice|advise|explain|enlighten|plan|strategy|automate|master|"
+                    r"kyun|kyon|kaise|kya karu|kya karun|batao|samjhao)\b", re.I)
+
+
+def _wants_advice(text):
+    """A real question, not a one-word command: more than a few words, or asks why/how/what to do."""
+    return len(text.split()) > 6 or bool(ADVICE.search(text))
+
+
 def _on_text_ai(owner, text):
     """Handle a message the fixed commands did not catch. None means: fall back to Billbo's own rules."""
     oid = owner["id"]
@@ -360,6 +369,10 @@ def _on_text_ai(owner, text):
             return [say(oid, t(owner["lang"], "eway_ready", vehicle=r["vehicle"]), dispatch.AGENT)]
         return [say(oid, f"Noted vehicle {r['vehicle']}, but there is no e-way bill draft waiting for it.",
                     dispatch.AGENT)]
+    if intent in ("credit", "suppliers", "due", "summary") and _wants_advice(text):
+        # "summary aur batao kya karu", "why is my credit held back?": the specialist's figures alone are not
+        # an answer, so the Assistant (Master Accountant on Ultra) answers with the same figures and advice.
+        return advisor.answer(owner, text, r["reply_language"])
     if intent == "credit":
         return [_credit_status(owner)]
     if intent == "suppliers":

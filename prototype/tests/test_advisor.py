@@ -103,6 +103,16 @@ class AdvisorTests(unittest.TestCase):
         self.assertIn("Master Accountant", replies[0]["agent"])
         self.assertIn("SUPPLIER SCORECARD", self.fake.calls[-1][1])  # the deeper facts
 
+    def test_a_real_question_about_a_summary_gets_advice_not_just_figures(self):
+        self.fake.handlers.update(router=route("summary"), master=lambda m: "Do first: chase Goa Switchgear.")
+        out = orch.handle(ANIL, "text", "Master accountant pls give me summary and suggest me what to do")
+        self.assertIn("chase Goa Switchgear", texts(out))
+        self.assertEqual(self.fake.agents_called(), ["router", "master"])
+        self.fake.calls.clear()
+        self.fake.handlers.update(router=route("summary"))
+        orch.handle(ANIL, "text", "show me the summary pls")  # a plain request stays with the Returns agent
+        self.assertNotIn("master", self.fake.agents_called())
+
     def test_review_is_ultra_only(self):
         self.fake.handlers.update(master=lambda m: "Your month: sales are steady and all credit is safe.")
         self.assertIn("Billbo Ultra", texts(orch.handle(RAMESH, "text", "review")))

@@ -108,12 +108,13 @@ def incoming(payload):
 def owner_for(sender):
     from . import workspace
     c = config()
+    digits = re.sub(r"\D", "", sender) if re.fullmatch(r"\+?\d+", sender) else None
+    linked = workspace.linked_owner("whatsapp", digits or sender)  # a workspace link wins over .env
+    if linked:
+        return linked
     if sender in c["users"]:
         return c["users"][sender]
-    if re.fullmatch(r"\+?\d+", sender):
-        digits = re.sub(r"\D", "", sender)
-        return c["numbers"].get(digits) or workspace.linked_owner("whatsapp", digits)
-    return workspace.linked_owner("whatsapp", sender)
+    return c["numbers"].get(digits) if digits else None
 
 
 # ---------- sending ----------
