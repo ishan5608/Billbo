@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import db, lyzr, media, plans, rules, twilio_wa, whatsapp
+from . import db, dialog360, lyzr, media, plans, rules, twilio_wa, whatsapp
 from .agents import intake, itc_guard, ledger, orchestrator, returns
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -121,7 +121,8 @@ class Handler(BaseHTTPRequestHandler):
                 d = client_detail(oid)
                 return self._json(d) if d else self._json({"error": "unknown client"}, 404)
             if u.path == "/api/ai":
-                return self._json(dict(lyzr.status(), media=media.status(), whatsapp=whatsapp.status(), twilio=twilio_wa.status()))
+                return self._json(dict(lyzr.status(), media=media.status(), whatsapp=whatsapp.status(), twilio=twilio_wa.status(),
+                                       dialog360=dialog360.status()))
             if u.path == "/webhook/whatsapp":
                 challenge = whatsapp.verify(q)
                 if challenge is None:
@@ -147,6 +148,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._whatsapp(raw)
             if u.path == "/webhook/twilio":
                 return self._twilio(raw)
+            if u.path.startswith("/webhook/360dialog"):
+                return self._dialog360(u.path, raw)
             body = json.loads(raw or b"{}")
             oid = int(body.get("owner_id", 0) or 0)
             if u.path == "/api/media":
@@ -219,6 +222,19 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, "bad signature", "text/plain")
         return self._send(200, twilio_wa.answer(fields), "text/xml")  # replies ride on the answer
 
+    def _dialog360(self, path, raw):
+        if not dialog360.enabled():
+            return self._send(503, "360dialog is not configured", "text/plain")
+        if not dialog360.secret_ok(path[len("/webhook/360dialog/"):] if path.startswith("/webhook/360dialog/") else ""):
+            db.audit(None, dialog360.AGENT, "webhook rejected: wrong or missing secret", "")
+            return self._send(403, "forbidden", "text/plain")
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            return self._send(400, "bad json", "text/plain")
+        dialog360.enqueue(payload)  # answer at once; the worker thread does the slow part
+        return self._send(200, "ok", "text/plain")
+
     def _media(self, oid, body):
         """A real photo or voice note from the web chat's upload and record buttons."""
         kind = body.get("kind")
@@ -248,6 +264,9 @@ def serve(port=8000, host="127.0.0.1"):
     w = whatsapp.status()
     print("  WhatsApp:              " + (f"on, webhook at /webhook/whatsapp, {w['numbers']} linked number(s)"
                                          if w["enabled"] else "off (missing " + ", ".join(w["missing"]) + ")"))
+    d = dialog360.status()
+    print("  WhatsApp via 360dialog: " + (f"on, {d['sent']} of {d['limit']} sandbox messages used"
+                                          if d["enabled"] else "off (missing " + ", ".join(d["missing"]) + ")"))
     t = twilio_wa.status()
     print("  WhatsApp via Twilio:   " + (f"on, webhook at /webhook/twilio, {t['numbers']} linked number(s)"
                                          if t["enabled"] else "off (missing " + ", ".join(t["missing"]) + ")"))

@@ -2,7 +2,22 @@
 
 About 20 minutes the first time. You get a Meta test number that the team's own phones (up to 5) can chat with. Billbo then answers on WhatsApp with the same agents as the web chat, and the web chat and accountant dashboard show the same conversation live.
 
-> **For the demo, use the Twilio route (section 0).** A brand-new Meta business portfolio can receive messages but cannot send any until the business is verified (error 131031 "Business Account locked", 5 Dec). Twilio's WhatsApp Sandbox needs no business verification. Billbo runs both routes side by side with the same rules; sections 1 to 6 are the Meta route.
+> **For the demo, use the 360dialog Sandbox (section 00).** It is official, free and needs no business verification. Meta's own route stays locked until the business is verified (checked again 12 Dec), and a Twilio trial cannot send free text.
+
+## 00. 360dialog WhatsApp Sandbox (free, text only)
+
+1. On the phone that will demo, send `START` (uppercase) on WhatsApp to **+55 11 4673 3492**. It replies with an API key tied to that phone.
+2. Paste the key after `D360_API_KEY=` in `prototype/.env`. The phone's number must be in `WHATSAPP_NUMBERS` (it already is for the team's phone).
+3. Double-click `prototype\start_whatsapp_ngrok.bat` and leave it open.
+4. Double-click `prototype\setup_360dialog.bat`. It makes a random webhook secret (the sandbox does not sign its webhooks, so the secret in the URL is what keeps strangers out) and points the sandbox at `https://<NGROK_DOMAIN>/webhook/360dialog/<secret>`.
+5. Message the sandbox number `due`.
+
+Limits, and what Billbo does about them:
+- **25 messages per key in total**, counting every request, even refused ones. Billbo sends each answer as one message, counts them (the Billbo window and `/api/ai` show how many are used; a demo reset does not clear the count) and stops at 25. Rehearse in the web chat and save WhatsApp for the recording.
+- **Text only**: the sandbox cannot download photos or voice notes. Billbo answers those with a pointer to the web chat, which reads both.
+- **One recipient**: only the phone that sent START.
+
+> **Older note (5 Dec):** the Twilio route (section 0) A brand-new Meta business portfolio can receive messages but cannot send any until the business is verified (error 131031 "Business Account locked", 5 Dec). Twilio's WhatsApp Sandbox needs no business verification. Billbo runs both routes side by side with the same rules; sections 1 to 6 are the Meta route.
 
 ## 0. Twilio WhatsApp Sandbox (no business verification)
 

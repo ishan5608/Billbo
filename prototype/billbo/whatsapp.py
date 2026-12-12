@@ -160,15 +160,21 @@ def download_media(media_id):
 
 # ---------- handling one message ----------
 
-def handle_message(m, send=None, fetch=None):
-    """Handle one incoming WhatsApp message and send Billbo's replies. Returns the replies sent.
+class MediaUnavailable(Exception):
+    """A route that cannot fetch photos or voice notes; the message is said to the owner as is."""
 
-    send(phone, text) and fetch(media_id) -> (bytes, mime) default to Meta's Graph API; the Twilio
-    route (twilio_wa.py) passes its own, so both routes share every rule below."""
+
+def handle_message(m, send=None, fetch=None, owner_lookup=None, combine=False):
+    """Handle one incoming message and send Billbo's replies. Returns the replies sent.
+
+    send(sender, text) and fetch(media_id) -> (bytes, mime) default to Meta's Graph API; the other
+    routes (Twilio, 360dialog, Telegram) pass their own, so every route shares the rules below.
+    owner_lookup(sender) -> owner id defaults to WHATSAPP_NUMBERS. combine=True sends all of one
+    answer as a single message (for a route that counts messages)."""
     send, fetch = send or send_text, fetch or download_media
     from .agents import orchestrator  # imported here: the orchestrator imports half of Billbo
-    phone = re.sub(r"\D", "", str(m.get("from", "")))
-    owner_id = config()["numbers"].get(phone)
+    phone = str(m.get("from", "")) if owner_lookup else re.sub(r"\D", "", str(m.get("from", "")))
+    owner_id = (owner_lookup or config()["numbers"].get)(phone)
     if owner_id is None or not orchestrator.owner_row(owner_id):
         db.audit(None, AGENT, "ignored message from a number that is not linked", phone[-4:].rjust(10, "*"))
         return []
@@ -197,11 +203,17 @@ def handle_message(m, send=None, fetch=None):
         else:
             db.audit(owner_id, AGENT, f"unsupported message type {kind}", "")
             replies = [orchestrator.say(owner_id, UNSUPPORTED, AGENT)]
+    except MediaUnavailable as e:
+        db.audit(owner_id, AGENT, "photo or voice note not available on this route", kind or "")
+        replies = [orchestrator.say(owner_id, str(e), AGENT)]
     except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError) as e:
         db.audit(owner_id, AGENT, "could not fetch the photo or voice note", f"{type(e).__name__}: {e}"[:200])
         replies = [orchestrator.say(owner_id, "That did not come through. Please send it again.", AGENT)]
-    for r in replies:
-        send(phone, r["text"])
+    if combine and len(replies) > 1:
+        send(phone, "\n\n".join(r["text"] for r in replies))
+    else:
+        for r in replies:
+            send(phone, r["text"])
     return replies
 
 

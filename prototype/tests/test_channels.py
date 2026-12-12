@@ -19,7 +19,7 @@ from pathlib import Path
 os.environ.setdefault("BILLBO_DB", os.path.join(tempfile.mkdtemp(), "test.db"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from billbo import db, lyzr, media, server, twilio_wa, whatsapp  # noqa: E402
+from billbo import db, dialog360, lyzr, media, server, twilio_wa, whatsapp  # noqa: E402
 from billbo.agents import orchestrator as orch  # noqa: E402
 from test_lyzr import KAVERI, FakeLyzr, route  # noqa: E402
 
@@ -136,6 +136,23 @@ class FakeTwilio:
         return " | ".join(t for p, t in self.sent if p == to)
 
 
+class FakeD360:
+    """Stands in for the 360dialog sandbox API."""
+
+    def __init__(self):
+        self.sent, self.webhooks = [], []
+
+    def __call__(self, method, url, headers, body=None):
+        assert headers["D360-API-KEY"] == "d360-test-key"
+        if url == "https://waba-sandbox.360dialog.io/v1/messages":
+            self.sent.append((body.get("to") or body.get("recipient"), body["text"]["body"]))
+            return {"messages": [{"id": "wamid.d360"}]}
+        if url == "https://waba-sandbox.360dialog.io/v1/configs/webhook":
+            self.webhooks.append(body["url"])
+            return {"url": body["url"]}
+        raise AssertionError(f"unexpected call {method} {url}")
+
+
 def tw(body="", sender=RAMESH_PHONE, media=(), sid=None):
     f = {"MessageSid": sid or "SM" + os.urandom(6).hex(), "AccountSid": "ACtest", "From": f"whatsapp:+{sender}",
          "To": "whatsapp:+14155238886", "Body": body, "NumMedia": str(len(media)), "ProfileName": "Ramesh"}
@@ -159,7 +176,9 @@ ENV = {"BILLBO_AI": "on", "LYZR_API_KEY": "test-key", "LYZR_AGENT_READER_ID": "t
        "WHATSAPP_TOKEN": "test-token", "WHATSAPP_PHONE_NUMBER_ID": "PNID", "WHATSAPP_VERIFY_TOKEN": "verify-me",
        "WHATSAPP_APP_SECRET": SECRET, "WHATSAPP_NUMBERS": f"{RAMESH_PHONE}={RAMESH}, +{FATHIMA_PHONE}={FATHIMA}",
        "TWILIO_ACCOUNT_SID": "ACtest", "TWILIO_AUTH_TOKEN": "tw-token", "TWILIO_WHATSAPP_FROM": "",
-       "TWILIO_WEBHOOK_URL": "", "TWILIO_REPLY": ""}
+       "TWILIO_WEBHOOK_URL": "", "TWILIO_REPLY": "",
+       "D360_API_KEY": "d360-test-key", "D360_WEBHOOK_SECRET": "s3cret-path", "D360_USER_IDS": "",
+       "D360_LIMIT": "", "D360_BASE": ""}
 
 
 class ChannelTests(unittest.TestCase):
@@ -169,6 +188,7 @@ class ChannelTests(unittest.TestCase):
         self._env_file, lyzr.ENV_FILE = lyzr.ENV_FILE, Path(tempfile.mkdtemp()) / "none.env"  # never the real .env
         self.lyzr, self.gemini, self.meta = FakeLyzr(), FakeGemini(), FakeMeta()
         self.twilio = twilio_wa._transport = FakeTwilio()
+        self.d360 = dialog360._transport = FakeD360()
         self.upload, self.stt = FakeUpload(), FakeSTT()
         self.lyzr.handlers["reader"] = lambda m: self.reader_answer
         self.reader_answer = BILL_OCR
@@ -179,11 +199,14 @@ class ChannelTests(unittest.TestCase):
         self._sleep = lyzr.time.sleep
         lyzr.time.sleep = lambda s: None
         db.reset()
+        dialog360._counter_table()
+        db.run("DELETE FROM counters")
 
     def tearDown(self):
         lyzr.ENV_FILE = self._env_file
         lyzr._transport, media._transport, whatsapp._transport = lyzr._http_post, media._http_json, whatsapp._http
         twilio_wa._transport = twilio_wa._http
+        dialog360._transport = dialog360._http
         lyzr._upload_transport, media._raw_transport = lyzr._http_upload, media._http_raw
         media._local_whisper_installed = self._local
         lyzr.time.sleep = self._sleep
@@ -507,6 +530,60 @@ class ChannelTests(unittest.TestCase):
         self.assertEqual(twilio_wa.expected_signature("https://mycompany.com/myapp.php?foo=1&bar=2", doc,
                                                       "12345"), "0/KCTR6DLpKmkAf8muzZqo1nDgQ=")
 
+    # ---------- WhatsApp through the 360dialog sandbox ----------
+
+    def test_360dialog_text_gets_one_combined_message(self):
+        self.lyzr.handlers.update(router=route("dispatch", amount=200000, buyer="Ram Traders", buyer_state="other"))
+        dialog360.process(wa("text", text={"body": "kal do lakh ka maal Ram Traders Goa ja raha hai"}))
+        dialog360.process(wa("text", text={"body": "due"}))
+        self.assertEqual(len(self.d360.sent), 2)  # one message per answer: the sandbox allows 25 in all
+        self.assertEqual(self.d360.sent[0][0], RAMESH_PHONE)
+        self.assertIn("e-way bill", self.d360.sent[0][1])
+        self.assertEqual(dialog360.used(), 2)
+        self.assertEqual(self.meta.sent, [])
+
+    def test_360dialog_photo_and_voice_point_to_the_web_chat(self):
+        dialog360.process(wa("image", image={"id": "img1", "mime_type": "image/jpeg"}))
+        dialog360.process(wa("audio", audio={"id": "aud1", "mime_type": "audio/ogg"}))
+        self.assertEqual([t for _, t in self.d360.sent], [dialog360.NO_MEDIA] * 2)
+        self.assertEqual(self.upload.files, [])  # nothing was fetched or read
+
+    def test_360dialog_unknown_number_and_retry(self):
+        dialog360.process(wa("text", sender=STRANGER, text={"body": "due"}))
+        p = wa("text", text={"body": "due"})
+        dialog360.process(p)
+        dialog360.process(p)
+        self.assertEqual(len(self.d360.sent), 1)
+
+    def test_360dialog_stops_at_the_sandbox_limit_and_survives_a_reset(self):
+        os.environ["D360_LIMIT"] = "2"
+        for _ in range(3):
+            dialog360.process(wa("text", text={"body": "due"}))
+        self.assertEqual(len(self.d360.sent), 2)
+        self.assertTrue(db.one("SELECT 1 FROM audit WHERE action LIKE 'not sent: the sandbox%'"))
+        db.reset()  # a demo reset must not forget how many sandbox messages are used
+        self.assertEqual(dialog360.used(), 2)
+
+    def test_360dialog_business_scoped_user_id(self):
+        os.environ["D360_USER_IDS"] = "IN.555=1"
+        p = wa("text", text={"body": "due"})
+        m = p["entry"][0]["changes"][0]["value"]["messages"][0]
+        m["from_user_id"] = "IN.555"
+        del m["from"]
+        dialog360.process(p)
+        self.assertEqual(self.d360.sent[0][0], "IN.555")
+
+    def test_360dialog_setup_makes_a_secret_and_sets_the_webhook(self):
+        os.environ.pop("D360_WEBHOOK_SECRET")
+        lyzr.ENV_FILE.write_text("D360_API_KEY=d360-test-key\n", encoding="utf-8")
+        url = dialog360.setup("https://demo.ngrok-free.dev")
+        secret = dialog360.config()["secret"]
+        self.assertGreater(len(secret), 16)
+        self.assertEqual(self.d360.webhooks, [url])
+        self.assertEqual(url, "https://demo.ngrok-free.dev/webhook/360dialog/" + secret)
+        self.assertEqual(dialog360.used(), 0)  # setting the webhook is not a message
+        os.environ["D360_WEBHOOK_SECRET"] = "s3cret-path"
+
 
 class ServerTests(ChannelTests.__base__):
     """The real HTTP server on a free port: Meta's webhook calls and the web chat's upload button."""
@@ -638,6 +715,16 @@ class ServerTests(ChannelTests.__base__):
         whatsapp.wait_idle(timeout=60)
         self.assertEqual(len(self.twilio.sent), before)
 
+    def test_360dialog_webhook_needs_the_secret(self):
+        raw = json.dumps(wa("text", text={"body": "due"})).encode()
+        h = {"Content-Type": "application/json"}
+        self.assertEqual(self.call("/webhook/360dialog/wrong", raw, h, "POST")[0], 403)
+        self.assertEqual(self.call("/webhook/360dialog", raw, h, "POST")[0], 403)
+        self.assertEqual(self.call("/webhook/360dialog/s3cret-path", raw, h, "POST"), (200, "ok"))
+        self.assertTrue(whatsapp.wait_idle(timeout=60))
+        self.assertEqual(len(self.d360.sent), 1)
+        self.assertIn("GSTR-3B", self.d360.sent[0][1])
+
     def test_status_shows_all_three_channels(self):
         s = json.loads(self.call("/api/ai")[1])
         self.assertTrue(s["enabled"] and s["whatsapp"]["enabled"])
@@ -645,6 +732,8 @@ class ServerTests(ChannelTests.__base__):
         self.assertEqual(s["media"]["voice"][:2], ["hf", "groq"])
         self.assertEqual(s["whatsapp"]["numbers"], 2)
         self.assertTrue(s["twilio"]["enabled"])
+        self.assertEqual((s["dialog360"]["enabled"], s["dialog360"]["limit"]), (True, 25))
+        self.assertNotIn("s3cret", json.dumps(s))
 
 
 if __name__ == "__main__":
