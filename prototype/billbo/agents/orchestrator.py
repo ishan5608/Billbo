@@ -212,6 +212,14 @@ def _resolve_pending(owner, text):
             db.audit(oid, intake.AGENT, "owner confirmed unclear field", bill["invoice"])
             return _post_bill(owner, bill)
         return None
+    if state["type"] == "direction":
+        bought = re.search(r"\b(bought|buy|purchased?|kharid\w*|liya|lia|maal aaya)\b", low)
+        sold = re.search(r"\b(sold|sell|sale|bech\w*|diya)\b", low)
+        if bool(bought) != bool(sold):
+            db.set_pending(oid, None)
+            return _on_ai_bill(owner, state["text"], "purchase" if bought else "sale") or [
+                say(oid, "I could not read that bill again. Please send the photo once more.", intake.AGENT)]
+        return None
     if state["type"] == "notice_text":
         db.set_pending(oid, None)  # asked once; anything short is routed as usual
         if len(text.strip()) >= 20:
@@ -362,16 +370,18 @@ def _on_text_ai(owner, text):
     return None
 
 
-def _on_ai_bill(owner, text):
+def _on_ai_bill(owner, text, direction=None):
     oid = owner["id"]
     try:
-        r = intake.read_with_ai(text)
+        r = intake.read_with_ai(text, owner=dict(owner), direction=direction)
     except lyzr.LyzrError as e:
         db.audit(oid, intake.AGENT, "Lyzr could not read the bill, used rules", str(e))
         return None
     if r["not_a_bill"]:
         return [say(oid, f"This looks like {r['not_a_bill']}, not a bill. " + HELP, intake.AGENT + AI)]
     if not r["bill"]:
+        if r.get("need") == "direction":  # remember the bill so the answer can finish it
+            db.set_pending(oid, {"type": "direction", "text": text[:4000]})
         return [say(oid, r["ask"], intake.AGENT + AI)]
     bill = r["bill"]
     db.audit(oid, intake.AGENT, "bill read by Lyzr", f"{bill['party']} {bill['invoice']} conf {bill['confidence']}")
@@ -381,7 +391,9 @@ def _on_ai_bill(owner, text):
     return _post_bill(owner, bill)
 
 
-_PENDING_HINT = {"clarify": "yes, or the corrected amount for the bill", "vehicle": "the vehicle number",
+_PENDING_HINT = {"clarify": "yes, or the corrected amount for the bill",
+                 "direction": "did the owner buy (purchase) or sell (sale) the goods on this bill",
+                 "vehicle": "the vehicle number",
                  "reminder": "yes or no: should Billbo draft a reminder to the supplier",
                  "buyer_state": "is the buyer in Karnataka or in another state"}
 
@@ -402,6 +414,8 @@ def _ai_pending_answer(owner, text):
         return r["vehicle"]
     if r["buyer_state"] in ("karnataka", "other") and state["type"] == "buyer_state":
         return r["buyer_state"]
+    if state["type"] == "direction" and r["intent"] in ("purchase", "sale", "bought", "sold"):
+        return "bought" if r["intent"] in ("purchase", "bought") else "sold"
     return None
 
 

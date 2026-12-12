@@ -44,18 +44,42 @@ def parse_text(text):
             "gst": int(m.group(6).replace(",", "")), "confidence": 1.0, "unclear": None}
 
 
-def read_with_ai(text, today=None):
+_ANY_GSTIN = re.compile(r"(?<![0-9A-Z])\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z](?![0-9A-Z])")
+
+
+def infer_direction(text, owner):
+    """Purchase or sale, worked out in code from where the owner's own GSTIN sits on the bill.
+    A tax invoice starts with the seller's GSTIN, so if that is the owner's it is a sale; if the owner's
+    GSTIN appears only further down (bill to / buyer), it is a purchase. None if the owner's GSTIN is not
+    on the bill at all."""
+    mine = re.sub(r"\s", "", str((owner or {}).get("gstin") or "")).upper()
+    if not mine:
+        return None
+    found = _ANY_GSTIN.findall(text.upper())
+    if mine not in found:
+        return None
+    return "sale" if found[0] == mine else "purchase"
+
+
+def read_with_ai(text, today=None, owner=None, direction=None):
     """Ask the Lyzr Intake agent to read a bill given as text.
 
-    Returns {"bill": dict or None, "ask": question for the owner or None, "not_a_bill": str or None}.
-    The agent only copies what is on the bill; the GST total is added up here, in code.
+    Returns {"bill": dict or None, "ask": question for the owner or None, "not_a_bill": str or None,
+    "need": "direction" when only purchase-or-sale is missing}.
+    The agent only copies what is on the bill; the GST total is added up here, in code. Purchase or sale
+    comes from the owner's answer (direction), else from the owner's GSTIN on the bill, else from the agent.
     Raises lyzr.LyzrError if Lyzr is unavailable or answers nonsense."""
     today = today or date.today().isoformat()
-    ans = lyzr.parse_json(lyzr.chat("intake", f"Today is {today}.\n{text}"))
+    who = ""
+    if owner and owner.get("gstin"):
+        who = (f"The owner is {owner.get('business') or owner.get('name')}, GSTIN {owner['gstin']}. A bill addressed "
+               "to the owner is a purchase and the party is the seller; a bill the owner issued is a sale and the "
+               "party is the buyer. Never give the owner as the party.\n")
+    ans = lyzr.parse_json(lyzr.chat("intake", f"Today is {today}.\n{who}{text}"))
     if ans.get("not_a_bill"):
         return {"bill": None, "ask": None, "not_a_bill": str(ans.get("looks_like") or "something else")[:80]}
     ask = str(ans["ask_back"]).strip()[:200] if ans.get("ask_back") else None
-    direction = str(ans.get("direction") or "").lower()
+    direction = direction or infer_direction(text, owner) or str(ans.get("direction") or "").lower()
     gstin = re.sub(r"\s", "", str(ans.get("party_gstin") or "")).upper()
     taxable = lyzr.to_int(ans.get("taxable"))
     parts = [lyzr.to_int(ans.get(k)) for k in ("cgst", "sgst", "igst")]
@@ -65,15 +89,20 @@ def read_with_ai(text, today=None):
         confidence = max(0.0, min(1.0, float(ans.get("confidence", 0))))
     except (TypeError, ValueError):
         confidence = 0.0
+    if owner and gstin and gstin == re.sub(r"\s", "", str(owner.get("gstin") or "")).upper():
+        missing_party = True  # the agent gave the owner as the party: not trusted
+    else:
+        missing_party = False
     bill = {"direction": direction, "party": str(ans.get("party") or "").strip()[:80], "party_gstin": gstin,
             "invoice": str(ans.get("invoice") or "").strip()[:40], "date": str(ans.get("date") or "")[:10],
             "taxable": taxable, "gst": gst, "total": lyzr.to_int(ans.get("total")),
             "confidence": confidence, "unclear": None, "doubts": [], "source": "lyzr"}
     missing = [k for k in ("party", "party_gstin", "invoice") if not bill[k]]
+    if missing_party:
+        missing = ["party", "party_gstin"] + [m for m in missing if m not in ("party", "party_gstin")]
     if direction not in ("purchase", "sale"):
-        return {"bill": None, "not_a_bill": None,
-                "ask": ask or "Did you buy these goods (purchase) or sell them (sale)? Please send the bill again "
-                              "with that word."}
+        return {"bill": None, "not_a_bill": None, "need": "direction",
+                "ask": ask or "Did you buy these goods (purchase) or sell them (sale)? Reply bought or sold."}
     if missing:
         return {"bill": None, "not_a_bill": None,
                 "ask": ask or f"I could not read the {', '.join(missing).replace('party_gstin', 'GSTIN')} on this "
