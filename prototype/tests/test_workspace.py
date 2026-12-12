@@ -274,7 +274,8 @@ class WorkspaceTests(unittest.TestCase):
         for page in ("/", "/app", "/firm", "/ui.css", "/ui.js", "/favicon.svg", "/portal", "/classic/chat", "/brand",
                      "/logo.svg", "/logo-mark.svg", "/mascot/master.svg", "/mascot/master-thinking.svg",
                      "/mascot/master-happy.svg", "/mascot/master-alert.svg", "/mascot/master-avatar.svg", "/mascots",
-                     "/mascot/master-thinking-avatar.svg", "/mascot/master-happy-avatar.svg", "/mascot/master-alert-avatar.svg"):
+                     "/mascot/master-thinking-avatar.svg", "/mascot/master-happy-avatar.svg", "/mascot/master-alert-avatar.svg",
+                     "/mascots-v2", "/mascots/compare", "/mascot/v2/master.svg", "/mascot/v2/master-alert-avatar.svg"):
             self.assertEqual(self.call(page)[0], 200, page)
 
 

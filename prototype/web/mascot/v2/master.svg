@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" fill="none" role="img" aria-label="Billbo Master Accountant, lobster (ready)"><title>Billbo, ready: the lobster</title><defs>
+                    <linearGradient id="lob-carapace" x1="30%" y1="10%" x2="75%" y2="95%">
+                      <stop offset="0%" stop-color="#FF8672"/>
+                      <stop offset="45%" stop-color="#EE4E38"/>
+                      <stop offset="100%" stop-color="#A82415"/>
+                    </linearGradient>
+                    <linearGradient id="lob-claw-grad" x1="20%" y1="10%" x2="85%" y2="90%">
+                      <stop offset="0%" stop-color="#FF9480"/>
+                      <stop offset="50%" stop-color="#EB4A35"/>
+                      <stop offset="100%" stop-color="#A52315"/>
+                    </linearGradient>
+                    <linearGradient id="lob-tail-grad" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#D93D28"/>
+                      <stop offset="100%" stop-color="#8C1D11"/>
+                    </linearGradient>
+                    <linearGradient id="lob-belly" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#FFD0C4"/>
+                      <stop offset="100%" stop-color="#FFA08E"/>
+                    </linearGradient>
+                    <linearGradient id="lob-v-band" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#4D7120"/>
+                      <stop offset="50%" stop-color="#A8E84A"/>
+                      <stop offset="100%" stop-color="#4D7120"/>
+                    </linearGradient>
+                    <linearGradient id="lob-v-brim" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#9BE03B" stop-opacity="0.9"/>
+                      <stop offset="100%" stop-color="#486B1D" stop-opacity="0.72"/>
+                    </linearGradient>
+                  </defs><style>
+  .bob { animation: floatBob 3.6s ease-in-out infinite; }
+  .blink-eyes { transform-origin: 150px 135px; animation: blinkLoop 4.9s infinite; }
+  .claw-l { transform-origin: 96px 150px; animation: clawSnapL 3.2s ease-in-out infinite; }
+  .claw-r { transform-origin: 204px 150px; animation: clawSnapR 3.2s ease-in-out infinite; }
+  .ant-l { transform-origin: 132px 86px; animation: antSway 2.9s ease-in-out infinite; }
+  .ant-r { transform-origin: 168px 86px; animation: antSway 2.9s ease-in-out infinite reverse; }
+  .octo-tentacles { transform-origin: 150px 190px; animation: tentacleUndulate 3.2s ease-in-out infinite; }
+  .octo-orb { animation: orbLevitate 2.2s ease-in-out infinite; }
+  .think-dots circle { animation: dotWave 1.35s ease-in-out infinite; }
+  .think-dots circle:nth-child(2) { animation-delay: .2s; } .think-dots circle:nth-child(3) { animation-delay: .4s; }
+  .flipper-l { transform-origin: 96px 146px; animation: turtleFlapL 2.5s ease-in-out infinite; }
+  .flipper-r { transform-origin: 204px 146px; animation: turtleFlapR 2.5s ease-in-out infinite; }
+  .sparkle-pop { transform-box: fill-box; transform-origin: center; animation: sparkleTwinkle 1.6s ease-in-out infinite alternate; }
+  .puf-tail { transform-origin: 218px 168px; animation: fishTailWag 1.1s ease-in-out infinite; }
+  .puf-fin-l { transform-origin: 86px 164px; animation: finFlutterL .75s ease-in-out infinite; }
+  .puf-fin-r { transform-origin: 206px 168px; animation: finFlutterR .75s ease-in-out infinite; }
+  .alert-badge { transform-origin: 244px 78px; animation: alertPulse .9s ease-in-out infinite; }
+  .alert-ping { transform-origin: 244px 78px; animation: sonarPing 1.45s cubic-bezier(0, 0, .2, 1) infinite; }
+  @keyframes floatBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+  @keyframes blinkLoop { 0%, 92%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(.08); } }
+  @keyframes clawSnapL { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-8deg); } }
+  @keyframes clawSnapR { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(8deg); } }
+  @keyframes antSway { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(7deg); } }
+  @keyframes tentacleUndulate { 0%, 100% { transform: translateY(0) skewX(0); } 50% { transform: translateY(4px) skewX(3deg); } }
+  @keyframes orbLevitate { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-7px) rotate(6deg); } }
+  @keyframes dotWave { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-5px); } }
+  @keyframes turtleFlapL { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-11deg); } }
+  @keyframes turtleFlapR { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(11deg); } }
+  @keyframes sparkleTwinkle { 0% { opacity: .35; transform: scale(.75) rotate(-12deg); } 100% { opacity: 1; transform: scale(1.2) rotate(12deg); } }
+  @keyframes fishTailWag { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(11deg); } }
+  @keyframes finFlutterL { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-16deg); } }
+  @keyframes finFlutterR { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(16deg); } }
+  @keyframes alertPulse { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-5px) scale(1.08); } }
+  @keyframes sonarPing { 0% { transform: scale(.82); opacity: .85; } 100% { transform: scale(1.75); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style><ellipse cx="150" cy="282" rx="60" ry="8" fill="#000" fill-opacity=".28"/><g class="bob">
+                  
+
+                  <!-- Segmented Sweeping Lobster Tail & 3-Blade Tail Fan -->
+                  <g id="lob-tail">
+                    <path d="M126 226C124 252 146 266 178 264C198 262 214 252 218 238C204 242 186 244 170 236C162 232 162 222 166 214Z" fill="url(#lob-tail-grad)"/>
+                    <!-- Tail Fan Blades -->
+                    <path d="M210 246C228 242 246 246 250 258C242 268 220 264 206 254Z" fill="#C4301E"/>
+                    <path d="M204 252C220 258 234 270 226 278C214 282 200 268 194 256Z" fill="#DF4430"/>
+                    <path d="M214 238C232 228 248 228 252 239C246 248 228 248 212 245Z" fill="#DF4430"/>
+                    <!-- Tail Armor Segment Ridges -->
+                    <path d="M138 244C150 242 162 238 172 232" stroke="#851A0E" stroke-width="2.6" stroke-linecap="round" opacity="0.6"/>
+                    <path d="M156 256C170 254 184 249 194 242" stroke="#851A0E" stroke-width="2.6" stroke-linecap="round" opacity="0.6"/>
+                  </g>
+
+                  <!-- Jointed Crustacean Walking Legs (3 pairs) -->
+                  <g id="lob-legs" stroke="#C43120" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M104 186L76 196L66 212"/>
+                    <path d="M108 202L82 215L76 232"/>
+                    <path d="M116 216L96 232L95 248"/>
+                    <path d="M196 186L224 196L234 212"/>
+                    <path d="M192 202L218 215L224 232"/>
+                    <path d="M184 216L204 232L205 248"/>
+                  </g>
+
+                  <!-- Long Sweeping Whip Antennae -->
+                  <g id="lob-antennae">
+                    <g class="ant-l">
+                      <path d="M132 88C116 56 84 36 42 36" stroke="#EE4E38" stroke-width="4.5" stroke-linecap="round"/>
+                      <path d="M138 86C130 68 118 60 104 58" stroke="#FF8672" stroke-width="3" stroke-linecap="round"/>
+                    </g>
+                    <g class="ant-r">
+                      <path d="M168 88C184 56 216 36 258 36" stroke="#EE4E38" stroke-width="4.5" stroke-linecap="round"/>
+                      <path d="M162 86C170 68 182 60 196 58" stroke="#FF8672" stroke-width="3" stroke-linecap="round"/>
+                    </g>
+                  </g>
+
+                  <!-- Left Hinged Lobster Pincer Claw -->
+                  <g id="lob-arm-left" class="claw-l">
+                    <path d="M102 156L72 150L58 128" stroke="#C43120" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+                    <!-- Heavy Outer Claw & Articulated Thumb Pincer -->
+                    <path d="M58 134C32 132 18 106 24 80C28 64 42 60 48 74C52 84 48 96 56 98C62 99 66 84 74 74C82 65 92 74 88 94C84 116 74 135 58 134Z" fill="url(#lob-claw-grad)"/>
+                    <path d="M32 86C34 74 40 72 44 80" stroke="#FFD0C4" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+                  </g>
+
+                  <!-- Right Hinged Lobster Pincer Claw -->
+                  <g id="lob-arm-right" class="claw-r">
+                    <path d="M198 156L228 150L242 128" stroke="#C43120" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M242 134C268 132 282 106 276 80C272 64 258 60 252 74C248 84 252 96 244 98C238 99 234 84 226 74C218 65 208 74 212 94C216 116 226 135 242 134Z" fill="url(#lob-claw-grad)"/>
+                    <path d="M268 86C266 74 260 72 256 80" stroke="#FFD0C4" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+                  </g>
+
+                  <!-- Tapered Segmented Lobster Carapace (NOT a circle!) -->
+                  <g id="lob-body-core">
+                    <path d="M150 74C184 74 206 102 206 142C206 184 186 226 150 232C114 226 94 184 94 142C94 102 116 74 150 74Z" fill="url(#lob-carapace)"/>
+                    <!-- Armored Shoulder Ridge -->
+                    <path d="M100 156C124 166 176 166 200 156" stroke="#A82415" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+                    <!-- Glossy Shell Highlight -->
+                    <path d="M120 96C130 84 146 82 158 84" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.35"/>
+
+                    <!-- Segmented Tapered Crustacean Abdomen Plates -->
+                    <path d="M116 172C128 164 172 164 184 172C182 202 168 224 150 228C132 224 118 202 116 172Z" fill="url(#lob-belly)"/>
+                    <path d="M122 184C138 190 162 190 178 184" stroke="#D94A38" stroke-width="2.6" stroke-linecap="round" opacity="0.5"/>
+                    <path d="M126 198C140 203 160 203 174 198" stroke="#D94A38" stroke-width="2.6" stroke-linecap="round" opacity="0.5"/>
+                    <path d="M132 212C142 216 158 216 168 212" stroke="#D94A38" stroke-width="2.4" stroke-linecap="round" opacity="0.45"/>
+
+                    <!-- Visor Forehead Cast Shadow -->
+                    <path d="M98 118C124 128 176 128 202 118C180 132 120 132 98 118Z" fill="#59120A" opacity="0.32"/>
+                  </g>
+
+                  <!-- Expressive Crustacean Eyes -->
+                  <g id="lob-eyes" class="blink-eyes">
+                    <g class="track-eye">
+                      <ellipse cx="128" cy="136" rx="10.5" ry="12" fill="#16191D"/>
+                      <circle cx="124.5" cy="131.5" r="4" fill="#FFFFFF"/>
+                      <circle cx="131" cy="140" r="1.8" fill="#FFFFFF" opacity="0.85"/>
+                    </g>
+                    <g class="track-eye">
+                      <ellipse cx="172" cy="136" rx="10.5" ry="12" fill="#16191D"/>
+                      <circle cx="168.5" cy="131.5" r="4" fill="#FFFFFF"/>
+                      <circle cx="175" cy="140" r="1.8" fill="#FFFFFF" opacity="0.85"/>
+                    </g>
+                  </g>
+
+                  <!-- Confident Accountant Smile -->
+                  <g id="lob-mouth">
+                    <path d="M139 154C144 161 156 161 161 154" stroke="#16191D" stroke-width="3.8" stroke-linecap="round"/>
+                  </g>
+
+                  <!-- Signature Translucent Lime Accountant Visor -->
+                  <g id="lob-visor">
+                    <path d="M96 109C112 84 188 84 204 109" stroke="#61892F" stroke-width="7.5" stroke-linecap="round"/>
+                    <path d="M88 110C116 90 184 90 212 110C194 125 106 125 88 110Z" fill="url(#lob-v-brim)"/>
+                    <path d="M108 103C130 96 164 96 184 102" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" opacity="0.45"/>
+                    <path d="M90 110C120 101 180 101 210 110" stroke="url(#lob-v-band)" stroke-width="8.5" stroke-linecap="round"/>
+                    <circle cx="96" cy="109" r="2.8" fill="#E6F5CC"/>
+                    <circle cx="204" cy="109" r="2.8" fill="#E6F5CC"/>
+                  </g>
+                </g></svg>

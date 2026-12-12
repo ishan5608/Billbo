@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Billbo mascots: v1 and v2 side by side</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/ui.css"><script src="/ui.js"></script>
+<style>
+  .cmp { max-width:1120px; margin:0 auto; padding:36px 28px 64px; position:relative; z-index:1; }
+  .cmp header { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:26px; }
+  .cmp h1 { font-size:36px; } .cmp h2 { margin:34px 0 10px; }
+  .cmp .lead { color:var(--muted); max-width:70ch; }
+  .verdict { background:var(--sheet); border:1px solid var(--rule); border-left:4px solid var(--green); border-radius:var(--r-lg); padding:18px 22px; margin-top:18px; }
+  .verdict p { margin:6px 0 0; max-width:78ch; }
+  .mood { display:grid; grid-template-columns:150px 1fr 1fr; gap:14px; align-items:stretch; margin-top:12px; }
+  .mood .name { padding-top:10px; } .mood .name b { font-family:var(--num); font-size:18px; display:block; } .mood .name span { color:var(--muted); font-size:13px; }
+  .pane { background:var(--sheet); border:1px solid var(--rule); border-radius:var(--r-lg); padding:12px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .pane .art { border-radius:var(--r-md); display:flex; align-items:center; justify-content:center; height:200px; }
+  .pane .dark { background:#1B1E21; } .pane .light { background:#F3F4F4; }
+  .pane .art img { width:180px; height:180px; }
+  .pane .note { grid-column:1 / -1; font-size:13px; color:var(--muted); margin:0; }
+  .pane .tag { margin-bottom:4px; }
+  .heads { display:grid; grid-template-columns:150px 1fr 1fr; gap:14px; margin-top:8px; font-family:var(--num); font-size:15px; color:var(--muted); }
+  .avs { display:flex; align-items:center; gap:18px 26px; flex-wrap:wrap; } .avs .set { display:flex; align-items:center; gap:8px; }
+  .avs img { border-radius:50%; }
+  table.score { width:100%; border-collapse:collapse; background:var(--sheet); border:1px solid var(--rule); border-radius:var(--r-lg); overflow:hidden; }
+  table.score th, table.score td { text-align:left; padding:10px 14px; border-bottom:1px solid var(--rule-2); vertical-align:top; font-size:14px; }
+  table.score th { font-weight:600; color:var(--muted); font-size:13px; }
+  table.score td.win { color:var(--green); font-weight:600; white-space:nowrap; }
+  @media (max-width:900px) { .mood, .heads { grid-template-columns:1fr; } .heads div:first-child { display:none; } }
+</style></head><body>
+<main class="cmp">
+  <header><div id="brand"></div><div class="actions"><a class="btn quiet" href="/mascots">Open v1</a><a class="btn quiet" href="/mascots-v2">Open v2</a>
+    <button class="quiet" id="theme" type="button">Switch theme</button><a class="btn quiet" href="/">Back to Billbo</a></div></header>
+  <h1>Mascots: v1 and v2</h1>
+  <p class="lead">The same four moods and the same lime accountant's eyeshade, drawn two ways. v1 gives every creature one round plush body; v2 gives each its real anatomy. Each picture below is the actual file Billbo would use, animating on its own, on a dark and a light background.</p>
+  <div class="verdict"><b>Recommendation: v2, with v1's lighter switch effect inside the app.</b>
+    <p>The point of four creatures is that you can tell the mood from the shape alone. In v1 they share one round body, so at a glance the mood is carried mostly by colour; in v2 the claws, the dome and tentacles, the head and shell, and the fish tail make each mood readable even in a 32 px avatar. Keep v2's slime morph for the showcase page, but when the mascot floats in the workspace use a lighter change (v1's ripple and bubbles): the slime covers the creature for most of a second and costs more on a slow laptop.</p></div>
+
+  <h2>The four moods</h2>
+  <div class="heads"><div></div><div>v1 · one plush body</div><div>v2 · distinct anatomy</div></div>
+  <div id="moods"></div>
+
+  <h2>Avatars (chat and Telegram)</h2>
+  <div class="heads"><div></div><div>v1</div><div>v2</div></div>
+  <div class="mood"><div class="name"><b>72 · 48 · 32 px</b><span>Each mood's face in a round frame.</span></div>
+    <div class="pane" style="display:block"><div class="avs" id="av-v1"></div></div><div class="pane" style="display:block"><div class="avs" id="av-v2"></div></div></div>
+
+  <h2>Side by side</h2>
+  <table class="score"><thead><tr><th>What matters</th><th>v1</th><th>v2</th><th>Better</th></tr></thead><tbody id="score"></tbody></table>
+</main>
+<script>
+bgGrid();
+$("#brand").outerHTML = brandHTML(false).replace('class="brand"', 'class="brand" style="padding:0;color:var(--ink)"');
+$("#theme").onclick = toggleTheme;
+const MOODS = [
+  ["master", "Ready", "Answering, sorting bills", "Round plush lobster; the claws carry the species.", "Real lobster: carapace, pincers, walking legs, tail fan. Busier at small sizes."],
+  ["master-thinking", "Thinking", "While the agents work", "Round body, a few short tentacles, a lime orb.", "High dome and six tentacles with suckers, a lime ledger cube. The strongest of the eight."],
+  ["master-happy", "Happy", "Checks pass, return filed", "A round mint body in front of a shell ring: the least turtle-like of v1.", "Head, neck, domed shell with a lime rim, wing flippers raised. Clearly a sea turtle."],
+  ["master-alert", "Alert", "Due date, held-back credit, notice", "Round spiky ball, front-on.", "Three-quarter fish with a tail fin, dorsal crest and pouting lips. Reads as a fish, not a sun."],
+];
+$("#moods").innerHTML = MOODS.map(([f, mood, when, n1, n2]) => `<div class="mood"><div class="name"><b>${mood}</b><span>${when}</span></div>
+  <div class="pane"><div class="art dark"><img src="/mascot/${f}.svg" alt="v1 ${mood}"></div><div class="art light"><img src="/mascot/${f}.svg" alt=""></div><p class="note">${n1}</p></div>
+  <div class="pane"><div class="art dark"><img src="/mascot/v2/${f}.svg" alt="v2 ${mood}"></div><div class="art light"><img src="/mascot/v2/${f}.svg" alt=""></div><p class="note">${n2}</p></div></div>`).join("");
+for (const v of ["v1", "v2"]) $("#av-" + v).innerHTML = MOODS.map(([f]) => `<span class="set">${[72, 48, 32].map(s =>
+  `<img src="/mascot/${v === "v2" ? "v2/" : ""}${f}-avatar.svg" width="${s}" height="${s}" alt="">`).join("")}</span>`).join("");
+const SCORE = [
+  ["Tell the mood from the shape alone", "Mostly by colour: four round bodies", "Each has its own silhouette", "v2"],
+  ["Recognisable at 32 px (chat, Telegram)", "Clean, but four similar blobs", "Distinct; the lobster's legs get a little noisy", "v2"],
+  ["Plush, friendly feel (Jolly / dots direction)", "Very soft and round", "Still cute, a little more detailed", "v1"],
+  ["Looks like one family", "Same body, same visor", "Same visor, eyes and palette", "Tie"],
+  ["Switching moods", "Liquid ripple, rings, bubbles: light", "Slime morph with metaballs: richer, heavier, hides the creature for most of a second", "v1 in the app, v2 on the showcase"],
+  ["Ready to use", "Fixed and in Billbo since tonight", "Fixed (same broken download line) and extracted", "Tie"],
+];
+$("#score").innerHTML = SCORE.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="win">${r[3]}</td></tr>`).join("");
+</script></body></html>

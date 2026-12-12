@@ -18,7 +18,7 @@
                       <stop offset="0%" stop-color="#9BE03B" stop-opacity="0.9"/>
                       <stop offset="100%" stop-color="#4D731F" stop-opacity="0.72"/>
                     </linearGradient>
-                  </defs><defs><clipPath id="av-alert"><circle cx="150" cy="150" r="90"/></clipPath></defs><circle cx="150" cy="150" r="90" fill="#2F3337"/><g clip-path="url(#av-alert)">
+                  </defs><defs><clipPath id="av-v1-alert"><circle cx="150" cy="150" r="90"/></clipPath></defs><circle cx="150" cy="150" r="90" fill="#2F3337"/><g clip-path="url(#av-v1-alert)">
                   
 
                   <!-- Soft 3D Plush Puffer Spikes Around Perimeter -->

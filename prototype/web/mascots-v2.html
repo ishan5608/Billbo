@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Billbo mascots v2: lobster, octopus, sea turtle, pufferfish</title>
+  <link rel="icon" href="/favicon.svg">
+  <style>
+    :root {
+      --charcoal: #222629;
+      --charcoal-deep: #16191C;
+      --panel: #1C2024;
+      --graphite: #474B4F;
+      --slate: #6B6E70;
+      --lime: #86C232;
+      --lime-bright: #A8E84A;
+      --moss: #61892F;
+      --text-main: #F3F5F7;
+      --text-muted: #98A0A8;
+
+      --aura-color: #F2543D;
+      --aura-glow: rgba(242, 84, 61, 0.25);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--charcoal);
+      background-image:
+        radial-gradient(circle at 50% -10%, rgba(134, 194, 50, 0.09), transparent 52%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+      color: var(--text-main);
+      font-family: "Inter", "Bahnschrift", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+      padding: 32px 20px 64px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 1140px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* HEADER */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .pill-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--lime-bright);
+      background: rgba(134, 194, 50, 0.13);
+      border: 1px solid rgba(134, 194, 50, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mode-bar {
+      display: flex;
+      gap: 6px;
+      background: var(--charcoal-deep);
+      padding: 5px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .mode-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.24s ease;
+    }
+
+    .mode-btn:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.04); }
+
+    .mode-btn.active {
+      color: var(--lime-bright);
+      background: rgba(134, 194, 50, 0.15);
+      border-color: var(--lime);
+      box-shadow: 0 0 18px rgba(134, 194, 50, 0.22);
+    }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
+
+    .demo-btn {
+      background: var(--panel);
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+
+    .demo-btn:hover { border-color: var(--lime); color: var(--lime-bright); }
+    .demo-btn.playing { background: var(--lime); color: #15181B; border-color: var(--lime); }
+
+    /* MAIN GRID */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.22fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 880px) { .hero-grid { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(28, 32, 36, 0.94), rgba(21, 24, 27, 0.97));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 22px;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* STAGE */
+    .stage-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 490px;
+    }
+
+    .stage-header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--slate);
+      z-index: 2;
+    }
+
+    .stage-header strong { color: var(--lime-bright); }
+
+    .mascot-stage {
+      position: relative;
+      width: 340px;
+      height: 330px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .aura {
+      position: absolute;
+      width: 240px;
+      height: 240px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--aura-glow) 0%, rgba(134, 194, 50, 0.08) 48%, transparent 74%);
+      transition: background 0.7s ease;
+      pointer-events: none;
+      animation: auraPulse 4.2s ease-in-out infinite;
+    }
+
+    .floor-shadow {
+      position: absolute;
+      bottom: 14px;
+      width: 145px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse, rgba(0, 0, 0, 0.62) 0%, transparent 72%);
+      animation: shadowFloat 3.6s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    /* SLIMY METABALL OVERLAY CANVAS (SVG) */
+    .slime-overlay-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 6;
+      overflow: visible;
+    }
+
+    /* JELLY MORPH RIG */
+    .jelly-container {
+      position: relative;
+      width: 310px;
+      height: 310px;
+      z-index: 4;
+      transform-origin: center 58%;
+      will-change: transform, filter;
+    }
+
+    .jelly-container.slime-morphing {
+      filter: url(#viscous-morph-filter);
+      animation: slimyJellyMorph 0.86s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
+    }
+
+    .jelly-container.poke-wobble {
+      animation: jellyWobble 0.62s cubic-bezier(0.25, 1.3, 0.5, 1) forwards;
+    }
+
+    .creature-layer {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.84, 1.12);
+      transition:
+        opacity 0.44s cubic-bezier(0.4, 0, 0.2, 1),
+        transform 0.62s cubic-bezier(0.22, 1.28, 0.36, 1);
+      will-change: opacity, transform;
+    }
+
+    .creature-layer.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1, 1);
+    }
+
+    .creature-layer.melting-out {
+      opacity: 0;
+      transform: scale(1.16, 0.78) translateY(10px);
+      transition:
+        opacity 0.36s cubic-bezier(0.4, 0, 0.6, 1),
+        transform 0.38s cubic-bezier(0.45, 0, 0.55, 1);
+    }
+
+    /* IDLE ORGANIC CREATURE ANIMATIONS */
+    .float-bob {
+      width: 100%;
+      height: 100%;
+      animation: floatBob 3.6s ease-in-out infinite;
+    }
+
+    .blink-eyes {
+      transform-origin: 150px 135px;
+      animation: blinkLoop 4.9s infinite;
+    }
+
+    .claw-l { transform-origin: 96px 150px; animation: clawSnapL 3.2s ease-in-out infinite; }
+    .claw-r { transform-origin: 204px 150px; animation: clawSnapR 3.2s ease-in-out infinite; }
+    .ant-l { transform-origin: 132px 86px; animation: antSway 2.9s ease-in-out infinite; }
+    .ant-r { transform-origin: 168px 86px; animation: antSway 2.9s ease-in-out infinite reverse; }
+
+    .octo-tentacles { transform-origin: 150px 190px; animation: tentacleUndulate 3.2s ease-in-out infinite; }
+    .octo-orb { animation: orbLevitate 2.2s ease-in-out infinite; }
+    .think-dots circle { animation: dotWave 1.35s ease-in-out infinite; }
+    .think-dots circle:nth-child(2) { animation-delay: 0.2s; }
+    .think-dots circle:nth-child(3) { animation-delay: 0.4s; }
+
+    .flipper-l { transform-origin: 96px 146px; animation: turtleFlapL 2.5s ease-in-out infinite; }
+    .flipper-r { transform-origin: 204px 146px; animation: turtleFlapR 2.5s ease-in-out infinite; }
+    .sparkle-pop { transform-box: fill-box; transform-origin: center; animation: sparkleTwinkle 1.6s ease-in-out infinite alternate; }
+
+    .puf-tail { transform-origin: 218px 168px; animation: fishTailWag 1.1s ease-in-out infinite; }
+    .puf-fin-l { transform-origin: 86px 164px; animation: finFlutterL 0.75s ease-in-out infinite; }
+    .puf-fin-r { transform-origin: 206px 168px; animation: finFlutterR 0.75s ease-in-out infinite; }
+    .alert-badge { transform-origin: 244px 78px; animation: alertPulse 0.9s ease-in-out infinite; }
+    .alert-ping { transform-origin: 244px 78px; animation: sonarPing 1.45s cubic-bezier(0, 0, 0.2, 1) infinite; }
+
+    .stage-footer {
+      text-align: center;
+      max-width: 440px;
+      z-index: 2;
+    }
+
+    .stage-footer h2 { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+    .stage-footer h2 span { color: var(--lime-bright); }
+    .stage-footer p { font-size: 13.5px; color: var(--text-muted); line-height: 1.5; }
+    .hint {
+      display: inline-block;
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: var(--slate);
+      background: rgba(255, 255, 255, 0.04);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    /* RIGHT STACK */
+    .right-stack { display: flex; flex-direction: column; gap: 20px; }
+
+    .section-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--slate);
+      margin-bottom: 14px;
+    }
+
+    .widget-grid {
+      display: grid;
+      grid-template-columns: 1fr 164px;
+      gap: 16px;
+      align-items: end;
+    }
+
+    @media (max-width: 560px) { .widget-grid { grid-template-columns: 1fr; } }
+
+    .gst-box {
+      background: var(--charcoal);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    .gst-box h4 {
+      font-size: 14px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chip {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(134, 194, 50, 0.14);
+      color: var(--lime-bright);
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 9px;
+    }
+
+    .row strong { color: var(--text-main); }
+    .divider { height: 1px; background: rgba(255, 255, 255, 0.12); margin: 12px 0; }
+    .total { display: flex; justify-content: space-between; align-items: baseline; }
+    .total span { font-size: 13px; font-weight: 600; }
+    .total strong { font-size: 26px; color: var(--lime); letter-spacing: -0.02em; }
+
+    .companion {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .speech {
+      background: #2A2F34;
+      border: 1px solid rgba(134, 194, 50, 0.25);
+      border-radius: 14px 14px 14px 4px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.42;
+      color: var(--text-main);
+      width: 100%;
+      min-height: 68px;
+    }
+
+    .mini-slot { width: 118px; height: 118px; }
+
+    /* AVATARS */
+    .avatar-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .avatar-group { display: flex; align-items: center; gap: 12px; }
+    .av {
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 25%, #51565B, #292D31);
+      border: 2px solid var(--lime);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    }
+    .av-lg { width: 72px; height: 72px; }
+    .av-lg svg { width: 102px; height: 102px; transform: translateY(10px); }
+    .av-md { width: 48px; height: 48px; }
+    .av-md svg { width: 68px; height: 68px; transform: translateY(6px); }
+    .av-sm { width: 32px; height: 32px; border-width: 1.5px; }
+    .av-sm svg { width: 46px; height: 46px; transform: translateY(4px); }
+
+    .av-meta { flex: 1; min-width: 180px; }
+    .av-meta h4 { font-size: 14px; margin-bottom: 4px; }
+    .av-meta p { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
+
+    /* GALLERY */
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    @media (max-width: 840px) { .gallery { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 480px) { .gallery { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      cursor: pointer;
+      transition: all 0.24s ease;
+    }
+
+    .card:hover { border-color: rgba(134, 194, 50, 0.5); transform: translateY(-3px); }
+    .card.selected {
+      border-color: var(--lime);
+      background: linear-gradient(180deg, rgba(134, 194, 50, 0.08), rgba(24, 27, 30, 0.96));
+    }
+
+    .thumb {
+      height: 162px;
+      background: #131619;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .thumb svg { width: 152px; height: 152px; }
+    .card h3 { font-size: 14px; margin-bottom: 4px; }
+    .card p { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+
+    .dl-btn {
+      margin-top: auto;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .dl-btn:hover { background: var(--lime); color: #16191B; border-color: var(--lime); }
+
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+    /* KEYFRAMES */
+    @keyframes slimyJellyMorph {
+      0%   { transform: scale(1, 1) skewX(0deg); }
+      22%  { transform: scale(1.16, 0.78) translateY(10px) skewX(-3deg); }
+      46%  { transform: scale(0.84, 1.2) translateY(-8px) skewX(3deg); }
+      68%  { transform: scale(1.09, 0.91) translateY(3px) skewX(-1.5deg); }
+      85%  { transform: scale(0.97, 1.04) translateY(-1px) skewX(0.6deg); }
+      100% { transform: scale(1, 1) translateY(0) skewX(0deg); }
+    }
+
+    @keyframes jellyWobble {
+      0%   { transform: scale(1, 1); }
+      22%  { transform: scale(1.18, 0.82) translateY(8px); }
+      48%  { transform: scale(0.9, 1.12) translateY(-5px); }
+      72%  { transform: scale(1.05, 0.96) translateY(2px); }
+      100% { transform: scale(1, 1); }
+    }
+
+    @keyframes floatBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-9px); }
+    }
+
+    @keyframes shadowFloat {
+      0%, 100% { transform: scaleX(1); opacity: 0.62; }
+      50% { transform: scaleX(0.82); opacity: 0.36; }
+    }
+
+    @keyframes auraPulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.08); opacity: 1; }
+    }
+
+    @keyframes blinkLoop {
+      0%, 92%, 100% { transform: scaleY(1); }
+      95.5% { transform: scaleY(0.08); }
+    }
+
+    @keyframes clawSnapL {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-8deg); }
+    }
+
+    @keyframes clawSnapR {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(8deg); }
+    }
+
+    @keyframes antSway {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(7deg); }
+    }
+
+    @keyframes tentacleUndulate {
+      0%, 100% { transform: translateY(0px) skewX(0deg); }
+      50% { transform: translateY(4px) skewX(3deg); }
+    }
+
+    @keyframes orbLevitate {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-7px) rotate(6deg); }
+    }
+
+    @keyframes dotWave {
+      0%, 100% { opacity: 0.3; transform: translateY(0px); }
+      50% { opacity: 1; transform: translateY(-5px); }
+    }
+
+    @keyframes turtleFlapL {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-11deg); }
+    }
+
+    @keyframes turtleFlapR {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(11deg); }
+    }
+
+    @keyframes sparkleTwinkle {
+      0% { opacity: 0.35; transform: scale(0.75) rotate(-12deg); }
+      100% { opacity: 1; transform: scale(1.2) rotate(12deg); }
+    }
+
+    @keyframes fishTailWag {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(11deg); }
+    }
+
+    @keyframes finFlutterL {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-16deg); }
+    }
+
+    @keyframes finFlutterR {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(16deg); }
+    }
+
+    @keyframes alertPulse {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-5px) scale(1.08); }
+    }
+
+    @keyframes sonarPing {
+      0% { transform: scale(0.82); opacity: 0.85; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- GLOBAL SVG FILTERS FOR SLIMY METABALL & VISCOUS MORPH -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <!-- Dynamic Viscous Slime Morph Filter applied smoothly to creature rig -->
+      <filter id="viscous-morph-filter" x="-25%" y="-25%" width="150%" height="150%">
+        <feTurbulence id="slime-turb" type="fractalNoise" baseFrequency="0.018 0.032" numOctaves="2" seed="11" result="noise"/>
+        <feDisplacementMap id="slime-disp" in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G" result="warped"/>
+        <feGaussianBlur id="slime-blur" in="warped" stdDeviation="0" result="blurred"/>
+        <feColorMatrix id="slime-goo" in="blurred" mode="matrix"
+          values="1 0 0 0 0
+                  0 1 0 0 0
+                  0 0 1 0 0
+                  0 0 0 1 0" />
+      </filter>
+
+      <!-- True Gooey Metaball Filter for Sticky Slime Tendrils & Droplets -->
+      <filter id="metaball-goo" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur"/>
+        <feColorMatrix in="blur" mode="matrix"
+          values="1 0 0 0 0
+                  0 1 0 0 0
+                  0 0 1 0 0
+                  0 0 0 24 -9.5" result="goo"/>
+        <feSpecularLighting in="blur" surfaceScale="5" specularConstant="0.85" specularExponent="24" lighting-color="#E6FFBA" result="spec">
+          <fePointLight x="115" y="75" z="140"/>
+        </feSpecularLighting>
+        <feComposite in="spec" in2="goo" operator="in" result="specClipped"/>
+        <feComposite in="SourceGraphic" in2="goo" operator="atop" result="baseGoo"/>
+        <feBlend in="specClipped" in2="baseGoo" mode="screen"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <svg width="30" height="34" viewBox="0 0 28 32" fill="none">
+          <path d="M4 0H24C26.2 0 28 1.8 28 4V32L23.3 29L18.6 32L14 29L9.3 32L4.6 29L0 32V4C0 1.8 1.8 0 4 0Z" fill="#86C232"/>
+          <rect x="6" y="7" width="16" height="3" rx="1.5" fill="#222629"/>
+          <rect x="6" y="13" width="10" height="3" rx="1.5" fill="#222629"/>
+          <path d="M7.5 20.5L11.5 24.5L20.5 15.5" stroke="#222629" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h1>Billbo</h1>
+        <span class="pill-tag">v2 · Distinct Anatomy + Slime Morph</span>
+      </div>
+
+      <div class="controls">
+        <div class="mode-bar" role="tablist">
+          <button class="mode-btn active" data-mode="ready"><span class="dot" style="background:#F2543D"></span>Ready</button>
+          <button class="mode-btn" data-mode="thinking"><span class="dot" style="background:#8568FF"></span>Thinking</button>
+          <button class="mode-btn" data-mode="happy"><span class="dot" style="background:#20B8A0"></span>Happy</button>
+          <button class="mode-btn" data-mode="alert"><span class="dot" style="background:#F4A216"></span>Alert</button>
+        </div>
+        <button class="demo-btn" id="demo-btn">▶ Auto-Morph Demo</button>
+        <a class="demo-btn" href="/mascots/compare" style="text-decoration:none">Compare v1 and v2</a>
+        <a class="demo-btn" href="/" style="text-decoration:none">Back to Billbo</a>
+      </div>
+    </header>
+
+    <section class="hero-grid">
+      <!-- LEFT STAGE -->
+      <div class="panel stage-panel">
+        <div class="stage-header">
+          <span>VISCOUS METABALL MORPH</span>
+          <strong id="stage-species">MODE 1 · ARMORED LOBSTER</strong>
+        </div>
+
+        <div class="mascot-stage" id="mascot-stage" title="Click to squish Billbo!">
+          <div class="aura"></div>
+          <div class="floor-shadow"></div>
+
+          <!-- GLOSSY METABALL SLIME LAYER (Active smoothly during morphs & pokes) -->
+          <svg class="slime-overlay-svg" viewBox="0 0 340 330" aria-hidden="true">
+            <g id="slime-metaball-group" filter="url(#metaball-goo)" opacity="0"></g>
+          </svg>
+
+          <!-- MORPHING CREATURES CONTAINER -->
+          <div class="jelly-container" id="jelly-container">
+
+            <!-- =================================================================
+                 1. READY — DISTINCT ARMORED LOBSTER (Carapace, Tail Fan, Claws)
+                 ================================================================= -->
+            <div class="creature-layer active" data-creature="ready">
+              <div class="float-bob">
+                <svg id="svg-ready" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" fill="none">
+                  <defs>
+                    <linearGradient id="lob-carapace" x1="30%" y1="10%" x2="75%" y2="95%">
+                      <stop offset="0%" stop-color="#FF8672"/>
+                      <stop offset="45%" stop-color="#EE4E38"/>
+                      <stop offset="100%" stop-color="#A82415"/>
+                    </linearGradient>
+                    <linearGradient id="lob-claw-grad" x1="20%" y1="10%" x2="85%" y2="90%">
+                      <stop offset="0%" stop-color="#FF9480"/>
+                      <stop offset="50%" stop-color="#EB4A35"/>
+                      <stop offset="100%" stop-color="#A52315"/>
+                    </linearGradient>
+                    <linearGradient id="lob-tail-grad" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#D93D28"/>
+                      <stop offset="100%" stop-color="#8C1D11"/>
+                    </linearGradient>
+                    <linearGradient id="lob-belly" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#FFD0C4"/>
+                      <stop offset="100%" stop-color="#FFA08E"/>
+                    </linearGradient>
+                    <linearGradient id="lob-v-band" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#4D7120"/>
+                      <stop offset="50%" stop-color="#A8E84A"/>
+                      <stop offset="100%" stop-color="#4D7120"/>
+                    </linearGradient>
+                    <linearGradient id="lob-v-brim" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#9BE03B" stop-opacity="0.9"/>
+                      <stop offset="100%" stop-color="#486B1D" stop-opacity="0.72"/>
+                    </linearGradient>
+                  </defs>
+
+                  <!-- Segmented Sweeping Lobster Tail & 3-Blade Tail Fan -->
+                  <g id="lob-tail">
+                    <path d="M126 226C124 252 146 266 178 264C198 262 214 252 218 238C204 242 186 244 170 236C162 232 162 222 166 214Z" fill="url(#lob-tail-grad)"/>
+                    <!-- Tail Fan Blades -->
+                    <path d="M210 246C228 242 246 246 250 258C242 268 220 264 206 254Z" fill="#C4301E"/>
+                    <path d="M204 252C220 258 234 270 226 278C214 282 200 268 194 256Z" fill="#DF4430"/>
+                    <path d="M214 238C232 228 248 228 252 239C246 248 228 248 212 245Z" fill="#DF4430"/>
+                    <!-- Tail Armor Segment Ridges -->
+                    <path d="M138 244C150 242 162 238 172 232" stroke="#851A0E" stroke-width="2.6" stroke-linecap="round" opacity="0.6"/>
+                    <path d="M156 256C170 254 184 249 194 242" stroke="#851A0E" stroke-width="2.6" stroke-linecap="round" opacity="0.6"/>
+                  </g>
+
+                  <!-- Jointed Crustacean Walking Legs (3 pairs) -->
+                  <g id="lob-legs" stroke="#C43120" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M104 186L76 196L66 212"/>
+                    <path d="M108 202L82 215L76 232"/>
+                    <path d="M116 216L96 232L95 248"/>
+                    <path d="M196 186L224 196L234 212"/>
+                    <path d="M192 202L218 215L224 232"/>
+                    <path d="M184 216L204 232L205 248"/>
+                  </g>
+
+                  <!-- Long Sweeping Whip Antennae -->
+                  <g id="lob-antennae">
+                    <g class="ant-l">
+                      <path d="M132 88C116 56 84 36 42 36" stroke="#EE4E38" stroke-width="4.5" stroke-linecap="round"/>
+                      <path d="M138 86C130 68 118 60 104 58" stroke="#FF8672" stroke-width="3" stroke-linecap="round"/>
+                    </g>
+                    <g class="ant-r">
+                      <path d="M168 88C184 56 216 36 258 36" stroke="#EE4E38" stroke-width="4.5" stroke-linecap="round"/>
+                      <path d="M162 86C170 68 182 60 196 58" stroke="#FF8672" stroke-width="3" stroke-linecap="round"/>
+                    </g>
+                  </g>
+
+                  <!-- Left Hinged Lobster Pincer Claw -->
+                  <g id="lob-arm-left" class="claw-l">
+                    <path d="M102 156L72 150L58 128" stroke="#C43120" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+                    <!-- Heavy Outer Claw & Articulated Thumb Pincer -->
+                    <path d="M58 134C32 132 18 106 24 80C28 64 42 60 48 74C52 84 48 96 56 98C62 99 66 84 74 74C82 65 92 74 88 94C84 116 74 135 58 134Z" fill="url(#lob-claw-grad)"/>
+                    <path d="M32 86C34 74 40 72 44 80" stroke="#FFD0C4" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+                  </g>
+
+                  <!-- Right Hinged Lobster Pincer Claw -->
+                  <g id="lob-arm-right" class="claw-r">
+                    <path d="M198 156L228 150L242 128" stroke="#C43120" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M242 134C268 132 282 106 276 80C272 64 258 60 252 74C248 84 252 96 244 98C238 99 234 84 226 74C218 65 208 74 212 94C216 116 226 135 242 134Z" fill="url(#lob-claw-grad)"/>
+                    <path d="M268 86C266 74 260 72 256 80" stroke="#FFD0C4" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+                  </g>
+
+                  <!-- Tapered Segmented Lobster Carapace (NOT a circle!) -->
+                  <g id="lob-body-core">
+                    <path d="M150 74C184 74 206 102 206 142C206 184 186 226 150 232C114 226 94 184 94 142C94 102 116 74 150 74Z" fill="url(#lob-carapace)"/>
+                    <!-- Armored Shoulder Ridge -->
+                    <path d="M100 156C124 166 176 166 200 156" stroke="#A82415" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+                    <!-- Glossy Shell Highlight -->
+                    <path d="M120 96C130 84 146 82 158 84" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.35"/>
+
+                    <!-- Segmented Tapered Crustacean Abdomen Plates -->
+                    <path d="M116 172C128 164 172 164 184 172C182 202 168 224 150 228C132 224 118 202 116 172Z" fill="url(#lob-belly)"/>
+                    <path d="M122 184C138 190 162 190 178 184" stroke="#D94A38" stroke-width="2.6" stroke-linecap="round" opacity="0.5"/>
+                    <path d="M126 198C140 203 160 203 174 198" stroke="#D94A38" stroke-width="2.6" stroke-linecap="round" opacity="0.5"/>
+                    <path d="M132 212C142 216 158 216 168 212" stroke="#D94A38" stroke-width="2.4" stroke-linecap="round" opacity="0.45"/>
+
+                    <!-- Visor Forehead Cast Shadow -->
+                    <path d="M98 118C124 128 176 128 202 118C180 132 120 132 98 118Z" fill="#59120A" opacity="0.32"/>
+                  </g>
+
+                  <!-- Expressive Crustacean Eyes -->
+                  <g id="lob-eyes" class="blink-eyes">
+                    <g class="track-eye">
+                      <ellipse cx="128" cy="136" rx="10.5" ry="12" fill="#16191D"/>
+                      <circle cx="124.5" cy="131.5" r="4" fill="#FFFFFF"/>
+                      <circle cx="131" cy="140" r="1.8" fill="#FFFFFF" opacity="0.85"/>
+                    </g>
+                    <g class="track-eye">
+                      <ellipse cx="172" cy="136" rx="10.5" ry="12" fill="#16191D"/>
+                      <circle cx="168.5" cy="131.5" r="4" fill="#FFFFFF"/>
+                      <circle cx="175" cy="140" r="1.8" fill="#FFFFFF" opacity="0.85"/>
+                    </g>
+                  </g>
+
+                  <!-- Confident Accountant Smile -->
+                  <g id="lob-mouth">
+                    <path d="M139 154C144 161 156 161 161 154" stroke="#16191D" stroke-width="3.8" stroke-linecap="round"/>
+                  </g>
+
+                  <!-- Signature Translucent Lime Accountant Visor -->
+                  <g id="lob-visor">
+                    <path d="M96 109C112 84 188 84 204 109" stroke="#61892F" stroke-width="7.5" stroke-linecap="round"/>
+                    <path d="M88 110C116 90 184 90 212 110C194 125 106 125 88 110Z" fill="url(#lob-v-brim)"/>
+                    <path d="M108 103C130 96 164 96 184 102" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" opacity="0.45"/>
+                    <path d="M90 110C120 101 180 101 210 110" stroke="url(#lob-v-band)" stroke-width="8.5" stroke-linecap="round"/>
+                    <circle cx="96" cy="109" r="2.8" fill="#E6F5CC"/>
+                    <circle cx="204" cy="109" r="2.8" fill="#E6F5CC"/>
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+            <!-- =================================================================
+                 2. THINKING — DISTINCT HIGH-DOME OCTOPUS (Pear Mantle & 6 Sinuous Tentacles)
+                 ================================================================= -->
+            <div class="creature-layer" data-creature="thinking">
+              <div class="float-bob">
+                <svg id="svg-thinking" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" fill="none">
+                  <defs>
+                    <radialGradient id="oct-mantle" cx="38%" cy="22%" r="76%">
+                      <stop offset="0%" stop-color="#C6B5FF"/>
+                      <stop offset="46%" stop-color="#7F60F7"/>
+                      <stop offset="88%" stop-color="#4B2EB8"/>
+                      <stop offset="100%" stop-color="#311B87"/>
+                    </radialGradient>
+                    <linearGradient id="oct-tent-grad" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#6F50E8"/>
+                      <stop offset="100%" stop-color="#3C229E"/>
+                    </linearGradient>
+                    <linearGradient id="oct-cube" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#D7FF8A"/>
+                      <stop offset="55%" stop-color="#86C232"/>
+                      <stop offset="100%" stop-color="#4E7818"/>
+                    </linearGradient>
+                    <linearGradient id="oct-v-band" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#4D7120"/>
+                      <stop offset="50%" stop-color="#A8E84A"/>
+                      <stop offset="100%" stop-color="#4D7120"/>
+                    </linearGradient>
+                    <linearGradient id="oct-v-brim" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#9BE03B" stop-opacity="0.9"/>
+                      <stop offset="100%" stop-color="#486B1D" stop-opacity="0.72"/>
+                    </linearGradient>
+                  </defs>
+
+                  <!-- Sinuous Flowing Cephalopod Tentacles with Lilac Suction Cups -->
+                  <g id="oct-tentacles" class="octo-tentacles">
+                    <!-- Back-Left Sweeping Tentacle -->
+                    <path d="M116 178C86 190 54 206 42 232C35 248 52 260 66 248C78 238 82 218 106 206" stroke="#4D30BA" stroke-width="18" stroke-linecap="round"/>
+                    <circle cx="56" cy="242" r="4" fill="#DDD4FF"/>
+                    <circle cx="70" cy="229" r="3.6" fill="#DDD4FF"/>
+                    <circle cx="84" cy="215" r="3.4" fill="#DDD4FF"/>
+
+                    <!-- Back-Right Sweeping Tentacle -->
+                    <path d="M184 178C216 190 248 206 258 234C264 250 246 262 232 248C220 236 218 216 194 206" stroke="#4D30BA" stroke-width="18" stroke-linecap="round"/>
+                    <circle cx="244" cy="242" r="4" fill="#DDD4FF"/>
+                    <circle cx="230" cy="229" r="3.6" fill="#DDD4FF"/>
+                    <circle cx="216" cy="215" r="3.4" fill="#DDD4FF"/>
+
+                    <!-- Mid-Left Curving Tentacle -->
+                    <path d="M132 188C118 216 92 238 98 260C104 274 124 270 128 254C132 238 140 218 146 196" fill="url(#oct-tent-grad)"/>
+                    <circle cx="111" cy="257" r="3.8" fill="#DDD4FF"/>
+                    <circle cx="118" cy="240" r="3.5" fill="#DDD4FF"/>
+
+                    <!-- Mid-Right Curving Tentacle -->
+                    <path d="M168 188C182 216 208 238 202 260C196 274 176 270 172 254C168 238 160 218 154 196" fill="url(#oct-tent-grad)"/>
+                    <circle cx="189" cy="257" r="3.8" fill="#DDD4FF"/>
+                    <circle cx="182" cy="240" r="3.5" fill="#DDD4FF"/>
+
+                    <!-- Center Coiled Tentacle Tip -->
+                    <path d="M148 194C144 222 150 250 158 266C166 256 164 226 158 194Z" fill="#5D3ED1"/>
+                  </g>
+
+                  <!-- Raised Left Tentacle Levitating Holographic Lime Ledger Cube -->
+                  <g id="oct-arm-left">
+                    <path d="M108 166C76 172 48 164 46 140C45 126 58 118 68 128" stroke="#6E4FE8" stroke-width="15" stroke-linecap="round"/>
+                    <circle cx="56" cy="144" r="3.4" fill="#E3DCFF"/>
+                    <circle cx="68" cy="158" r="3.4" fill="#E3DCFF"/>
+                    <circle cx="84" cy="164" r="3.2" fill="#E3DCFF"/>
+                    <!-- Levitating Glowing Lime Data Cube -->
+                    <g class="octo-orb">
+                      <polygon points="56,74 74,84 74,104 56,114 38,104 38,84" fill="url(#oct-cube)" stroke="#E6FFB8" stroke-width="1.6"/>
+                      <path d="M56 74V94M56 94L74 84M56 94L38 84" stroke="#1E2B0D" stroke-width="2" opacity="0.55"/>
+                    </g>
+                  </g>
+
+                  <!-- Bulbous Tilted High-IQ Octopus Mantle (Classic Pear Silhouette) -->
+                  <g id="oct-body-core">
+                    <path d="M160 36C202 36 226 68 218 108C213 134 198 152 192 170C188 184 174 196 150 196C126 196 112 184 108 170C102 152 90 134 88 106C86 66 118 36 160 36Z" fill="url(#oct-mantle)"/>
+                    <!-- Bioluminescent Mantle Spots -->
+                    <ellipse cx="186" cy="64" rx="12" ry="8" transform="rotate(24 186 64)" fill="#DDD4FF" opacity="0.34"/>
+                    <circle cx="204" cy="86" r="6" fill="#DDD4FF" opacity="0.3"/>
+                    <circle cx="114" cy="70" r="7" fill="#DDD4FF" opacity="0.26"/>
+                    <!-- Glossy Wet Cephalopod Specular -->
+                    <path d="M122 56C136 44 162 42 178 48" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" opacity="0.34"/>
+                    <!-- Expressive Narrow Collar / Pale Underside -->
+                    <path d="M122 174C136 184 164 184 178 174C172 190 162 195 150 195C138 195 128 190 122 174Z" fill="#D4C8FF" opacity="0.72"/>
+                    <!-- Visor Brow Shadow -->
+                    <path d="M94 114C122 124 180 124 206 114C186 128 118 128 94 114Z" fill="#231066" opacity="0.34"/>
+                  </g>
+
+                  <!-- Clever Focused Eyes (Looking Upward in Calculation) -->
+                  <g id="oct-eyes" class="blink-eyes">
+                    <g class="track-eye">
+                      <ellipse cx="128" cy="136" rx="11.5" ry="12.5" fill="#16191D"/>
+                      <circle cx="131.5" cy="131" r="4.2" fill="#FFFFFF"/>
+                      <circle cx="124" cy="140" r="1.8" fill="#FFFFFF" opacity="0.8"/>
+                    </g>
+                    <g class="track-eye">
+                      <ellipse cx="172" cy="136" rx="11.5" ry="12.5" fill="#16191D"/>
+                      <circle cx="175.5" cy="131" r="4.2" fill="#FFFFFF"/>
+                      <circle cx="168" cy="140" r="1.8" fill="#FFFFFF" opacity="0.8"/>
+                    </g>
+                    <!-- Subtle Thinking Eyebrow Tilt -->
+                    <path d="M114 121C122 117 134 118 140 122" stroke="#3B2196" stroke-width="3.2" stroke-linecap="round"/>
+                    <path d="M160 120C168 116 178 115 186 119" stroke="#3B2196" stroke-width="3.2" stroke-linecap="round"/>
+                  </g>
+
+                  <!-- Thoughtful Pursed Mouth -->
+                  <g id="oct-mouth">
+                    <path d="M142 158C147 154 155 154 160 157" stroke="#16191D" stroke-width="3.6" stroke-linecap="round"/>
+                  </g>
+
+                  <!-- Front Right Tentacle Curled to Chin in Thought -->
+                  <g id="oct-arm-right">
+                    <path d="M194 176C222 178 232 156 212 148C198 143 184 154 168 164" stroke="#967DFF" stroke-width="14.5" stroke-linecap="round"/>
+                    <circle cx="182" cy="165" r="3.2" fill="#E9E4FF"/>
+                    <circle cx="194" cy="161" r="3.2" fill="#E9E4FF"/>
+                    <circle cx="206" cy="158" r="3" fill="#E9E4FF"/>
+                  </g>
+
+                  <!-- Signature Translucent Lime Accountant Visor Fitted Across Brow -->
+                  <g id="oct-visor">
+                    <path d="M90 105C110 82 190 82 210 105" stroke="#61892F" stroke-width="7.5" stroke-linecap="round"/>
+                    <path d="M84 106C114 88 186 88 216 106C198 121 102 121 84 106Z" fill="url(#oct-v-brim)"/>
+                    <path d="M106 99C130 92 164 92 184 98" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" opacity="0.45"/>
+                    <path d="M86 106C118 97 182 97 214 106" stroke="url(#oct-v-band)" stroke-width="8.5" stroke-linecap="round"/>
+                    <circle cx="92" cy="105" r="2.8" fill="#E6F5CC"/>
+                    <circle cx="208" cy="105" r="2.8" fill="#E6F5CC"/>
+                  </g>
+
+                  <!-- Floating Lime Multi-Agent Processing Dots -->
+                  <g id="oct-fx" class="think-dots">
+                    <circle cx="222" cy="64" r="6" fill="#86C232"/>
+                    <circle cx="241" cy="56" r="6.5" fill="#A8E84A"/>
+                    <circle cx="261" cy="50" r="6" fill="#86C232"/>
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+            <!-- =================================================================
+                 3. HAPPY — DISTINCT SEA TURTLE (Hex Ledger Shell, Neck, Wing Flippers)
+                 ================================================================= -->
+            <div class="creature-layer" data-creature="happy">
+              <div class="float-bob">
+                <svg id="svg-happy" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" fill="none">
+                  <defs>
+                    <linearGradient id="tur-skin" x1="30%" y1="15%" x2="75%" y2="90%">
+                      <stop offset="0%" stop-color="#7AF0D8"/>
+                      <stop offset="50%" stop-color="#1EB89E"/>
+                      <stop offset="100%" stop-color="#0B7D6A"/>
+                    </linearGradient>
+                    <radialGradient id="tur-shell-grad" cx="50%" cy="32%" r="72%">
+                      <stop offset="0%" stop-color="#6F9E35"/>
+                      <stop offset="65%" stop-color="#486C20"/>
+                      <stop offset="100%" stop-color="#294010"/>
+                    </radialGradient>
+                    <linearGradient id="tur-plastron" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#D4FCEB"/>
+                      <stop offset="100%" stop-color="#92E6C8"/>
+                    </linearGradient>
+                    <linearGradient id="tur-v-band" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#4D7120"/>
+                      <stop offset="50%" stop-color="#A8E84A"/>
+                      <stop offset="100%" stop-color="#4D7120"/>
+                    </linearGradient>
+                    <linearGradient id="tur-v-brim" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#9BE03B" stop-opacity="0.9"/>
+                      <stop offset="100%" stop-color="#486B1D" stop-opacity="0.72"/>
+                    </linearGradient>
+                  </defs>
+
+                  <!-- Scalloped Rear Hind Flippers & Tiny Tail -->
+                  <g id="tur-hind">
+                    <path d="M116 232C98 242 90 258 102 266C114 272 132 256 138 238Z" fill="#0E8874"/>
+                    <path d="M184 232C202 242 210 258 198 266C186 272 168 256 162 238Z" fill="#0E8874"/>
+                    <path d="M144 242L150 262L156 242Z" fill="#0B7463"/>
+                  </g>
+
+                  <!-- Long Sweeping Sea-Turtle Wing Flippers Raised Joyfully (\o/) -->
+                  <g id="tur-arm-left" class="flipper-l">
+                    <path d="M104 164C64 152 24 114 22 86C21 72 34 68 48 82C68 102 90 124 112 138Z" fill="url(#tur-skin)"/>
+                    <!-- Distinctive Sea Turtle Flipper Scales -->
+                    <ellipse cx="44" cy="96" rx="7" ry="4" transform="rotate(35 44 96)" fill="#0D7E6B" opacity="0.45"/>
+                    <ellipse cx="62" cy="114" rx="8" ry="4.5" transform="rotate(30 62 114)" fill="#0D7E6B" opacity="0.45"/>
+                    <ellipse cx="80" cy="130" rx="7" ry="4" transform="rotate(24 80 130)" fill="#0D7E6B" opacity="0.4"/>
+                  </g>
+
+                  <g id="tur-arm-right" class="flipper-r">
+                    <path d="M196 164C236 152 276 114 278 86C279 72 266 68 252 82C232 102 210 124 188 138Z" fill="url(#tur-skin)"/>
+                    <ellipse cx="256" cy="96" rx="7" ry="4" transform="rotate(-35 256 96)" fill="#0D7E6B" opacity="0.45"/>
+                    <ellipse cx="238" cy="114" rx="8" ry="4.5" transform="rotate(-30 238 114)" fill="#0D7E6B" opacity="0.45"/>
+                    <ellipse cx="220" cy="130" rx="7" ry="4" transform="rotate(-24 220 130)" fill="#0D7E6B" opacity="0.4"/>
+                  </g>
+
+                  <!-- Oblong Domed Moss-Green Ledger Carapace Shell -->
+                  <g id="tur-shell">
+                    <path d="M150 116C198 116 218 148 214 190C210 226 184 250 150 250C116 250 90 226 86 190C82 148 102 116 150 116Z" fill="url(#tur-shell-grad)" stroke="#86C232" stroke-width="3.2"/>
+                    <!-- Shell Rim Hex Scute Accents -->
+                    <path d="M98 146L116 156M202 146L184 156M90 190L110 190M210 190L190 190M106 228L122 216M194 228L178 216" stroke="#86C232" stroke-width="2.6" stroke-linecap="round" opacity="0.72"/>
+                    <!-- Cream-Mint Balanced Ledger Plastron Belly -->
+                    <path d="M114 158C124 146 176 146 186 158C194 196 178 238 150 238C122 238 106 196 114 158Z" fill="url(#tur-plastron)"/>
+                    <!-- Clean Ledger Scute Grid on Belly -->
+                    <path d="M150 150V235M118 178H182M118 206H182" stroke="#149680" stroke-width="2.4" stroke-linecap="round" opacity="0.34"/>
+                  </g>
+
+                  <!-- Distinct Sea-Turtle Neck & Sculpted Friendly Head -->
+                  <g id="tur-head-group">
+                    <!-- Gentle Neck -->
+                    <path d="M132 130H168V154C158 160 142 160 132 154V130Z" fill="#169D86"/>
+                    <!-- Tapered Reptilian-Cute Sea Turtle Head (Wider temples, soft beak-chin) -->
+                    <path d="M150 62C182 62 198 84 194 112C191 132 174 146 150 146C126 146 109 132 106 112C102 84 118 62 150 62Z" fill="url(#tur-skin)"/>
+                    <!-- Subtle Head Scales -->
+                    <circle cx="116" cy="116" r="4" fill="#0E8571" opacity="0.38"/>
+                    <circle cx="184" cy="116" r="4" fill="#0E8571" opacity="0.38"/>
+                    <!-- Rosy Cheeks -->
+                    <ellipse cx="118" cy="122" rx="8.5" ry="5" fill="#FF9E9E" opacity="0.52"/>
+                    <ellipse cx="182" cy="122" rx="8.5" ry="5" fill="#FF9E9E" opacity="0.52"/>
+                    <!-- Visor Forehead Shadow -->
+                    <path d="M108 98C130 106 170 106 192 98C174 110 126 110 108 98Z" fill="#074B40" opacity="0.3"/>
+                  </g>
+
+                  <!-- Joyful Crescent Eyes (^ ^) -->
+                  <g id="tur-eyes">
+                    <path d="M122 114C126 104 138 104 142 114" stroke="#16191D" stroke-width="4.4" stroke-linecap="round"/>
+                    <path d="M158 114C162 104 174 104 178 114" stroke="#16191D" stroke-width="4.4" stroke-linecap="round"/>
+                  </g>
+
+                  <!-- Ecstatic Turtle Beak-Smile -->
+                  <g id="tur-mouth">
+                    <path d="M135 124C144 127 156 127 165 124C163 138 137 138 135 124Z" fill="#16191D"/>
+                    <path d="M142 132C146 129 154 129 158 132C155 135.5 145 135.5 142 132Z" fill="#FF7B6B"/>
+                  </g>
+
+                  <!-- Signature Translucent Lime Accountant Visor Perched on Head -->
+                  <g id="tur-visor">
+                    <path d="M106 90C120 68 180 68 194 90" stroke="#61892F" stroke-width="7" stroke-linecap="round"/>
+                    <path d="M98 91C124 74 176 74 202 91C186 105 114 105 98 91Z" fill="url(#tur-v-brim)"/>
+                    <path d="M116 84C136 78 164 78 180 83" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" opacity="0.45"/>
+                    <path d="M100 91C128 83 172 83 200 91" stroke="url(#tur-v-band)" stroke-width="8" stroke-linecap="round"/>
+                    <circle cx="106" cy="90" r="2.6" fill="#E6F5CC"/>
+                    <circle cx="194" cy="90" r="2.6" fill="#E6F5CC"/>
+                  </g>
+
+                  <!-- Lime Filing-Complete Sparkles -->
+                  <g id="tur-fx">
+                    <path class="sparkle-pop" d="M62 42L66 52L76 56L66 60L62 70L58 60L48 56L58 52Z" fill="#A8E84A"/>
+                    <path class="sparkle-pop" d="M242 40L245 48L253 51L245 54L242 62L239 54L231 51L239 48Z" fill="#86C232"/>
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+            <!-- =================================================================
+                 4. ALERT — DISTINCT 3/4-PROFILE PUFFERFISH (Tail Fan, Dorsal Fin, Spines)
+                 ================================================================= -->
+            <div class="creature-layer" data-creature="alert">
+              <div class="float-bob">
+                <svg id="svg-alert" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" fill="none">
+                  <defs>
+                    <radialGradient id="puf-body" cx="34%" cy="32%" r="74%">
+                      <stop offset="0%" stop-color="#FFE082"/>
+                      <stop offset="46%" stop-color="#F59E0B"/>
+                      <stop offset="86%" stop-color="#C26503"/>
+                      <stop offset="100%" stop-color="#8C4302"/>
+                    </radialGradient>
+                    <linearGradient id="puf-fin" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#FFE599" stop-opacity="0.92"/>
+                      <stop offset="100%" stop-color="#D97706" stop-opacity="0.78"/>
+                    </linearGradient>
+                    <linearGradient id="puf-belly" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#FEF6C9"/>
+                      <stop offset="100%" stop-color="#FDE076"/>
+                    </linearGradient>
+                    <linearGradient id="puf-v-band" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#4D7120"/>
+                      <stop offset="50%" stop-color="#A8E84A"/>
+                      <stop offset="100%" stop-color="#4D7120"/>
+                    </linearGradient>
+                    <linearGradient id="puf-v-brim" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#9BE03B" stop-opacity="0.9"/>
+                      <stop offset="100%" stop-color="#486B1D" stop-opacity="0.72"/>
+                    </linearGradient>
+                  </defs>
+
+                  <!-- Protruding Fish Caudal Tail Peduncle & Fanned Tail Fin (Right Side) -->
+                  <g id="puf-tail-group" class="puf-tail">
+                    <path d="M210 154L236 146L236 184L210 178Z" fill="#C96B04"/>
+                    <path d="M232 150C254 128 278 124 282 146C285 162 276 170 282 184C278 206 254 202 232 180Z" fill="url(#puf-fin)" stroke="#B85C03" stroke-width="2"/>
+                    <path d="M238 164L272 146M238 166L274 166M238 168L270 186" stroke="#B85C03" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+                  </g>
+
+                  <!-- Top Dorsal Fish Fin Crest -->
+                  <g id="puf-dorsal">
+                    <path d="M162 88C178 66 202 68 206 90C196 98 178 100 162 88Z" fill="url(#puf-fin)" stroke="#B85C03" stroke-width="1.8"/>
+                  </g>
+
+                  <!-- Radiating Sharp Conical Puffer Spikes -->
+                  <g id="puf-spikes" fill="#D97406">
+                    <path d="M138 66L128 94H148Z"/>
+                    <path d="M90 80L108 102L91 112Z"/>
+                    <path d="M52 122L82 124L75 142Z"/>
+                    <path d="M48 176L78 166L82 186Z"/>
+                    <path d="M84 226L106 206L118 222Z"/>
+                    <path d="M140 248L131 220H151Z"/>
+                    <path d="M196 224L176 204L165 218Z"/>
+                    <path d="M222 120L196 122L204 140Z"/>
+                  </g>
+
+                  <!-- Fluttering Back-Left Pectoral Fin -->
+                  <g id="puf-fin-left" class="puf-fin-l">
+                    <path d="M74 156C48 144 38 158 46 174C54 186 70 176 78 168Z" fill="url(#puf-fin)" stroke="#C26503" stroke-width="1.8"/>
+                  </g>
+
+                  <!-- Ovoid 3/4-Profile Inflated Pufferfish Torso -->
+                  <g id="puf-body-core">
+                    <path d="M142 90C190 90 222 122 222 162C222 204 188 230 140 230C92 230 62 200 64 158C66 116 96 90 142 90Z" fill="url(#puf-body)"/>
+                    <!-- Mottled Pufferfish Dorsal Spots -->
+                    <ellipse cx="176" cy="122" rx="11" ry="7" transform="rotate(18 176 122)" fill="#9E4B02" opacity="0.34"/>
+                    <circle cx="198" cy="142" r="6.5" fill="#9E4B02" opacity="0.32"/>
+                    <circle cx="164" cy="108" r="5" fill="#9E4B02" opacity="0.28"/>
+                    <!-- Cream Inflated Belly with Tiny Spike Dots -->
+                    <path d="M74 176C94 166 184 168 206 184C194 214 168 228 138 228C104 228 80 208 74 176Z" fill="url(#puf-belly)"/>
+                    <path d="M104 196L109 190L114 196M136 206L141 200L146 206M166 198L171 192L176 198" stroke="#C96B04" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.48"/>
+                    <!-- Visor Brow Shadow -->
+                    <path d="M74 128C106 138 172 136 200 124C178 140 104 142 74 128Z" fill="#6E3002" opacity="0.3"/>
+                  </g>
+
+                  <!-- Fluttering Foreground Pectoral Fin (3/4 Side Profile) -->
+                  <g id="puf-fin-right" class="puf-fin-r">
+                    <path d="M188 164C214 150 226 164 218 182C210 194 192 184 184 174Z" fill="url(#puf-fin)" stroke="#B85C03" stroke-width="1.8"/>
+                    <path d="M192 170L212 164M192 173L211 176" stroke="#B85C03" stroke-width="1.8" stroke-linecap="round" opacity="0.5"/>
+                  </g>
+
+                  <!-- Wide Startled Fish Eyes (3/4 Perspective) -->
+                  <g id="puf-eyes" class="blink-eyes">
+                    <g class="track-eye">
+                      <circle cx="104" cy="148" r="13.5" fill="#16191D"/>
+                      <circle cx="100" cy="143" r="4.8" fill="#FFFFFF"/>
+                      <circle cx="108.5" cy="152.5" r="2" fill="#FFFFFF"/>
+                    </g>
+                    <g class="track-eye">
+                      <circle cx="156" cy="148" r="14.5" fill="#16191D"/>
+                      <circle cx="152" cy="143" r="5" fill="#FFFFFF"/>
+                      <circle cx="161" cy="153" r="2.1" fill="#FFFFFF"/>
+                    </g>
+                  </g>
+
+                  <!-- Protruding Puckered Fish 'O' Lips -->
+                  <g id="puf-mouth">
+                    <ellipse cx="126" cy="172" rx="11" ry="12" fill="#F49D0B"/>
+                    <ellipse cx="125" cy="172" rx="6.5" ry="8.5" fill="#16191D"/>
+                    <ellipse cx="125" cy="176" rx="3.4" ry="2.4" fill="#FF7B6B" opacity="0.75"/>
+                  </g>
+
+                  <!-- Signature Translucent Lime Accountant Visor Tilted on Fish Brow -->
+                  <g id="puf-visor">
+                    <path d="M72 119C96 90 176 88 202 116" stroke="#61892F" stroke-width="7.5" stroke-linecap="round"/>
+                    <path d="M64 120C96 98 176 96 208 117C186 133 88 135 64 120Z" fill="url(#puf-v-brim)"/>
+                    <path d="M88 112C116 104 152 103 174 109" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" opacity="0.45"/>
+                    <path d="M66 120C102 110 172 108 206 117" stroke="url(#puf-v-band)" stroke-width="8.5" stroke-linecap="round"/>
+                    <circle cx="73" cy="119" r="2.8" fill="#E6F5CC"/>
+                    <circle cx="199" cy="116" r="2.8" fill="#E6F5CC"/>
+                  </g>
+
+                  <!-- Pulsing Warning Exclamation Badge (!) -->
+                  <g id="puf-fx">
+                    <circle class="alert-ping" cx="244" cy="78" r="21" stroke="#F59E0B" stroke-width="3" fill="none"/>
+                    <g class="alert-badge">
+                      <circle cx="244" cy="78" r="20" fill="#ECC94B" stroke="#222629" stroke-width="3.5"/>
+                      <rect x="241.5" y="66" width="5" height="14" rx="2.5" fill="#222629"/>
+                      <circle cx="244" cy="86.5" r="2.8" fill="#222629"/>
+                    </g>
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="stage-footer">
+          <h2 id="stage-title">Ready · <span>Armored Lobster</span></h2>
+          <p id="stage-desc">Sharp pincers, segmented carapace, and sweeping tail—ready to clip invoices and answer any GST query.</p>
+          <span class="hint">Watch the viscous slime-morph between modes · Click Billbo to squish</span>
+        </div>
+      </div>
+
+      <!-- RIGHT WORKSPACE PREVIEW -->
+      <div class="right-stack">
+        <div class="panel">
+          <div class="section-kicker">Live Billbo Dashboard Sync</div>
+          <div class="widget-grid">
+            <div class="gst-box">
+              <h4>
+                This month's GST
+                <span class="chip" id="widget-chip">READY</span>
+              </h4>
+              <div class="row"><span>GST collected on sales</span><strong>₹21,600</strong></div>
+              <div class="row"><span>Safe ITC credit to claim</span><strong>− ₹14,400</strong></div>
+              <div class="divider"></div>
+              <div class="total"><span>Net GST payable</span><strong>₹7,200</strong></div>
+            </div>
+
+            <div class="companion">
+              <div class="speech" id="widget-bubble">
+                Claws sharp! Drop a bill or ask me anything about this month's GST.
+              </div>
+              <div class="mini-slot" id="companion-slot"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="section-kicker">Auto-Synced Chat & Telegram Avatars</div>
+          <div class="avatar-row">
+            <div class="avatar-group">
+              <div class="av av-lg" id="av-lg"></div>
+              <div class="av av-md" id="av-md"></div>
+              <div class="av av-sm" id="av-sm"></div>
+            </div>
+            <div class="av-meta">
+              <h4>Distinct Silhouette Recognition</h4>
+              <p>Even cropped down to <strong>32×32px</strong>, the lobster claws, octopus dome, turtle head, and puffer spikes stay unmistakable under the lime visor.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4-CREATURE GALLERY + DIRECT SVG DOWNLOAD -->
+    <section class="gallery">
+      <article class="card selected" data-card="ready">
+        <div class="thumb" data-thumb="ready"></div>
+        <h3>1. Ready — Lobster</h3>
+        <p>Tapered carapace, curved tail fan, walking legs & hinged pincers.</p>
+        <button class="dl-btn" data-dl="ready">⬇ Download Lobster SVG</button>
+      </article>
+
+      <article class="card" data-card="thinking">
+        <div class="thumb" data-thumb="thinking"></div>
+        <h3>2. Thinking — Octopus</h3>
+        <p>Bulbous high-IQ mantle, 6 sucker tentacles & glowing lime ledger cube.</p>
+        <button class="dl-btn" data-dl="thinking">⬇ Download Octopus SVG</button>
+      </article>
+
+      <article class="card" data-card="happy">
+        <div class="thumb" data-thumb="happy"></div>
+        <h3>3. Happy — Sea Turtle</h3>
+        <p>Hexagonal moss/lime shell, raised wing flippers &amp; joyous beak-smile.</p>
+        <button class="dl-btn" data-dl="happy">⬇ Download Turtle SVG</button>
+      </article>
+
+      <article class="card" data-card="alert">
+        <div class="thumb" data-thumb="alert"></div>
+        <h3>4. Alert — Pufferfish</h3>
+        <p>3/4-profile tail fin, dorsal crest, puckered fish-lips & sharp spikes.</p>
+        <button class="dl-btn" data-dl="alert">⬇ Download Pufferfish SVG</button>
+      </article>
+    </section>
+  </div>
+
+  <script>
+    const SPECIES = {
+      ready: {
+        tag: "MODE 1 · ARMORED LOBSTER",
+        title: "Ready · <span>Armored Lobster</span>",
+        desc: "Sharp pincers, segmented carapace, and sweeping tail—ready to clip invoices and answer any GST query.",
+        chip: "READY",
+        bubble: "Claws sharp! Drop a bill or ask me anything about this month's GST.",
+        slimeColor: "#F2543D",
+        glow: "rgba(242, 84, 61, 0.25)",
+        file: "billbo-v2-lobster.svg"
+      },
+      thinking: {
+        tag: "MODE 2 · HIGH-DOME OCTOPUS",
+        title: "Thinking · <span>High-Dome Octopus</span>",
+        desc: "Bulbous mantle and six agile tentacles multitasking across your GSTR-2B reconciliation agents.",
+        chip: "RECONCILING",
+        bubble: "Cross-checking 42 supplier filings with six tentacles… almost done.",
+        slimeColor: "#8568FF",
+        glow: "rgba(133, 104, 255, 0.28)",
+        file: "billbo-v2-octopus.svg"
+      },
+      happy: {
+        tag: "MODE 3 · LEDGER SEA TURTLE",
+        title: "Happy · <span>Ledger Sea Turtle</span>",
+        desc: "Balanced hexagonal ledger shell and sweeping flippers celebrating error-free compliance.",
+        chip: "ALL CLEAR",
+        bubble: "Books balanced! GSTR-3B filed and ₹14,400 safe ITC is locked in.",
+        slimeColor: "#20B8A0",
+        glow: "rgba(32, 184, 160, 0.27)",
+        file: "billbo-v2-turtle.svg"
+      },
+      alert: {
+        tag: "MODE 4 · SPIKY PUFFERFISH",
+        title: "Alert · <span>Spiky Pufferfish</span>",
+        desc: "Inflates spines and flutters fins immediately to warn you about deadlines or held-back credit.",
+        chip: "ACTION NEEDED",
+        bubble: "Alert! Goa Switchgear missed Invoice GS/118. Want me to ping them?",
+        slimeColor: "#F4A216",
+        glow: "rgba(244, 162, 22, 0.28)",
+        file: "billbo-v2-pufferfish.svg"
+      }
+    };
+
+    const BillboMascot = (() => {
+      let current = "ready";
+      let isMorphing = false;
+      let autoTimer = null;
+      const order = ["ready", "thinking", "happy", "alert"];
+
+      const jellyEl = document.getElementById("jelly-container");
+      const slimeGroup = document.getElementById("slime-metaball-group");
+      const slimeDisp = document.getElementById("slime-disp");
+      const slimeBlur = document.getElementById("slime-blur");
+      const slimeGoo = document.getElementById("slime-goo");
+
+      // Color interpolation helper for smooth slime hue shift
+      function hexToRgb(hex) {
+        const n = parseInt(hex.slice(1), 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+      function lerpColor(hexA, hexB, t) {
+        const a = hexToRgb(hexA), b = hexToRgb(hexB);
+        const r = Math.round(a[0] + (b[0] - a[0]) * t);
+        const g = Math.round(a[1] + (b[1] - a[1]) * t);
+        const bl = Math.round(a[2] + (b[2] - a[2]) * t);
+        return `rgb(${r},${g},${bl})`;
+      }
+
+      // Smooth viscous metaball animation engine (60fps rAF)
+      function runSlimyTransition(fromColor, toColor, duration = 860) {
+        const ns = "http://www.w3.org/2000/svg";
+        slimeGroup.innerHTML = "";
+
+        // Central undulating slime core + 11 sticky metaball droplets that ooze out & retract smoothly
+        const blobs = [];
+        const core = document.createElementNS(ns, "circle");
+        core.setAttribute("cx", "170");
+        core.setAttribute("cy", "168");
+        core.setAttribute("r", "42");
+        slimeGroup.appendChild(core);
+
+        const count = 11;
+        for (let i = 0; i < count; i++) {
+          const c = document.createElementNS(ns, "circle");
+          const angle = (i / count) * Math.PI * 2 + (Math.random() * 0.4 - 0.2);
+          const maxDist = 52 + Math.random() * 58;
+          const baseR = 14 + Math.random() * 17;
+          const phase = Math.random() * 0.2;
+          const isLime = i % 3 === 0;
+          slimeGroup.appendChild(c);
+          blobs.push({ el: c, angle, maxDist, baseR, phase, isLime });
+        }
+
+        let start = null;
+        function frame(ts) {
+          if (!start) start = ts;
+          const rawT = Math.min((ts - start) / duration, 1);
+
+          // Bell-shaped smooth viscous curve: 0 -> 1 -> 0
+          const bell = Math.sin(rawT * Math.PI);
+          const smoothBell = Math.pow(bell, 0.85);
+
+          // 1. Animate live gooey SVG filter on the morphing creature container
+          const dispScale = smoothBell * 20;
+          const blurStd = Math.pow(bell, 1.3) * 5.2;
+          const alphaGain = 1 + Math.pow(bell, 1.3) * 14;
+          const alphaOffset = -Math.pow(bell, 1.3) * 5.2;
+
+          slimeDisp.setAttribute("scale", dispScale.toFixed(1));
+          slimeBlur.setAttribute("stdDeviation", blurStd.toFixed(2));
+          slimeGoo.setAttribute(
+            "values",
+            `1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 ${alphaGain.toFixed(2)} ${alphaOffset.toFixed(2)}`
+          );
+
+          // 2. Animate glossy metaball slime tendrils bridging the transformation
+          // Blend from old species hue -> lime bio-slime -> new species hue
+          const midColor = rawT < 0.5
+            ? lerpColor(fromColor, "#86C232", rawT * 2)
+            : lerpColor("#86C232", toColor, (rawT - 0.5) * 2);
+
+          slimeGroup.setAttribute("opacity", (Math.sin(rawT * Math.PI) * 0.88).toFixed(3));
+          core.setAttribute("fill", midColor);
+          core.setAttribute("r", (22 + smoothBell * 48).toFixed(1));
+          core.setAttribute("cy", (168 + Math.sin(rawT * Math.PI * 2) * 8).toFixed(1));
+
+          blobs.forEach((b, idx) => {
+            const localT = Math.max(0, Math.min(1, (rawT - b.phase * 0.4) / (1 - b.phase * 0.4)));
+            const stretch = Math.sin(localT * Math.PI);
+            const swirl = b.angle + rawT * 0.75;
+            const dist = stretch * b.maxDist;
+            const x = 170 + Math.cos(swirl) * dist;
+            const y = 168 + Math.sin(swirl) * dist + (stretch * 10); // slight gravity ooze
+            const r = b.baseR * (0.35 + stretch * 0.9);
+
+            b.el.setAttribute("cx", x.toFixed(1));
+            b.el.setAttribute("cy", y.toFixed(1));
+            b.el.setAttribute("r", r.toFixed(1));
+            b.el.setAttribute("fill", b.isLime ? "#9BE03B" : midColor);
+          });
+
+          if (rawT < 1) {
+            requestAnimationFrame(frame);
+          } else {
+            // Reset filters cleanly to crisp vector state
+            slimeDisp.setAttribute("scale", "0");
+            slimeBlur.setAttribute("stdDeviation", "0");
+            slimeGoo.setAttribute("values", "1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0");
+            slimeGroup.setAttribute("opacity", "0");
+            slimeGroup.innerHTML = "";
+          }
+        }
+        requestAnimationFrame(frame);
+      }
+
+      // Small gelatinous slime splash when clicking/squishing Billbo
+      function runPokeSlime(color) {
+        runSlimyTransition(color, color, 540);
+      }
+
+      function syncClones(mode) {
+        const src = document.getElementById(`svg-${mode}`);
+        if (!src) return;
+        const clean = src.outerHTML.replace(/id="svg-[a-z]+"/, "");
+        document.getElementById("companion-slot").innerHTML = clean;
+        document.getElementById("av-lg").innerHTML = clean;
+        document.getElementById("av-md").innerHTML = clean;
+        document.getElementById("av-sm").innerHTML = clean;
+      }
+
+      function buildGallery() {
+        order.forEach((m) => {
+          const src = document.getElementById(`svg-${m}`);
+          const slot = document.querySelector(`[data-thumb="${m}"]`);
+          if (src && slot) slot.innerHTML = src.outerHTML.replace(/id="svg-[a-z]+"/, "");
+        });
+      }
+
+      function setMode(next) {
+        if (!SPECIES[next] || next === current) return;
+
+        const prevMode = current;
+        const prevEl = document.querySelector(`.creature-layer[data-creature="${prevMode}"]`);
+        const nextEl = document.querySelector(`.creature-layer[data-creature="${next}"]`);
+
+        // Trigger smooth slimy jelly deformation on the rig
+        jellyEl.classList.remove("slime-morphing", "poke-wobble");
+        void jellyEl.offsetWidth;
+        jellyEl.classList.add("slime-morphing");
+
+        // Fire metaball slime cocoon bridging old -> new species
+        runSlimyTransition(SPECIES[prevMode].slimeColor, SPECIES[next].slimeColor, 860);
+
+        // Smooth staggered melt-out & viscous emerge
+        if (prevEl) {
+          prevEl.classList.remove("active");
+          prevEl.classList.add("melting-out");
+          setTimeout(() => prevEl.classList.remove("melting-out"), 440);
+        }
+
+        setTimeout(() => {
+          if (nextEl) {
+            nextEl.classList.remove("melting-out");
+            nextEl.classList.add("active");
+          }
+        }, 160);
+
+        // Update tokens & UI
+        const meta = SPECIES[next];
+        document.documentElement.style.setProperty("--aura-color", meta.slimeColor);
+        document.documentElement.style.setProperty("--aura-glow", meta.glow);
+        document.getElementById("stage-species").textContent = meta.tag;
+        document.getElementById("stage-title").innerHTML = meta.title;
+        document.getElementById("stage-desc").textContent = meta.desc;
+        document.getElementById("widget-chip").textContent = meta.chip;
+        document.getElementById("widget-bubble").textContent = meta.bubble;
+
+        document.querySelectorAll(".mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === next));
+        document.querySelectorAll(".card").forEach((c) => c.classList.toggle("selected", c.dataset.card === next));
+
+        syncClones(next);
+        current = next;
+      }
+
+      function downloadSVG(mode) {
+        const el = document.getElementById(`svg-${mode}`);
+        if (!el) return;
+        const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(el);
+        const blob = new Blob([xml], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = SPECIES[mode].file;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      // Live Cursor Eye-Tracking
+      document.addEventListener("mousemove", (e) => {
+        const rect = document.getElementById("mascot-stage").getBoundingClientRect();
+        const dx = Math.max(-1, Math.min(1, (e.clientX - (rect.left + rect.width / 2)) / 280));
+        const dy = Math.max(-1, Math.min(1, (e.clientY - (rect.top + rect.height / 2)) / 280));
+        document.querySelectorAll(".creature-layer.active .track-eye").forEach((eye) => {
+          eye.style.transform = `translate(${(dx * 4).toFixed(1)}px, ${(dy * 3).toFixed(1)}px)`;
+        });
+      });
+
+      // Squishy Slime Poke
+      document.getElementById("mascot-stage").addEventListener("click", () => {
+        jellyEl.classList.remove("slime-morphing", "poke-wobble");
+        void jellyEl.offsetWidth;
+        jellyEl.classList.add("poke-wobble");
+        runPokeSlime(SPECIES[current].slimeColor);
+      });
+
+      // Controls
+      document.querySelectorAll(".mode-btn").forEach((b) => {
+        b.addEventListener("click", () => setMode(b.dataset.mode));
+      });
+      document.querySelectorAll(".card").forEach((c) => {
+        c.addEventListener("click", (e) => {
+          if (e.target.closest(".dl-btn")) return;
+          setMode(c.dataset.card);
+        });
+      });
+      document.querySelectorAll(".dl-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          downloadSVG(btn.dataset.dl);
+        });
+      });
+
+      const demoBtn = document.getElementById("demo-btn");
+      demoBtn.addEventListener("click", () => {
+        if (autoTimer) {
+          clearInterval(autoTimer);
+          autoTimer = null;
+          demoBtn.textContent = "▶ Auto-Morph Demo";
+          demoBtn.classList.remove("playing");
+        } else {
+          demoBtn.textContent = "⏸ Stop Auto-Morph";
+          demoBtn.classList.add("playing");
+          let i = order.indexOf(current);
+          autoTimer = setInterval(() => {
+            i = (i + 1) % order.length;
+            setMode(order[i]);
+          }, 2400);
+        }
+      });
+
+      buildGallery();
+      syncClones("ready");
+
+      return { setMode, downloadSVG, getMode: () => current };
+    })();
+
+    window.BillboMascot = BillboMascot;
+  </script>
+</body>
+</html> 

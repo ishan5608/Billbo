@@ -27,7 +27,7 @@
                       <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.5"/>
                       <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
                     </linearGradient>
-                  </defs><defs><clipPath id="av-ready"><circle cx="150" cy="150" r="90"/></clipPath></defs><circle cx="150" cy="150" r="90" fill="#2F3337"/><g clip-path="url(#av-ready)">
+                  </defs><defs><clipPath id="av-v1-ready"><circle cx="150" cy="150" r="90"/></clipPath></defs><circle cx="150" cy="150" r="90" fill="#2F3337"/><g clip-path="url(#av-v1-ready)">
                   
 
                   <!-- Tail Fan Peeking Behind -->

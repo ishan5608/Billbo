@@ -23,8 +23,8 @@ PAGES = {"/": "index.html", "/app": "app.html", "/firm": "firm.html", "/chat": "
          "/portal": "portal.html", "/classic/chat": "chat.html", "/classic/dashboard": "dashboard.html",
          "/style.css": "style.css", "/common.js": "common.js", "/ui.css": "ui.css", "/ui.js": "ui.js",
          "/favicon.svg": "favicon.svg", "/logo.svg": "logo.svg", "/logo-mark.svg": "logo-mark.svg", "/brand": "brand.html",
-         "/mascots": "mascots.html"}
-PAGES.update({f"/mascot/{p.name}": f"mascot/{p.name}" for p in (WEB / "mascot").glob("*.svg")})
+         "/mascots": "mascots.html", "/mascots-v2": "mascots-v2.html", "/mascots/compare": "mascots-compare.html"}
+PAGES.update({f"/{p.relative_to(WEB).as_posix()}": p.relative_to(WEB).as_posix() for p in (WEB / "mascot").rglob("*.svg")})
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".svg": "image/svg+xml"}
 MAX_BODY = 24 * 1024 * 1024  # a base64 photo or voice note from the web chat; WhatsApp media is fetched
 

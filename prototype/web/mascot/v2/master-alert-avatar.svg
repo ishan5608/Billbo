@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="58 66 168 168" fill="none" role="img" aria-label="Billbo (pufferfish)"><title>Billbo (pufferfish)</title><defs>
+                    <radialGradient id="puf-body" cx="34%" cy="32%" r="74%">
+                      <stop offset="0%" stop-color="#FFE082"/>
+                      <stop offset="46%" stop-color="#F59E0B"/>
+                      <stop offset="86%" stop-color="#C26503"/>
+                      <stop offset="100%" stop-color="#8C4302"/>
+                    </radialGradient>
+                    <linearGradient id="puf-fin" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#FFE599" stop-opacity="0.92"/>
+                      <stop offset="100%" stop-color="#D97706" stop-opacity="0.78"/>
+                    </linearGradient>
+                    <linearGradient id="puf-belly" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#FEF6C9"/>
+                      <stop offset="100%" stop-color="#FDE076"/>
+                    </linearGradient>
+                    <linearGradient id="puf-v-band" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#4D7120"/>
+                      <stop offset="50%" stop-color="#A8E84A"/>
+                      <stop offset="100%" stop-color="#4D7120"/>
+                    </linearGradient>
+                    <linearGradient id="puf-v-brim" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#9BE03B" stop-opacity="0.9"/>
+                      <stop offset="100%" stop-color="#486B1D" stop-opacity="0.72"/>
+                    </linearGradient>
+                  </defs><defs><clipPath id="av-v2-alert"><circle cx="142" cy="150" r="84"/></clipPath></defs><circle cx="142" cy="150" r="84" fill="#2F3337"/><g clip-path="url(#av-v2-alert)">
+                  
+
+                  <!-- Protruding Fish Caudal Tail Peduncle & Fanned Tail Fin (Right Side) -->
+                  <g id="puf-tail-group" class="puf-tail">
+                    <path d="M210 154L236 146L236 184L210 178Z" fill="#C96B04"/>
+                    <path d="M232 150C254 128 278 124 282 146C285 162 276 170 282 184C278 206 254 202 232 180Z" fill="url(#puf-fin)" stroke="#B85C03" stroke-width="2"/>
+                    <path d="M238 164L272 146M238 166L274 166M238 168L270 186" stroke="#B85C03" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+                  </g>
+
+                  <!-- Top Dorsal Fish Fin Crest -->
+                  <g id="puf-dorsal">
+                    <path d="M162 88C178 66 202 68 206 90C196 98 178 100 162 88Z" fill="url(#puf-fin)" stroke="#B85C03" stroke-width="1.8"/>
+                  </g>
+
+                  <!-- Radiating Sharp Conical Puffer Spikes -->
+                  <g id="puf-spikes" fill="#D97406">
+                    <path d="M138 66L128 94H148Z"/>
+                    <path d="M90 80L108 102L91 112Z"/>
+                    <path d="M52 122L82 124L75 142Z"/>
+                    <path d="M48 176L78 166L82 186Z"/>
+                    <path d="M84 226L106 206L118 222Z"/>
+                    <path d="M140 248L131 220H151Z"/>
+                    <path d="M196 224L176 204L165 218Z"/>
+                    <path d="M222 120L196 122L204 140Z"/>
+                  </g>
+
+                  <!-- Fluttering Back-Left Pectoral Fin -->
+                  <g id="puf-fin-left" class="puf-fin-l">
+                    <path d="M74 156C48 144 38 158 46 174C54 186 70 176 78 168Z" fill="url(#puf-fin)" stroke="#C26503" stroke-width="1.8"/>
+                  </g>
+
+                  <!-- Ovoid 3/4-Profile Inflated Pufferfish Torso -->
+                  <g id="puf-body-core">
+                    <path d="M142 90C190 90 222 122 222 162C222 204 188 230 140 230C92 230 62 200 64 158C66 116 96 90 142 90Z" fill="url(#puf-body)"/>
+                    <!-- Mottled Pufferfish Dorsal Spots -->
+                    <ellipse cx="176" cy="122" rx="11" ry="7" transform="rotate(18 176 122)" fill="#9E4B02" opacity="0.34"/>
+                    <circle cx="198" cy="142" r="6.5" fill="#9E4B02" opacity="0.32"/>
+                    <circle cx="164" cy="108" r="5" fill="#9E4B02" opacity="0.28"/>
+                    <!-- Cream Inflated Belly with Tiny Spike Dots -->
+                    <path d="M74 176C94 166 184 168 206 184C194 214 168 228 138 228C104 228 80 208 74 176Z" fill="url(#puf-belly)"/>
+                    <path d="M104 196L109 190L114 196M136 206L141 200L146 206M166 198L171 192L176 198" stroke="#C96B04" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.48"/>
+                    <!-- Visor Brow Shadow -->
+                    <path d="M74 128C106 138 172 136 200 124C178 140 104 142 74 128Z" fill="#6E3002" opacity="0.3"/>
+                  </g>
+
+                  <!-- Fluttering Foreground Pectoral Fin (3/4 Side Profile) -->
+                  <g id="puf-fin-right" class="puf-fin-r">
+                    <path d="M188 164C214 150 226 164 218 182C210 194 192 184 184 174Z" fill="url(#puf-fin)" stroke="#B85C03" stroke-width="1.8"/>
+                    <path d="M192 170L212 164M192 173L211 176" stroke="#B85C03" stroke-width="1.8" stroke-linecap="round" opacity="0.5"/>
+                  </g>
+
+                  <!-- Wide Startled Fish Eyes (3/4 Perspective) -->
+                  <g id="puf-eyes" class="blink-eyes">
+                    <g class="track-eye">
+                      <circle cx="104" cy="148" r="13.5" fill="#16191D"/>
+                      <circle cx="100" cy="143" r="4.8" fill="#FFFFFF"/>
+                      <circle cx="108.5" cy="152.5" r="2" fill="#FFFFFF"/>
+                    </g>
+                    <g class="track-eye">
+                      <circle cx="156" cy="148" r="14.5" fill="#16191D"/>
+                      <circle cx="152" cy="143" r="5" fill="#FFFFFF"/>
+                      <circle cx="161" cy="153" r="2.1" fill="#FFFFFF"/>
+                    </g>
+                  </g>
+
+                  <!-- Protruding Puckered Fish 'O' Lips -->
+                  <g id="puf-mouth">
+                    <ellipse cx="126" cy="172" rx="11" ry="12" fill="#F49D0B"/>
+                    <ellipse cx="125" cy="172" rx="6.5" ry="8.5" fill="#16191D"/>
+                    <ellipse cx="125" cy="176" rx="3.4" ry="2.4" fill="#FF7B6B" opacity="0.75"/>
+                  </g>
+
+                  <!-- Signature Translucent Lime Accountant Visor Tilted on Fish Brow -->
+                  <g id="puf-visor">
+                    <path d="M72 119C96 90 176 88 202 116" stroke="#61892F" stroke-width="7.5" stroke-linecap="round"/>
+                    <path d="M64 120C96 98 176 96 208 117C186 133 88 135 64 120Z" fill="url(#puf-v-brim)"/>
+                    <path d="M88 112C116 104 152 103 174 109" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" opacity="0.45"/>
+                    <path d="M66 120C102 110 172 108 206 117" stroke="url(#puf-v-band)" stroke-width="8.5" stroke-linecap="round"/>
+                    <circle cx="73" cy="119" r="2.8" fill="#E6F5CC"/>
+                    <circle cx="199" cy="116" r="2.8" fill="#E6F5CC"/>
+                  </g>
+
+                  <!-- Pulsing Warning Exclamation Badge (!) -->
+                  <g id="puf-fx">
+                    <circle class="alert-ping" cx="244" cy="78" r="21" stroke="#F59E0B" stroke-width="3" fill="none"/>
+                    <g class="alert-badge">
+                      <circle cx="244" cy="78" r="20" fill="#ECC94B" stroke="#222629" stroke-width="3.5"/>
+                      <rect x="241.5" y="66" width="5" height="14" rx="2.5" fill="#222629"/>
+                      <circle cx="244" cy="86.5" r="2.8" fill="#222629"/>
+                    </g>
+                  </g>
+                </g></svg>

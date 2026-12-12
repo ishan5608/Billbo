@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="80 42 140 140" fill="none" role="img" aria-label="Billbo (sea turtle)"><title>Billbo (sea turtle)</title><defs>
+                    <linearGradient id="tur-skin" x1="30%" y1="15%" x2="75%" y2="90%">
+                      <stop offset="0%" stop-color="#7AF0D8"/>
+                      <stop offset="50%" stop-color="#1EB89E"/>
+                      <stop offset="100%" stop-color="#0B7D6A"/>
+                    </linearGradient>
+                    <radialGradient id="tur-shell-grad" cx="50%" cy="32%" r="72%">
+                      <stop offset="0%" stop-color="#6F9E35"/>
+                      <stop offset="65%" stop-color="#486C20"/>
+                      <stop offset="100%" stop-color="#294010"/>
+                    </radialGradient>
+                    <linearGradient id="tur-plastron" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#D4FCEB"/>
+                      <stop offset="100%" stop-color="#92E6C8"/>
+                    </linearGradient>
+                    <linearGradient id="tur-v-band" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#4D7120"/>
+                      <stop offset="50%" stop-color="#A8E84A"/>
+                      <stop offset="100%" stop-color="#4D7120"/>
+                    </linearGradient>
+                    <linearGradient id="tur-v-brim" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#9BE03B" stop-opacity="0.9"/>
+                      <stop offset="100%" stop-color="#486B1D" stop-opacity="0.72"/>
+                    </linearGradient>
+                  </defs><defs><clipPath id="av-v2-happy"><circle cx="150" cy="112" r="70"/></clipPath></defs><circle cx="150" cy="112" r="70" fill="#2F3337"/><g clip-path="url(#av-v2-happy)">
+                  
+
+                  <!-- Scalloped Rear Hind Flippers & Tiny Tail -->
+                  <g id="tur-hind">
+                    <path d="M116 232C98 242 90 258 102 266C114 272 132 256 138 238Z" fill="#0E8874"/>
+                    <path d="M184 232C202 242 210 258 198 266C186 272 168 256 162 238Z" fill="#0E8874"/>
+                    <path d="M144 242L150 262L156 242Z" fill="#0B7463"/>
+                  </g>
+
+                  <!-- Long Sweeping Sea-Turtle Wing Flippers Raised Joyfully (\o/) -->
+                  <g id="tur-arm-left" class="flipper-l">
+                    <path d="M104 164C64 152 24 114 22 86C21 72 34 68 48 82C68 102 90 124 112 138Z" fill="url(#tur-skin)"/>
+                    <!-- Distinctive Sea Turtle Flipper Scales -->
+                    <ellipse cx="44" cy="96" rx="7" ry="4" transform="rotate(35 44 96)" fill="#0D7E6B" opacity="0.45"/>
+                    <ellipse cx="62" cy="114" rx="8" ry="4.5" transform="rotate(30 62 114)" fill="#0D7E6B" opacity="0.45"/>
+                    <ellipse cx="80" cy="130" rx="7" ry="4" transform="rotate(24 80 130)" fill="#0D7E6B" opacity="0.4"/>
+                  </g>
+
+                  <g id="tur-arm-right" class="flipper-r">
+                    <path d="M196 164C236 152 276 114 278 86C279 72 266 68 252 82C232 102 210 124 188 138Z" fill="url(#tur-skin)"/>
+                    <ellipse cx="256" cy="96" rx="7" ry="4" transform="rotate(-35 256 96)" fill="#0D7E6B" opacity="0.45"/>
+                    <ellipse cx="238" cy="114" rx="8" ry="4.5" transform="rotate(-30 238 114)" fill="#0D7E6B" opacity="0.45"/>
+                    <ellipse cx="220" cy="130" rx="7" ry="4" transform="rotate(-24 220 130)" fill="#0D7E6B" opacity="0.4"/>
+                  </g>
+
+                  <!-- Oblong Domed Moss-Green Ledger Carapace Shell -->
+                  <g id="tur-shell">
+                    <path d="M150 116C198 116 218 148 214 190C210 226 184 250 150 250C116 250 90 226 86 190C82 148 102 116 150 116Z" fill="url(#tur-shell-grad)" stroke="#86C232" stroke-width="3.2"/>
+                    <!-- Shell Rim Hex Scute Accents -->
+                    <path d="M98 146L116 156M202 146L184 156M90 190L110 190M210 190L190 190M106 228L122 216M194 228L178 216" stroke="#86C232" stroke-width="2.6" stroke-linecap="round" opacity="0.72"/>
+                    <!-- Cream-Mint Balanced Ledger Plastron Belly -->
+                    <path d="M114 158C124 146 176 146 186 158C194 196 178 238 150 238C122 238 106 196 114 158Z" fill="url(#tur-plastron)"/>
+                    <!-- Clean Ledger Scute Grid on Belly -->
+                    <path d="M150 150V235M118 178H182M118 206H182" stroke="#149680" stroke-width="2.4" stroke-linecap="round" opacity="0.34"/>
+                  </g>
+
+                  <!-- Distinct Sea-Turtle Neck & Sculpted Friendly Head -->
+                  <g id="tur-head-group">
+                    <!-- Gentle Neck -->
+                    <path d="M132 130H168V154C158 160 142 160 132 154V130Z" fill="#169D86"/>
+                    <!-- Tapered Reptilian-Cute Sea Turtle Head (Wider temples, soft beak-chin) -->
+                    <path d="M150 62C182 62 198 84 194 112C191 132 174 146 150 146C126 146 109 132 106 112C102 84 118 62 150 62Z" fill="url(#tur-skin)"/>
+                    <!-- Subtle Head Scales -->
+                    <circle cx="116" cy="116" r="4" fill="#0E8571" opacity="0.38"/>
+                    <circle cx="184" cy="116" r="4" fill="#0E8571" opacity="0.38"/>
+                    <!-- Rosy Cheeks -->
+                    <ellipse cx="118" cy="122" rx="8.5" ry="5" fill="#FF9E9E" opacity="0.52"/>
+                    <ellipse cx="182" cy="122" rx="8.5" ry="5" fill="#FF9E9E" opacity="0.52"/>
+                    <!-- Visor Forehead Shadow -->
+                    <path d="M108 98C130 106 170 106 192 98C174 110 126 110 108 98Z" fill="#074B40" opacity="0.3"/>
+                  </g>
+
+                  <!-- Joyful Crescent Eyes (^ ^) -->
+                  <g id="tur-eyes">
+                    <path d="M122 114C126 104 138 104 142 114" stroke="#16191D" stroke-width="4.4" stroke-linecap="round"/>
+                    <path d="M158 114C162 104 174 104 178 114" stroke="#16191D" stroke-width="4.4" stroke-linecap="round"/>
+                  </g>
+
+                  <!-- Ecstatic Turtle Beak-Smile -->
+                  <g id="tur-mouth">
+                    <path d="M135 124C144 127 156 127 165 124C163 138 137 138 135 124Z" fill="#16191D"/>
+                    <path d="M142 132C146 129 154 129 158 132C155 135.5 145 135.5 142 132Z" fill="#FF7B6B"/>
+                  </g>
+
+                  <!-- Signature Translucent Lime Accountant Visor Perched on Head -->
+                  <g id="tur-visor">
+                    <path d="M106 90C120 68 180 68 194 90" stroke="#61892F" stroke-width="7" stroke-linecap="round"/>
+                    <path d="M98 91C124 74 176 74 202 91C186 105 114 105 98 91Z" fill="url(#tur-v-brim)"/>
+                    <path d="M116 84C136 78 164 78 180 83" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" opacity="0.45"/>
+                    <path d="M100 91C128 83 172 83 200 91" stroke="url(#tur-v-band)" stroke-width="8" stroke-linecap="round"/>
+                    <circle cx="106" cy="90" r="2.6" fill="#E6F5CC"/>
+                    <circle cx="194" cy="90" r="2.6" fill="#E6F5CC"/>
+                  </g>
+
+                  <!-- Lime Filing-Complete Sparkles -->
+                  <g id="tur-fx">
+                    <path class="sparkle-pop" d="M62 42L66 52L76 56L66 60L62 70L58 60L48 56L58 52Z" fill="#A8E84A"/>
+                    <path class="sparkle-pop" d="M242 40L245 48L253 51L245 54L242 62L239 54L231 51L239 48Z" fill="#86C232"/>
+                  </g>
+                </g></svg>

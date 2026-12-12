@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" fill="none" role="img" aria-label="Billbo Master Accountant, octopus (thinking)"><title>Billbo, thinking: the octopus</title><defs>
+                    <radialGradient id="oct-mantle" cx="38%" cy="22%" r="76%">
+                      <stop offset="0%" stop-color="#C6B5FF"/>
+                      <stop offset="46%" stop-color="#7F60F7"/>
+                      <stop offset="88%" stop-color="#4B2EB8"/>
+                      <stop offset="100%" stop-color="#311B87"/>
+                    </radialGradient>
+                    <linearGradient id="oct-tent-grad" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#6F50E8"/>
+                      <stop offset="100%" stop-color="#3C229E"/>
+                    </linearGradient>
+                    <linearGradient id="oct-cube" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#D7FF8A"/>
+                      <stop offset="55%" stop-color="#86C232"/>
+                      <stop offset="100%" stop-color="#4E7818"/>
+                    </linearGradient>
+                    <linearGradient id="oct-v-band" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#4D7120"/>
+                      <stop offset="50%" stop-color="#A8E84A"/>
+                      <stop offset="100%" stop-color="#4D7120"/>
+                    </linearGradient>
+                    <linearGradient id="oct-v-brim" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#9BE03B" stop-opacity="0.9"/>
+                      <stop offset="100%" stop-color="#486B1D" stop-opacity="0.72"/>
+                    </linearGradient>
+                  </defs><style>
+  .bob { animation: floatBob 3.6s ease-in-out infinite; }
+  .blink-eyes { transform-origin: 150px 135px; animation: blinkLoop 4.9s infinite; }
+  .claw-l { transform-origin: 96px 150px; animation: clawSnapL 3.2s ease-in-out infinite; }
+  .claw-r { transform-origin: 204px 150px; animation: clawSnapR 3.2s ease-in-out infinite; }
+  .ant-l { transform-origin: 132px 86px; animation: antSway 2.9s ease-in-out infinite; }
+  .ant-r { transform-origin: 168px 86px; animation: antSway 2.9s ease-in-out infinite reverse; }
+  .octo-tentacles { transform-origin: 150px 190px; animation: tentacleUndulate 3.2s ease-in-out infinite; }
+  .octo-orb { animation: orbLevitate 2.2s ease-in-out infinite; }
+  .think-dots circle { animation: dotWave 1.35s ease-in-out infinite; }
+  .think-dots circle:nth-child(2) { animation-delay: .2s; } .think-dots circle:nth-child(3) { animation-delay: .4s; }
+  .flipper-l { transform-origin: 96px 146px; animation: turtleFlapL 2.5s ease-in-out infinite; }
+  .flipper-r { transform-origin: 204px 146px; animation: turtleFlapR 2.5s ease-in-out infinite; }
+  .sparkle-pop { transform-box: fill-box; transform-origin: center; animation: sparkleTwinkle 1.6s ease-in-out infinite alternate; }
+  .puf-tail { transform-origin: 218px 168px; animation: fishTailWag 1.1s ease-in-out infinite; }
+  .puf-fin-l { transform-origin: 86px 164px; animation: finFlutterL .75s ease-in-out infinite; }
+  .puf-fin-r { transform-origin: 206px 168px; animation: finFlutterR .75s ease-in-out infinite; }
+  .alert-badge { transform-origin: 244px 78px; animation: alertPulse .9s ease-in-out infinite; }
+  .alert-ping { transform-origin: 244px 78px; animation: sonarPing 1.45s cubic-bezier(0, 0, .2, 1) infinite; }
+  @keyframes floatBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+  @keyframes blinkLoop { 0%, 92%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(.08); } }
+  @keyframes clawSnapL { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-8deg); } }
+  @keyframes clawSnapR { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(8deg); } }
+  @keyframes antSway { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(7deg); } }
+  @keyframes tentacleUndulate { 0%, 100% { transform: translateY(0) skewX(0); } 50% { transform: translateY(4px) skewX(3deg); } }
+  @keyframes orbLevitate { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-7px) rotate(6deg); } }
+  @keyframes dotWave { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-5px); } }
+  @keyframes turtleFlapL { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-11deg); } }
+  @keyframes turtleFlapR { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(11deg); } }
+  @keyframes sparkleTwinkle { 0% { opacity: .35; transform: scale(.75) rotate(-12deg); } 100% { opacity: 1; transform: scale(1.2) rotate(12deg); } }
+  @keyframes fishTailWag { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(11deg); } }
+  @keyframes finFlutterL { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-16deg); } }
+  @keyframes finFlutterR { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(16deg); } }
+  @keyframes alertPulse { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-5px) scale(1.08); } }
+  @keyframes sonarPing { 0% { transform: scale(.82); opacity: .85; } 100% { transform: scale(1.75); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style><ellipse cx="150" cy="282" rx="60" ry="8" fill="#000" fill-opacity=".28"/><g class="bob">
+                  
+
+                  <!-- Sinuous Flowing Cephalopod Tentacles with Lilac Suction Cups -->
+                  <g id="oct-tentacles" class="octo-tentacles">
+                    <!-- Back-Left Sweeping Tentacle -->
+                    <path d="M116 178C86 190 54 206 42 232C35 248 52 260 66 248C78 238 82 218 106 206" stroke="#4D30BA" stroke-width="18" stroke-linecap="round"/>
+                    <circle cx="56" cy="242" r="4" fill="#DDD4FF"/>
+                    <circle cx="70" cy="229" r="3.6" fill="#DDD4FF"/>
+                    <circle cx="84" cy="215" r="3.4" fill="#DDD4FF"/>
+
+                    <!-- Back-Right Sweeping Tentacle -->
+                    <path d="M184 178C216 190 248 206 258 234C264 250 246 262 232 248C220 236 218 216 194 206" stroke="#4D30BA" stroke-width="18" stroke-linecap="round"/>
+                    <circle cx="244" cy="242" r="4" fill="#DDD4FF"/>
+                    <circle cx="230" cy="229" r="3.6" fill="#DDD4FF"/>
+                    <circle cx="216" cy="215" r="3.4" fill="#DDD4FF"/>
+
+                    <!-- Mid-Left Curving Tentacle -->
+                    <path d="M132 188C118 216 92 238 98 260C104 274 124 270 128 254C132 238 140 218 146 196" fill="url(#oct-tent-grad)"/>
+                    <circle cx="111" cy="257" r="3.8" fill="#DDD4FF"/>
+                    <circle cx="118" cy="240" r="3.5" fill="#DDD4FF"/>
+
+                    <!-- Mid-Right Curving Tentacle -->
+                    <path d="M168 188C182 216 208 238 202 260C196 274 176 270 172 254C168 238 160 218 154 196" fill="url(#oct-tent-grad)"/>
+                    <circle cx="189" cy="257" r="3.8" fill="#DDD4FF"/>
+                    <circle cx="182" cy="240" r="3.5" fill="#DDD4FF"/>
+
+                    <!-- Center Coiled Tentacle Tip -->
+                    <path d="M148 194C144 222 150 250 158 266C166 256 164 226 158 194Z" fill="#5D3ED1"/>
+                  </g>
+
+                  <!-- Raised Left Tentacle Levitating Holographic Lime Ledger Cube -->
+                  <g id="oct-arm-left">
+                    <path d="M108 166C76 172 48 164 46 140C45 126 58 118 68 128" stroke="#6E4FE8" stroke-width="15" stroke-linecap="round"/>
+                    <circle cx="56" cy="144" r="3.4" fill="#E3DCFF"/>
+                    <circle cx="68" cy="158" r="3.4" fill="#E3DCFF"/>
+                    <circle cx="84" cy="164" r="3.2" fill="#E3DCFF"/>
+                    <!-- Levitating Glowing Lime Data Cube -->
+                    <g class="octo-orb">
+                      <polygon points="56,74 74,84 74,104 56,114 38,104 38,84" fill="url(#oct-cube)" stroke="#E6FFB8" stroke-width="1.6"/>
+                      <path d="M56 74V94M56 94L74 84M56 94L38 84" stroke="#1E2B0D" stroke-width="2" opacity="0.55"/>
+                    </g>
+                  </g>
+
+                  <!-- Bulbous Tilted High-IQ Octopus Mantle (Classic Pear Silhouette) -->
+                  <g id="oct-body-core">
+                    <path d="M160 36C202 36 226 68 218 108C213 134 198 152 192 170C188 184 174 196 150 196C126 196 112 184 108 170C102 152 90 134 88 106C86 66 118 36 160 36Z" fill="url(#oct-mantle)"/>
+                    <!-- Bioluminescent Mantle Spots -->
+                    <ellipse cx="186" cy="64" rx="12" ry="8" transform="rotate(24 186 64)" fill="#DDD4FF" opacity="0.34"/>
+                    <circle cx="204" cy="86" r="6" fill="#DDD4FF" opacity="0.3"/>
+                    <circle cx="114" cy="70" r="7" fill="#DDD4FF" opacity="0.26"/>
+                    <!-- Glossy Wet Cephalopod Specular -->
+                    <path d="M122 56C136 44 162 42 178 48" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" opacity="0.34"/>
+                    <!-- Expressive Narrow Collar / Pale Underside -->
+                    <path d="M122 174C136 184 164 184 178 174C172 190 162 195 150 195C138 195 128 190 122 174Z" fill="#D4C8FF" opacity="0.72"/>
+                    <!-- Visor Brow Shadow -->
+                    <path d="M94 114C122 124 180 124 206 114C186 128 118 128 94 114Z" fill="#231066" opacity="0.34"/>
+                  </g>
+
+                  <!-- Clever Focused Eyes (Looking Upward in Calculation) -->
+                  <g id="oct-eyes" class="blink-eyes">
+                    <g class="track-eye">
+                      <ellipse cx="128" cy="136" rx="11.5" ry="12.5" fill="#16191D"/>
+                      <circle cx="131.5" cy="131" r="4.2" fill="#FFFFFF"/>
+                      <circle cx="124" cy="140" r="1.8" fill="#FFFFFF" opacity="0.8"/>
+                    </g>
+                    <g class="track-eye">
+                      <ellipse cx="172" cy="136" rx="11.5" ry="12.5" fill="#16191D"/>
+                      <circle cx="175.5" cy="131" r="4.2" fill="#FFFFFF"/>
+                      <circle cx="168" cy="140" r="1.8" fill="#FFFFFF" opacity="0.8"/>
+                    </g>
+                    <!-- Subtle Thinking Eyebrow Tilt -->
+                    <path d="M114 121C122 117 134 118 140 122" stroke="#3B2196" stroke-width="3.2" stroke-linecap="round"/>
+                    <path d="M160 120C168 116 178 115 186 119" stroke="#3B2196" stroke-width="3.2" stroke-linecap="round"/>
+                  </g>
+
+                  <!-- Thoughtful Pursed Mouth -->
+                  <g id="oct-mouth">
+                    <path d="M142 158C147 154 155 154 160 157" stroke="#16191D" stroke-width="3.6" stroke-linecap="round"/>
+                  </g>
+
+                  <!-- Front Right Tentacle Curled to Chin in Thought -->
+                  <g id="oct-arm-right">
+                    <path d="M194 176C222 178 232 156 212 148C198 143 184 154 168 164" stroke="#967DFF" stroke-width="14.5" stroke-linecap="round"/>
+                    <circle cx="182" cy="165" r="3.2" fill="#E9E4FF"/>
+                    <circle cx="194" cy="161" r="3.2" fill="#E9E4FF"/>
+                    <circle cx="206" cy="158" r="3" fill="#E9E4FF"/>
+                  </g>
+
+                  <!-- Signature Translucent Lime Accountant Visor Fitted Across Brow -->
+                  <g id="oct-visor">
+                    <path d="M90 105C110 82 190 82 210 105" stroke="#61892F" stroke-width="7.5" stroke-linecap="round"/>
+                    <path d="M84 106C114 88 186 88 216 106C198 121 102 121 84 106Z" fill="url(#oct-v-brim)"/>
+                    <path d="M106 99C130 92 164 92 184 98" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" opacity="0.45"/>
+                    <path d="M86 106C118 97 182 97 214 106" stroke="url(#oct-v-band)" stroke-width="8.5" stroke-linecap="round"/>
+                    <circle cx="92" cy="105" r="2.8" fill="#E6F5CC"/>
+                    <circle cx="208" cy="105" r="2.8" fill="#E6F5CC"/>
+                  </g>
+
+                  <!-- Floating Lime Multi-Agent Processing Dots -->
+                  <g id="oct-fx" class="think-dots">
+                    <circle cx="222" cy="64" r="6" fill="#86C232"/>
+                    <circle cx="241" cy="56" r="6.5" fill="#A8E84A"/>
+                    <circle cx="261" cy="50" r="6" fill="#86C232"/>
+                  </g>
+                </g></svg>
