@@ -47,7 +47,7 @@ def _form(value):
     return re.sub(r"\s+", "-", f)[:20]
 
 
-_FORM_TOKEN = re.compile(r"\b(?:GSTR|ASMT|DRC|REG|CMP|ADT)-?\s?\w+", re.I)
+_FORM_TOKEN = re.compile(r"\b(?:GSTR|ASMT|DRC|REG|CMP|ADT)-?\s?\d+[A-Z]?\b", re.I)  # a form number, so "register" is not REG-
 MAX_PAPERS = 8
 
 
@@ -55,7 +55,12 @@ def _paper_key(paper):
     """What a paper is about: its GST form names if it has any, else its plain words."""
     forms = {f.upper().replace(" ", "").replace("-", "") for f in _FORM_TOKEN.findall(paper)}
     words = set(re.sub(r"[^a-z ]", " ", paper.lower()).split()) - {"for", "the", "of", "and", "period", "month",
-                                                                   "copy", "copies", "all", "your", "a", "an"}
+                                                                   "copy", "copies", "all", "your", "a", "an",
+                                                                   # filler that hid repeats (14 Dec live test:
+                                                                   # "E-way bills, if any" and "E-way bills
+                                                                   # generated in the period")
+                                                                   "if", "any", "in", "generated", "issued", "made",
+                                                                   "during", "relevant", "related", "applicable"}
     return forms, words
 
 

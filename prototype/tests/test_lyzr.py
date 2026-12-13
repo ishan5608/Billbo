@@ -200,6 +200,11 @@ class CheckTests(unittest.TestCase):
                          ["Purchase bills for April 2026 - June 2026", "GSTR-1 and GSTR-3B for the period",
                           "sales register", "Bank statement for the period"])
         self.assertEqual(notice_agent.merge_papers(card, None, text), card)
+        merged = notice_agent.merge_papers(["Sales register for the period", "E-way bills, if any"],
+                                           ["E-way bills generated in the period", "Purchase register"], text)
+        self.assertEqual(sum("way" in p.lower() for p in merged), 1, merged)  # one e-way line, not two
+        self.assertIn("Sales register for the period", merged)
+        self.assertIn("Purchase register", merged)
         self.assertLessEqual(len(notice_agent.merge_papers(card, [f"Paper {c}" for c in "abcdefghij"], text)), 8)
 
     def test_parse_json(self):
