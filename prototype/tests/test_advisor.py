@@ -220,6 +220,21 @@ class BillbomTests(FakeLyzrCase):
         self.assertEqual(webapi.route("GET", "/api/v2/billbom", {"thread": "1", "after": str(after)}, {}, tok)[1]["messages"], [])
         self.assertEqual(webapi.route("GET", "/api/v2/billbom", {}, {}, tok)[1]["messages"], [])  # mood only
 
+    def test_answers_in_the_language_of_the_question(self):
+        ql = advisor.question_language
+        self.assertEqual(ql("GSTR-1 ki date nikal gayi, ab kya karu?"), "hinglish")
+        self.assertEqual(ql("Goa Switchgear ne abhi tak report nahi kiya, kya mujhe unka payment rokna chahiye?"), "hinglish")
+        self.assertEqual(ql("मेरा क्रेडिट क्यों रुका है?"), "hi")
+        self.assertEqual(ql("ನನ್ನ GST ಎಷ್ಟು?"), "kn")
+        self.assertEqual(ql("nanna GST eshtu beku?"), "kn-latn")
+        for english in ("Is my credit safe this month?", "what should I do first?", "review", "Ok to pay Kaveri Tools now?", ""):
+            self.assertIsNone(ql(english), english)
+        self.fake.handlers.update(master=lambda m: "Meera ko aaj call karo.")
+        orch.handle(ANIL, "text", "/Billbom GSTR-1 ki date nikal gayi, ab kya karu?")  # Anil's own setting is English
+        self.assertIn("REPLY IN: Hinglish", self.fake.calls[-1][1])
+        orch.handle(ANIL, "text", "/Billbom is my credit safe?")
+        self.assertIn("REPLY IN: English", self.fake.calls[-1][1])
+
     def test_billbom_controls_its_own_mascot(self):
         from billbo import mascot
         self.fake.handlers.update(master=lambda m: "Chase Goa Switchgear today, then keep the GST aside.\n"

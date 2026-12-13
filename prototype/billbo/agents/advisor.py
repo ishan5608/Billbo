@@ -25,7 +25,34 @@ from . import itc_guard, returns
 
 ASSISTANT = "Billbo Assistant"
 MASTER = "Billbom"  # the Master Accountant, shown as Billbo's mascot
-LANGS = {"en": "English", "hi": "Hindi (Devanagari; simple words, Hinglish is fine)", "kn": "Kannada"}
+LANGS = {"en": "English", "hi": "Hindi (Devanagari; simple words, Hinglish is fine)", "kn": "Kannada",
+         "hinglish": "Hinglish: Hindi written in Roman letters, mixed with English, the way the owner wrote",
+         "kn-latn": "Kannada written in Roman letters, mixed with English, the way the owner wrote"}
+# Answer in the language of the question, not only the owner's saved language (Ishan, 14 Dec: a Hinglish
+# /Billbom question got an English answer). Script first, then common Hindi / Kannada words typed in Roman letters.
+_HINGLISH = set("""kya kyun kyu kaise kitna kitni kitne hai hain ho ka ki ke ko se mein mera meri mere mujhe ab aur nahi
+nahin karu karun karna karo kar chahiye bhai bharna padega gaya gayi nikal abhi tak unka unki lekin toh bhi wala wali
+aaj maal paisa paise bata batao raha rahi sakta sakte hoga kab kaun""".split())
+_KANGLISH = set("""eshtu yaake yake beku illa maadi madi nanna nange hege yenu enu idhe ide kodi gottilla swalpa""".split())
+
+
+def question_language(text):
+    """The language a message is written in, or None if it reads as plain English (then the owner's own setting)."""
+    text = str(text or "")
+    if re.search(r"[\u0900-\u097F]", text):
+        return "hi"
+    if re.search(r"[\u0C80-\u0CFF]", text):
+        return "kn"
+    words = re.findall(r"[a-z]+", text.lower())
+    if not words:
+        return None
+    hi = sum(w in _HINGLISH for w in words)
+    kn = sum(w in _KANGLISH for w in words)
+    if kn >= 2 and kn >= hi:
+        return "kn-latn"
+    if hi >= 2 and hi / len(words) >= 0.2:
+        return "hinglish"
+    return None
 GREETING = re.compile(r"^\s*(hi+|hello|hey|namaste|namaskara|good (morning|afternoon|evening)|thanks?( you)?|"
                       r"thank you|ok(ay)?|ठीक है|धन्यवाद|ನಮಸ್ಕಾರ)\W*$", re.I)
 REVIEW = re.compile(r"^\s*(review|monthly review|month review|master|master accountant|ca review|billbom review|"
@@ -246,7 +273,7 @@ def _offline(owner, question):
 def answer(owner, question, lang=None):
     """Answer any message the specialist agents did not take. Ultra owners get the Master Accountant."""
     from .orchestrator import AI, say
-    lang = lang if lang in LANGS else owner["lang"]
+    lang = question_language(question) or (lang if lang in LANGS else owner["lang"])  # the question's own language first
     ultra = plans.is_ultra(owner)
     agent, name = ("master", MASTER) if ultra and lyzr.has_agent("master") else ("assistant", ASSISTANT)
     if not lyzr.enabled() or not lyzr.has_agent(agent):
