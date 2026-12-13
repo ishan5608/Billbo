@@ -2,6 +2,12 @@
 
 Read this first if you are picking the project up (a teammate, or an AI assistant on any model).
 
+## STATUS (13 Dec 2026, night): prototype-round submission
+- HackCulture "Prototype Development" form (closes 15 Dec, 11:59 PM IST) filled from `docs/PROTOTYPE_SUBMISSION.md`: title, five answers, deck `Billbo_Prototype_Deck.pdf` (12 slides, new palette, real screenshots), GitHub link. Deployed link left empty (Billbo runs locally by design).
+- The team has not interviewed MSME owners or accountants yet; the form says NA honestly and lists the field test planned before the finale. Replace this when the interviews happen.
+- Demo video: a captioned 3-minute web walkthrough (AI agents off, rules only) was made for YouTube; paste its link into the form's "Demo Video Link" field once uploaded.
+- README now has screenshots (`docs/screenshots/`), the Assistant and Billbom agents, 133 tests and the Telegram-first architecture.
+
 ## STATUS (13 Dec 2026, early morning): Billbom, the Master Accountant, floats in the workspace
 
 - **Billbom is the Master Accountant's name and Billbo's mascot (Ishan, 13 Dec).** The "Master Accountant" tab is gone from the owner workspace; instead Billbom floats around the work area (`prototype/web/billbom.js`, styles at the end of `ui.css`). It never rests on content: it only sits where no card, table, text, button or field is under it (computed from the page's boxes on a 16 px grid, never right under the pointer), and moves there within 0.6 s whenever the page changes (navigating, scrolling, a dialog or toast, the page finishing loading). On pages with no empty spot big enough (chat, settings, most phone screens) it tucks into the right edge and peeks out; pointing at it slides it out. It wanders to another free spot only after 5 to 6 seconds without mouse, scroll or keyboard use, can be dragged and parked (kept until you change page), stops as soon as the pointer comes near (so it is never a moving target), does not pop its mood bubble while peeking or while you are busy, and stands still under "reduce motion". The happy mood was toned down on 13 Dec (soft smile, one arm up, slower sparkles; also in /mascots-v3).

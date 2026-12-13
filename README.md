@@ -3,6 +3,11 @@
 **No more bag of bills.** Chat AI agents that prepare a micro business's GST paperwork and never file it. Live on **Telegram** today (text, bill photos, PDF bills, voice notes); WhatsApp next.
 
 Tech4Bharat (GAVS Hackathon 2026) · Theme: MSME Finance and Compliance · Problem 3.1 (Agentic AI)
+Team welovefrontshots: Ishan Ahirwar, Jaideep Mudigolam, Kush Saraogi · NIT Karnataka, Surathkal
+
+**Prototype round:** deck [`Billbo_Prototype_Deck.pdf`](Billbo_Prototype_Deck.pdf) · form answers [`docs/PROTOTYPE_SUBMISSION.md`](docs/PROTOTYPE_SUBMISSION.md) · idea round [`SUBMISSION.md`](SUBMISSION.md), [`Billbo_Deck.pdf`](Billbo_Deck.pdf)
+
+![Owner workspace: this month's GST, prepared by Billbo from the bills](docs/screenshots/owner_home.jpg)
 
 ## The problem
 
@@ -44,6 +49,14 @@ Then open http://127.0.0.1:8000 and sign in. It is a multi-user workspace: seven
 
 The old single-page demo with sample bill buttons is still at `/classic/chat` and `/classic/dashboard`.
 
+| Chat with Billbo (same thread as Telegram) | Input credit and supplier scorecard |
+|---|---|
+| ![Chat](docs/screenshots/owner_chat.jpg) | ![Input credit](docs/screenshots/owner_credit.jpg) |
+| **Billbom, the Master Accountant (Ultra)** | **Accountant workspace** |
+| ![Billbom](docs/screenshots/owner_billbom.jpg) | ![Accountant clients](docs/screenshots/firm_clients.jpg) |
+
+All data in the screenshots is synthetic.
+
 **What is real:** the six agents, the orchestrator and its routing, the rule engine, credit matching, the Free / Plus / Ultra plans, accountant billing, the audit trail, and (with a key) ten AI agents on Lyzr, all on Anthropic Claude models.
 **Also real, on a phone, with keys in `prototype/.env`:**
 
@@ -77,8 +90,10 @@ With AI on, the owner can write or speak in English, Hindi, Kannada or Hinglish,
 | Reply Writer | Claude Haiku 5.5 | Rewrites replies in Hindi or Kannada without changing a single number |
 | Orchestrator | Claude Sonnet 5.5 | Lyzr manager agent that ties the specialists together, for demos inside Lyzr Studio |
 | Photo Reader | Claude Sonnet 5.5 | Copies the text off bill and notice photos (and PDF bills) for the agents above |
+| Assistant | Claude Sonnet 5.5 | Answers any other question from a FACTS block computed in code; any figure not in FACTS sends the question to the accountant |
+| Billbom, the Master Accountant (Ultra) | Claude Opus 5.5 | Monthly review, priorities and advice from the owner's own books; also picks the mascot's mood. `/Billbom` in any chat |
 
-Tests (33, including the rule that no agent code can file a return; the AI tests use a fake Lyzr, so they cost no credits):
+Tests (133, including the rule that no agent code can file a return; the AI tests use a fake Lyzr, so they cost no credits):
 
 ```
 cd prototype
@@ -101,21 +116,22 @@ Prices live in `rules/rule_cards.json` and are targets to test in field intervie
 ## Architecture
 
 ```
-Owner (WhatsApp: photo / voice / text)
+Owner (Telegram, main channel / WhatsApp / web chat: photo, PDF, voice, text)
         │
-WhatsApp Cloud API webhook ──► /webhook/whatsapp (signature checked, linked numbers only)
+Telegram bot (long polling) · 360dialog / Meta / Twilio webhooks · /api/v2/chat   (linked chats only)
         │
    Orchestrator ──► Lyzr Router (any language) ──► Reply Writer (Hindi / Kannada)
    ├── Intake Agent ──► Lyzr Photo Reader (photos) / Whisper (voice) ──► Lyzr Intake
-   ├── Ledger Agent ──► PostgreSQL (registers, audit log)
+   ├── Ledger Agent ──► SQLite (registers, drafts, audit log)
    ├── ITC Guard ─────► Mock GST portal (GSTR-2B / IMS sandbox)
    ├── Dispatch Agent ► Mock e-way bill sandbox
    ├── Return & Deadline Agent
-   └── Notice Helper Agent
+   ├── Notice Helper Agent
+   └── Assistant / Billbom (Master Accountant) ──► FACTS computed in code, figure check
         │
    Rule engine (deterministic, versioned rule cards with source + effective date)
         │
-Accountant dashboard (web) ◄── filing-ready pack ──► owner / accountant files (simulated)
+Owner and accountant workspaces (web) ◄── filing-ready pack ──► owner / accountant files (simulated)
 ```
 
 ## Guardrails
@@ -133,13 +149,16 @@ prototype/           working prototype: agents, server, three web screens, tests
   billbo/agents/     intake, ledger, itc_guard, dispatch, returns, notice, orchestrator
   billbo/            db, rules, plans, i18n, server, lyzr (AI agent client and checks)
   lyzr_agents.json   IDs and models of the Lyzr agents (the API key goes in prototype/.env)
-lyzr/AGENTS.md       how the seven Lyzr agents are set up, and how they were tested
-  web/               owner chat, accountant dashboard, mock GST portal
+  web/               sign-in, owner and accountant workspaces, Billbom mascot, mock GST portal
+lyzr/AGENTS.md       how the ten Lyzr agents are set up, and how they were tested
   data/              sample bills, voice notes, notices and seed data (all synthetic)
 rules/               rule cards (JSON): limits, due dates, GST rates, prices, notice explanations
 demo/                small command-line demo of the rule engine + tests
 docs/PLAN.md         hackathon plan
 docs/HANDOFF.md      start here if you are new to the project
 SUBMISSION.md        Round 1 idea submission text
-Billbo_Deck.pdf      presentation deck
+Billbo_Deck.pdf      Round 1 presentation deck
+docs/PROTOTYPE_SUBMISSION.md   Round 2 (prototype) form answers
+Billbo_Prototype_Deck.pdf      Round 2 presentation deck
+docs/screenshots/    screenshots of the workspaces (synthetic data)
 ```
