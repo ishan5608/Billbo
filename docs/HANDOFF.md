@@ -2,6 +2,13 @@
 
 Read this first if you are picking the project up (a teammate, or an AI assistant on any model).
 
+## STATUS (14 Dec 2026, early morning): final checks before submitting
+- **Form checked (read only, 14 Dec, 01:30):** the HackCulture "Prototype Development" submission matches `docs/PROTOTYPE_SUBMISSION.md` word for word (title, five answers, deck, GitHub, video). Status is still **Pending**: someone on the team must press "Submit for Evaluation" before 15 Dec, 11:59 PM IST. Links checked: the GitHub repo is public and up to date; the uploaded deck is `Billbo_Prototype_Deck.pdf` (same bytes, 12 slides) and opens without signing in; the video is **Unlisted** on YouTube (anyone with the link can watch; switch to Public if the team wants no doubt about "publicly accessible"), and its HD version was still processing at 01:30. The form's tech answer says 133 tests; there are now 134 (not worth editing).
+- **Reply language fixed:** Billbom and the Assistant now answer in the language of the question (`advisor.question_language`: Devanagari, Kannada script, or Hindi or Kannada typed in Roman letters, so Hinglish gets Hinglish), then the Router's guess, then the owner's setting. Before, `/Billbom` skipped the Router and a Hinglish question got English. Live check: "/Billbom GSTR-1 ki date nikal gayi, ab kya karu?" was answered in Hinglish. Fixed replies from the rule engine (saved, e-way needed) still follow the owner's saved language (English, Hindi or Kannada).
+- **Notice papers fixed:** no repeated e-way line ("E-way bills, if any" and "E-way bills generated in the period"), and "Sales register" and "Purchase register" are no longer treated as one paper (the form-name pattern took "register" for a REG- form).
+- **Live test pass (14 Dec, 01:35 to 01:45, Ishan's laptop, Telegram Web as Anil Electricals, AI on):** Hinglish /Billbom (Hinglish answer, figures from FACTS), a bill photo through the web chat upload (Photo Reader read it; Intake saw it was made out to another business and asked purchase or sale instead of guessing), "kal 3 lakh ka maal Ram Traders Goa ja raha hai" (e-way draft), vehicle number (draft complete, nothing generated), a typed ASMT-10 notice (form, deadline, amount, meaning, papers, accountant alerted), and the accountant workspace (Meera Shetty & Co.) showing the notice and the Telegram activity. Light and dark themes and the phone layout checked on every owner page and the accountant's client list: nothing wider than the screen, no script errors. Not re-run tonight: a recorded voice note (Whisper code unchanged since the 12 Dec live test). Lyzr credits left: 76.35 (129 runs in 7 days, 0% errors). A personal agent on the same Lyzr account shares these credits.
+- Test messages left in the live data: Anil's Ram Traders e-way draft (vehicle KA19AB4321), an ASMT-10 notice, and a bill photo in Fathima General Stores' web chat waiting on "purchase or sale?" (the browser was signed in as Fathima). "Reset the demo data" on the sign-in page clears them before any recording.
+
 ## STATUS (13 Dec 2026, night): prototype-round submission
 - Submission materials (deck, video, YouTube text, form answers) do not name Claude or Anthropic beyond the model table on the "How it works" slide and the model names in the form's tech-stack answer (Ishan, 14 Dec). No "Anthropic only" phrasing.
 - The team's name on HackCulture is **billbo** (Team Billbo), not welovefrontshots (Ishan, 14 Dec). The Round 1 deck `Billbo_Deck.pdf` still says welovefrontshots; it was already submitted, so it is left as it is.
@@ -135,7 +142,7 @@ The claude.ai project "T4B" holds copies of the plan and submission text.
 ## How to check your work
 ```
 cd prototype
-python -m unittest discover -s tests      # 122 tests on main (no network, no credits)
+python -m unittest discover -s tests      # 134 tests on main (no network, no credits)
 python -m billbo.lyzr                      # optional: checks the real Lyzr connection
 python -m billbo.dialog360                 # optional: 360dialog status and sandbox messages used
 python -m billbo.telegram                  # optional: checks the Telegram bot token
