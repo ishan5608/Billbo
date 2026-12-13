@@ -5,7 +5,7 @@
 Tech4Bharat (GAVS Hackathon 2026) · Theme: MSME Finance and Compliance · Problem 3.1 (Agentic AI)
 Team Billbo: Ishan Ahirwar, Jaideep Mudigolam, Kush Saraogi · NIT Karnataka, Surathkal
 
-**Prototype round:** [demo video](https://youtu.be/hV79eMZDHys) · deck [`Billbo_Prototype_Deck.pdf`](Billbo_Prototype_Deck.pdf) · form answers [`docs/PROTOTYPE_SUBMISSION.md`](docs/PROTOTYPE_SUBMISSION.md) · idea round [`SUBMISSION.md`](SUBMISSION.md), [`Billbo_Deck.pdf`](Billbo_Deck.pdf)
+**Prototype round:** [demo video](https://youtu.be/vRCcGTHYK6c) · deck [`Billbo_Prototype_Deck.pdf`](Billbo_Prototype_Deck.pdf) · form answers [`docs/PROTOTYPE_SUBMISSION.md`](docs/PROTOTYPE_SUBMISSION.md) · idea round [`SUBMISSION.md`](SUBMISSION.md), [`Billbo_Deck.pdf`](Billbo_Deck.pdf)
 
 ![Owner workspace: this month's GST, prepared by Billbo from the bills](docs/screenshots/owner_home.jpg)
 

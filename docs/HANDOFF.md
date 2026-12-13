@@ -3,10 +3,11 @@
 Read this first if you are picking the project up (a teammate, or an AI assistant on any model).
 
 ## STATUS (13 Dec 2026, night): prototype-round submission
+- Submission materials (deck, video, YouTube text, form answers) do not name Claude or Anthropic beyond the model table on the "How it works" slide and the model names in the form's tech-stack answer (Ishan, 14 Dec). No "Anthropic only" phrasing.
 - The team's name on HackCulture is **billbo** (Team Billbo), not welovefrontshots (Ishan, 14 Dec). The Round 1 deck `Billbo_Deck.pdf` still says welovefrontshots; it was already submitted, so it is left as it is.
 - HackCulture "Prototype Development" form (closes 15 Dec, 11:59 PM IST) filled from `docs/PROTOTYPE_SUBMISSION.md`: title, five answers, deck `Billbo_Prototype_Deck.pdf` (12 slides, new palette, real screenshots), GitHub link. Deployed link left empty (Billbo runs locally by design).
 - The team has not interviewed MSME owners or accountants yet; the form says NA honestly and lists the field test planned before the finale. Replace this when the interviews happen.
-- Demo video: a captioned 3:50 walkthrough (web workspace with the AI agents off, plus a Telegram section built from real Telegram Web screens of the bot chat on 12 and 13 Dec: bill photo, voice note, Hinglish e-way, review, Hindi answer, /Billbom) is on YouTube (unlisted): https://youtu.be/hV79eMZDHys, and in the form. Rendered frame by frame on a stepped clock, so it plays smoothly. The submission still says "Pending" until someone presses "Submit for Evaluation".
+- Demo video: a captioned 3:54 walkthrough (web workspace with the AI agents off, plus a Telegram section built from real Telegram Web screens of the bot chat on 12 and 13 Dec: bill photo, voice note, Hinglish e-way, review, Hindi answer, /Billbom) is on YouTube (unlisted): https://youtu.be/vRCcGTHYK6c, and in the form. Rendered frame by frame on a stepped clock, so it plays smoothly. The submission still says "Pending" until someone presses "Submit for Evaluation".
 - README now has screenshots (`docs/screenshots/`), the Assistant and Billbom agents, 133 tests and the Telegram-first architecture.
 
 ## STATUS (13 Dec 2026, early morning): Billbom, the Master Accountant, floats in the workspace

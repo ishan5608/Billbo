@@ -13,7 +13,7 @@ Billbo: AI agents on Telegram and WhatsApp that prepare a micro business's GST p
 - Presentation: `Billbo_Prototype_Deck.pdf`
 - GitHub: https://github.com/ishan5608/Billbo
 - Deployed application: none. Billbo runs on the team's laptop by design (synthetic data only, no hosting); the Telegram bot answers only the team's own chats.
-- Demo video: https://youtu.be/hV79eMZDHys (unlisted on Ishan's channel; `Billbo_Prototype_Walkthrough.mp4`, 3:54; web walkthrough recorded with the AI agents off, plus real Telegram conversations with the bot from 12 and 13 Dec with the AI agents on), uploaded to YouTube by the team
+- Demo video: https://youtu.be/vRCcGTHYK6c (unlisted on Ishan's channel; `Billbo_Prototype_Walkthrough.mp4`, 3:54; web walkthrough recorded with the AI agents off, plus real Telegram conversations with the bot from 12 and 13 Dec with the AI agents on), uploaded to YouTube
 
 ---
 
@@ -26,7 +26,7 @@ Every small trader keeps a bag of bills for the accountant. Billbo empties it ev
 WHAT WE BUILT (working prototype, github.com/ishan5608/Billbo)
 1. A Telegram bot, Billbo's main channel, that takes text, bill photos, PDF bills, GST notice photos and voice notes. WhatsApp works through the 360dialog sandbox (text) and the Meta Cloud API route is built, waiting for business verification.
 2. Six specialist agents behind an orchestrator: Intake (reads bills, asks one short question when unsure instead of guessing), Ledger (registers), ITC Guard (matches purchases with what suppliers reported in GSTR-2B, shows the rupees at risk, drafts a supplier reminder, keeps a supplier scorecard), Dispatch (e-way bill draft and vehicle number before the truck leaves), Returns and Deadlines (draft GSTR-1 / 3B summary, "what am I signing" explainer, due dates) and Notice Helper (plain-language notice explanation).
-3. Ten AI agents on Lyzr Agent Studio, all on Anthropic Claude models, including Billbo Assistant, which answers any question from the owner's own figures, and Billbom, the Master Accountant (Billbo Ultra): a monthly review with priorities, also shown as an animated octopus mascot whose mood follows the books.
+3. Ten AI agents on Lyzr Agent Studio, including Billbo Assistant, which answers any question from the owner's own figures, and Billbom, the Master Accountant (Billbo Ultra): a monthly review with priorities, also shown as an animated octopus mascot whose mood follows the books.
 4. A multi-user web workspace: an owner workspace (this month's GST as a ledger, chat, bills, customers and suppliers, input credit, returns and documents, CSV filing pack) and an accountant workspace (all clients sorted, a review queue across clients, client detail with audit trail, messages that reach the owner's Telegram, billing). Phones link themselves with a one-time code inside a Telegram or WhatsApp link.
 5. A mock GST portal for the government side, where only a person generates an e-way bill or files.
 
@@ -39,7 +39,7 @@ WHAT MAKES IT INNOVATIVE
 
 ## What tech stacks, tools and dataset did you use ?
 
-- AI agents: Lyzr Agent Studio (10 agents), Anthropic models only: Claude Sonnet 5.5 (Router, Intake, Photo Reader, Notice Helper, Assistant, Orchestrator), Claude Haiku 5.5 (Reply Writer, Supplier Reminder, Returns Explainer), Claude Opus 5.5 (Billbom, the Master Accountant).
+- AI agents: Lyzr Agent Studio (10 agents): Claude Sonnet 5.5 (Router, Intake, Photo Reader, Notice Helper, Assistant, Orchestrator), Claude Haiku 5.5 (Reply Writer, Supplier Reminder, Returns Explainer), Claude Opus 5.5 (Billbom, the Master Accountant).
 - Voice: Hugging Face Whisper (small) running offline on the laptop through faster-whisper; free, no key.
 - Backend: Python 3 standard library only (http.server, sqlite3, urllib), so it runs anywhere with plain Python. SQLite for registers, drafts, messages and the audit trail.
 - Rule engine: deterministic Python over versioned JSON rule cards (e-way limit, due dates, GST rates, late fees, plan prices, notice explanations).
@@ -47,7 +47,7 @@ WHAT MAKES IT INNOVATIVE
 - Web: plain HTML, CSS and JavaScript (owner workspace, accountant workspace, mock GST portal); the Billbom mascot is drawn and animated in code.
 - Testing: 133 automated tests (Python unittest) with fake Lyzr, speech and messaging services, including the rule that no agent can file; live end-to-end tests on Telegram.
 - Dataset: synthetic only. Seven made-up businesses and two accountant firms with bills, GSTR-2B (supplier-reported) data and notices, plus a synthetic bill photo for testing the photo reader. No real taxpayer data is used.
-- Tools: GitHub, VS Code, Lyzr Studio playground, Claude.
+- Tools: GitHub, VS Code, Lyzr Studio playground.
 
 ## How would this scale or sustain itself beyond the hackathon (business model, scalability)?
 
