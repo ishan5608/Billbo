@@ -156,7 +156,7 @@ Check both light and dark themes after any change to `prototype/web/`.
 - Decide with the team whether the pitch (SUBMISSION.md, deck) should say "Telegram today, WhatsApp next".
 - Playground checks on the Anthropic models: Supplier Reminder, Returns Explainer and Orchestrator are not re-checked yet.
 - Whisper's Kannada is weaker than its Hindi and English; AI4Bharat's Indic speech models are the next thing to try.
-- Prototype submission closes 15 Dec, 11:59 PM. The HackCulture form is not confirmed as filled and saved.
+- Prototype submission closes 15 Dec, 11:59 PM. The HackCulture form is filled and saved (14 Dec) but still "Pending": press "Submit for Evaluation" before the deadline.
 - Field interviews (3 owners, 1 accountant) to replace target numbers with real ones.
 - Rule cards, GST rates and notice explanations are illustrative; an accountant must review them. Keep "target" numbers labelled as targets.
 - Git through the desktop bridge: lock files under `.git` cannot be deleted, so move them aside (`stale-*`) after each commit. Pushing: commit locally, make a bundle, push it from the cloud workspace with Ishan's GitHub connection, then `git update-ref refs/remotes/origin/<branch> <sha>` on the laptop. Scan for secrets and run the tests before every push.
