@@ -13,7 +13,7 @@ Billbo: AI agents on Telegram and WhatsApp that prepare a micro business's GST p
 - Presentation: `Billbo_Prototype_Deck.pdf`
 - GitHub: https://github.com/ishan5608/Billbo
 - Deployed application: none. Billbo runs on the team's laptop by design (synthetic data only, no hosting); the Telegram bot answers only the team's own chats.
-- Demo video: `Billbo_Prototype_Walkthrough.mp4` (3:50; web walkthrough recorded with the AI agents off, plus real Telegram conversations with the bot from 12 and 13 Dec with the AI agents on), uploaded to YouTube by the team
+- Demo video: https://youtu.be/hV79eMZDHys (unlisted on Ishan's channel; `Billbo_Prototype_Walkthrough.mp4`, 3:54; web walkthrough recorded with the AI agents off, plus real Telegram conversations with the bot from 12 and 13 Dec with the AI agents on), uploaded to YouTube by the team
 
 ---
 
