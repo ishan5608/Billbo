@@ -6,7 +6,7 @@ About 5 minutes.
 
 ## 1. Make the bot
 1. In Telegram, open **@BotFather** (the blue-tick one) and send `/newbot`.
-2. Give it a name (e.g. `Billbo Demo`) and a username ending in `bot` (e.g. `billbo_welovefrontshots_bot`).
+2. Give it a name (e.g. `Billbo Demo`) and a username ending in `bot` (e.g. `billbo_demo_bot`).
 3. BotFather replies with a **token** like `123456789:AA...`. Paste it after `TELEGRAM_BOT_TOKEN=` in `prototype/.env`. It is a password: never commit it or post it.
 
 ## 2. Link your chat (no .env editing)

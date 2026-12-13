@@ -3,6 +3,7 @@
 Read this first if you are picking the project up (a teammate, or an AI assistant on any model).
 
 ## STATUS (13 Dec 2026, night): prototype-round submission
+- The team's name on HackCulture is **billbo** (Team Billbo), not welovefrontshots (Ishan, 14 Dec). The Round 1 deck `Billbo_Deck.pdf` still says welovefrontshots; it was already submitted, so it is left as it is.
 - HackCulture "Prototype Development" form (closes 15 Dec, 11:59 PM IST) filled from `docs/PROTOTYPE_SUBMISSION.md`: title, five answers, deck `Billbo_Prototype_Deck.pdf` (12 slides, new palette, real screenshots), GitHub link. Deployed link left empty (Billbo runs locally by design).
 - The team has not interviewed MSME owners or accountants yet; the form says NA honestly and lists the field test planned before the finale. Replace this when the interviews happen.
 - Demo video: a captioned 3:50 walkthrough (web workspace with the AI agents off, plus a Telegram section built from real Telegram Web screens of the bot chat on 12 and 13 Dec: bill photo, voice note, Hinglish e-way, review, Hindi answer, /Billbom) is on YouTube (unlisted): https://youtu.be/hV79eMZDHys, and in the form. Rendered frame by frame on a stepped clock, so it plays smoothly. The submission still says "Pending" until someone presses "Submit for Evaluation".
@@ -73,7 +74,7 @@ Live tests on 12 Dec (Ishan's phone, Telegram Web and WhatsApp Web) found and fi
 Secrets live in `prototype/.env` only (never commit): Lyzr, HF, WhatsApp token/app secret/verify token, NGROK_AUTHTOKEN, TWILIO_AUTH_TOKEN, D360_API_KEY/D360_WEBHOOK_SECRET, TELEGRAM_BOT_TOKEN.
 
 ## What this is
-Billbo is team welovefrontshots' entry for Tech4Bharat (GAVS Hackathon 2026), theme MSME Finance and Compliance, problem 3.1. Team: Ishan Ahirwar, Jaideep Mudigolam, Kush Saraogi, NIT Karnataka, Surathkal. Tagline: "No more bag of bills." Billbo is a set of WhatsApp AI agents that prepare a micro business's GST paperwork and never file it.
+Billbo is team Billbo's entry for Tech4Bharat (GAVS Hackathon 2026), theme MSME Finance and Compliance, problem 3.1. Team: Ishan Ahirwar, Jaideep Mudigolam, Kush Saraogi, NIT Karnataka, Surathkal. Tagline: "No more bag of bills." Billbo is a set of WhatsApp AI agents that prepare a micro business's GST paperwork and never file it.
 
 ## Dates
 - 20 Nov 2026, 11:59 PM IST: idea submission closes on HackCulture

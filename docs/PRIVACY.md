@@ -2,7 +2,7 @@
 
 *Last updated: 5 December 2026*
 
-Billbo is a prototype built by team welovefrontshots (Ishan Ahirwar, Jaideep Mudigolam, Kush Saraogi,
+Billbo is a prototype built by team Billbo (Ishan Ahirwar, Jaideep Mudigolam, Kush Saraogi,
 NIT Karnataka, Surathkal) for the Tech4Bharat hackathon. It helps small Indian businesses prepare their
 GST paperwork over WhatsApp. It never files anything on anyone's behalf.
 

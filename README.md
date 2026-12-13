@@ -3,7 +3,7 @@
 **No more bag of bills.** Chat AI agents that prepare a micro business's GST paperwork and never file it. Live on **Telegram** today (text, bill photos, PDF bills, voice notes); WhatsApp next.
 
 Tech4Bharat (GAVS Hackathon 2026) · Theme: MSME Finance and Compliance · Problem 3.1 (Agentic AI)
-Team welovefrontshots: Ishan Ahirwar, Jaideep Mudigolam, Kush Saraogi · NIT Karnataka, Surathkal
+Team Billbo: Ishan Ahirwar, Jaideep Mudigolam, Kush Saraogi · NIT Karnataka, Surathkal
 
 **Prototype round:** [demo video](https://youtu.be/hV79eMZDHys) · deck [`Billbo_Prototype_Deck.pdf`](Billbo_Prototype_Deck.pdf) · form answers [`docs/PROTOTYPE_SUBMISSION.md`](docs/PROTOTYPE_SUBMISSION.md) · idea round [`SUBMISSION.md`](SUBMISSION.md), [`Billbo_Deck.pdf`](Billbo_Deck.pdf)
 
