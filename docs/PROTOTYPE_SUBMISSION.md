@@ -26,7 +26,7 @@ Every small trader keeps a bag of bills for the accountant. Billbo empties it ev
 WHAT WE BUILT (working prototype, github.com/ishan5608/Billbo)
 1. A Telegram bot, Billbo's main channel, that takes text, bill photos, PDF bills, GST notice photos and voice notes. WhatsApp works through the 360dialog sandbox (text) and the Meta Cloud API route is built, waiting for business verification.
 2. Six specialist agents behind an orchestrator: Intake (reads bills, asks one short question when unsure instead of guessing), Ledger (registers), ITC Guard (matches purchases with what suppliers reported in GSTR-2B, shows the rupees at risk, drafts a supplier reminder, keeps a supplier scorecard), Dispatch (e-way bill draft and vehicle number before the truck leaves), Returns and Deadlines (draft GSTR-1 / 3B summary, "what am I signing" explainer, due dates) and Notice Helper (plain-language notice explanation).
-3. Ten AI agents on Lyzr Agent Studio, including Billbo Assistant, which answers any question from the owner's own figures, and Billbom, the Master Accountant (Billbo Ultra): a monthly review with priorities, also shown as an animated octopus mascot whose mood follows the books.
+3. Ten AI agents on Lyzr Agent Studio, including Billbo Assistant, which answers any question from the owner's own figures, and Billbom, the AI Accountant (Billbo Ultra): a monthly review with priorities, also shown as an animated octopus mascot whose mood follows the books.
 4. A multi-user web workspace: an owner workspace (this month's GST as a ledger, chat, bills, customers and suppliers, input credit, returns and documents, CSV filing pack) and an accountant workspace (all clients sorted, a review queue across clients, client detail with audit trail, messages that reach the owner's Telegram, billing). Phones link themselves with a one-time code inside a Telegram or WhatsApp link.
 5. A mock GST portal for the government side, where only a person generates an e-way bill or files.
 
@@ -39,7 +39,7 @@ WHAT MAKES IT INNOVATIVE
 
 ## What tech stacks, tools and dataset did you use ?
 
-- AI agents: Lyzr Agent Studio (10 agents): Claude Sonnet 5.5 (Router, Intake, Photo Reader, Notice Helper, Assistant, Orchestrator), Claude Haiku 5.5 (Reply Writer, Supplier Reminder, Returns Explainer), Claude Opus 5.5 (Billbom, the Master Accountant).
+- AI agents: Lyzr Agent Studio (10 agents): Claude Sonnet 5.5 (Router, Intake, Photo Reader, Notice Helper, Assistant, Orchestrator), Claude Haiku 5.5 (Reply Writer, Supplier Reminder, Returns Explainer), Claude Opus 5.5 (Billbom, the AI Accountant).
 - Voice: Hugging Face Whisper (small) running offline on the laptop through faster-whisper; free, no key.
 - Backend: Python 3 standard library only (http.server, sqlite3, urllib), so it runs anywhere with plain Python. SQLite for registers, drafts, messages and the audit trail.
 - Rule engine: deterministic Python over versioned JSON rule cards (e-way limit, due dates, GST rates, late fees, plan prices, notice explanations).
@@ -55,7 +55,7 @@ BUSINESS MODEL (all prices are targets to test with real users)
 1. Free for owners: bill capture, registers, due dates and safety warnings (e-way limit, notice deadlines). No barrier to start.
 2. Accountant plan, the main revenue: Rs 99 per client per month. An accountant already earns Rs 1,500 to 3,000 per filing; sorted, reconciled books let him serve more clients in the same hours, so the fee pays for itself.
 3. Billbo Plus for owners, Rs 149 a month: credit alerts and supplier reminders, supplier scorecard, e-way drafts and notice help, sold by showing the rupees of credit protected that month.
-4. Billbo Ultra, Rs 399 a month: everything in Plus and Billbom, the Master Accountant agent, with a monthly review and priorities from the owner's own books.
+4. Billbo Ultra, Rs 399 a month: everything in Plus and Billbom, the AI Accountant agent, with a monthly review and priorities from the owner's own books.
 5. Later, with the owner's consent: a verified compliance record that helps owners get working-capital loans, with a referral fee from lenders.
 
 GO TO MARKET

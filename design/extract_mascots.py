@@ -104,7 +104,7 @@ def standalone(mode, inner, style):
     defs = re.search(r"<defs>.*?</defs>", inner, re.S).group(0)
     body = inner.replace(defs, "")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" fill="none" role="img" '
-            f'aria-label="Billbo Master Accountant, {NAMES[mode]} ({mode})"><title>Billbo, {mode}: the {NAMES[mode]}</title>'
+            f'aria-label="Billbo AI Accountant, {NAMES[mode]} ({mode})"><title>Billbo, {mode}: the {NAMES[mode]}</title>'
             f'{defs}{style}<ellipse cx="150" cy="282" rx="60" ry="8" fill="#000" fill-opacity=".28"/>'
             f'<g class="bob">{body}</g></svg>\n')
 

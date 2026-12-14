@@ -52,7 +52,7 @@ The old single-page demo with sample bill buttons is still at `/classic/chat` an
 | Chat with Billbo (same thread as Telegram) | Input credit and supplier scorecard |
 |---|---|
 | ![Chat](docs/screenshots/owner_chat.jpg) | ![Input credit](docs/screenshots/owner_credit.jpg) |
-| **Billbom, the Master Accountant (Ultra)** | **Accountant workspace** |
+| **Billbom, the AI Accountant (Ultra)** | **Accountant workspace** |
 | ![Billbom](docs/screenshots/owner_billbom.jpg) | ![Accountant clients](docs/screenshots/firm_clients.jpg) |
 
 All data in the screenshots is synthetic.
@@ -91,7 +91,7 @@ With AI on, the owner can write or speak in English, Hindi, Kannada or Hinglish,
 | Orchestrator | Claude Sonnet 5.5 | Lyzr manager agent that ties the specialists together, for demos inside Lyzr Studio |
 | Photo Reader | Claude Sonnet 5.5 | Copies the text off bill and notice photos (and PDF bills) for the agents above |
 | Assistant | Claude Sonnet 5.5 | Answers any other question from a FACTS block computed in code; any figure not in FACTS sends the question to the accountant |
-| Billbom, the Master Accountant (Ultra) | Claude Opus 5.5 | Monthly review, priorities and advice from the owner's own books; also picks the mascot's mood. `/Billbom` in any chat |
+| Billbom, the AI Accountant (Ultra) | Claude Opus 5.5 | Monthly review, priorities and advice from the owner's own books; also picks the mascot's mood. `/Billbom` in any chat |
 
 Tests (133, including the rule that no agent code can file a return; the AI tests use a fake Lyzr, so they cost no credits):
 
@@ -109,7 +109,7 @@ There is also a smaller command-line demo of just the rule engine: `python demo/
 | Free | Nobody | ₹0 | Bill capture, registers, due dates, safety warnings |
 | Accountant plan | The accountant | ₹99 per client per month | Dashboard, review queue, filing-ready pack |
 | Billbo Plus | The owner | ₹149 per month | Credit alerts and reminders, supplier scorecard, e-way drafts, notice explanations |
-| Billbo Ultra | The owner | ₹399 per month | Everything in Plus, and the Master Accountant agent: monthly review, priorities and advice from the owner's own books |
+| Billbo Ultra | The owner | ₹399 per month | Everything in Plus, and the AI Accountant agent: monthly review, priorities and advice from the owner's own books |
 
 Prices live in `rules/rule_cards.json` and are targets to test in field interviews.
 
@@ -127,7 +127,7 @@ Telegram bot (long polling) · 360dialog / Meta / Twilio webhooks · /api/v2/cha
    ├── Dispatch Agent ► Mock e-way bill sandbox
    ├── Return & Deadline Agent
    ├── Notice Helper Agent
-   └── Assistant / Billbom (Master Accountant) ──► FACTS computed in code, figure check
+   └── Assistant / Billbom (AI Accountant) ──► FACTS computed in code, figure check
         │
    Rule engine (deterministic, versioned rule cards with source + effective date)
         │

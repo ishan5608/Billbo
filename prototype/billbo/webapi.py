@@ -248,7 +248,7 @@ def _route(method, path, q, body, token):
                                             (o["id"], advisor.MASTER + "%"))}, {}
         if p == "/master" and method == "POST":
             if not plans.is_ultra(o):
-                raise Denied("The Master Accountant is part of Billbo Ultra. Switch plans under Business and phone.")
+                raise Denied("The AI Accountant is part of Billbo Ultra. Switch plans under Business and phone.")
             question = str(body.get("question", "")).strip()[:2000]
             if question:
                 db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",

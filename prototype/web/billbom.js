@@ -1,10 +1,10 @@
-// Billbom: Billbo's Master Accountant as a mascot that floats around the owner's workspace.
+// Billbom: Billbo's AI Accountant as a mascot that floats around the owner's workspace.
 //
 // Billbom is one living octopus (web/octopus.js, Ishan's single-rig design, 13 Dec). Two behaviours: resting
 // while idle, when it only shows the mood of the books (calmer, half-lidded, slower), and awake while active:
 // chatting in its window, or working on a message from the main chat (full motion, eyes follow the pointer).
 // Four moods glide into each other: ready (teal), thinking (indigo), happy (emerald), alert (coral).
-// Billbom controls itself: with every answer the Master Accountant agent picks its own mood, a gesture and its
+// Billbom controls itself: with every answer the AI Accountant agent picks its own mood, a gesture and its
 // speech-bubble line, and when the books change it looks at them again on its own (GET /api/v2/billbom says
 // by: "billbom"). Until it has chosen, or without the AI, the mood is computed from the figures. Tapping Billbom opens its chat window,
 // the same as typing "/Billbom <question>" in Telegram, WhatsApp or the chat page.
@@ -32,8 +32,8 @@ const Billbom = (() => {
   function render() {
     const w = wanted();
     el.dataset.ver = w.ver; el.dataset.mood = w.mood;
-    const label = open ? "Billbom, your Master Accountant. Close the chat" :
-      `Billbom, your Master Accountant. ${MOODS[info.mood]}: ${info.line} Open the chat`;
+    const label = open ? "Billbom, your AI Accountant. Close the chat" :
+      `Billbom, your AI Accountant. ${MOODS[info.mood]}: ${info.line} Open the chat`;
     btn.setAttribute("aria-label", label);
     if (w.ver === look.ver && w.mood === look.mood) return;
     const woke = look.ver && look.ver !== w.ver;
@@ -143,7 +143,7 @@ const Billbom = (() => {
     const more = (info.points || []).slice(1, 4);
     say.innerHTML = `<b>${esc(info.by === "billbom" ? "Billbom" : MOODS[info.mood])}</b><span>${esc(info.line)}</span>
       ${more.length ? `<ul>${more.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
-      <em>${info.ultra ? "Tap me to talk it through." : "Tap me: I am the Master Accountant in Billbo Ultra."}</em>`;
+      <em>${info.ultra ? "Tap me to talk it through." : "Tap me: I am the AI Accountant in Billbo Ultra."}</em>`;
   }
   function sayPlace() {
     if (!say) return;
@@ -179,7 +179,7 @@ const Billbom = (() => {
     win.dataset.ultra = info.ultra ? "1" : "";
     const body = $(".bb-body", win);
     if (!info.ultra) {
-      body.innerHTML = `<div class="bb-up"><p>I am Billbom, the Master Accountant in <b>Billbo Ultra</b>. I review your month, tell you what to do first,
+      body.innerHTML = `<div class="bb-up"><p>I am Billbom, the AI Accountant in <b>Billbo Ultra</b>. I review your month, tell you what to do first,
         and answer any GST question about your business, using only figures Billbo computed from your bills.</p>
         <ul>${(info.features || []).map(f => `<li>${esc(f[0].toUpperCase() + f.slice(1))}</li>`).join("")}</ul>
         <div class="bb-price"><span>Billbo Ultra<small>target price, per month</small></span><b>${inr(info.price)}</b></div>
@@ -198,7 +198,7 @@ const Billbom = (() => {
       <form class="bar"><input type="text" maxlength="1500" autocomplete="off" aria-label="Message to Billbom" placeholder="Ask Billbom anything about your GST"><button type="submit">Send</button></form></div>`;
     last = 0;
     const box = $(".msgs", body);
-    box.innerHTML = `<div class="msg billbo"><span class="by">Billbom</span>Hi ${esc(info.name || "")}, I am Billbom, your Master Accountant. ${esc(info.line)} Ask me anything, or tap a question below. I advise from your bills; your accountant still checks and files.</div>`;
+    box.innerHTML = `<div class="msg billbo"><span class="by">Billbom</span>Hi ${esc(info.name || "")}, I am Billbom, your AI Accountant. ${esc(info.line)} Ask me anything, or tap a question below. I advise from your bills; your accountant still checks and files.</div>`;
     $$(".chip", body).forEach(c => c.onclick = () => ask(c.dataset.t));
     $("form", body).onsubmit = e => { e.preventDefault(); const i = $("input", e.target), t = strip(i.value.trim()); if (!t) return; i.value = ""; ask(t); };
     pull();
@@ -282,8 +282,8 @@ const Billbom = (() => {
     el.innerHTML = `<button type="button" class="bb-me" aria-expanded="false" aria-controls="bbWin"><span class="bb-ring" aria-hidden="true"></span>
       <span class="bb-oct"></span></button><div class="bb-say" role="status"></div>`;
     win = document.createElement("section"); win.id = "bbWin"; win.className = "bb-win"; win.hidden = true;
-    win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "Chat with Billbom, your Master Accountant");
-    win.innerHTML = `<header><div><b>Billbom</b><span>Your Master Accountant. Also on Telegram: type /Billbom</span></div>
+    win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "Chat with Billbom, your AI Accountant");
+    win.innerHTML = `<header><div><b>Billbom</b><span>Your AI Accountant. Also on Telegram: type /Billbom</span></div>
       <button type="button" class="bb-x" aria-label="Close the chat with Billbom">Close</button></header><div class="bb-body"></div>`;
     document.body.append(win, el);
     btn = $(".bb-me", el); say = $(".bb-say", el);

@@ -11,6 +11,6 @@
     "writer": {"name": "Billbo Reply Writer", "id": "6b0f4c2da2914051a8bc1971", "model": "claude-haiku-5-5"},
     "reader": {"name": "Billbo Photo Reader", "id": "6b11e821a11436aa9a2633e5", "model": "claude-sonnet-5-5"},
     "assistant": {"name": "Billbo Assistant", "id": "6b1d58563a09477b3b03d23c", "model": "claude-sonnet-5-5"},
-    "master": {"name": "Billbo Master Accountant", "id": "6b1d59392e54a200f8a8d302", "model": "claude-opus-5-5"}
+    "master": {"name": "Billbo AI Accountant", "id": "6b1d59392e54a200f8a8d302", "model": "claude-opus-5-5"}
   }
 }

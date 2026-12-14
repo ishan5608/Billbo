@@ -217,7 +217,7 @@ const statusMark = s => ({ posted: '<span class="mark ok">Counted</span>', needs
 const PLAN_NAMES = { free: "Free plan", plus: "Billbo Plus", ultra: "Billbo Ultra" };
 const planName = p => PLAN_NAMES[p] || p;
 const planTag = (p, free = "") => p === "ultra" ? '<span class="tag ultra">Ultra</span>' : p === "plus" ? '<span class="tag plus">Plus</span>' : free;
-const PLAN_OPTIONS = [["free", "Free"], ["plus", "Billbo Plus"], ["ultra", "Billbo Ultra (Billbom, the Master Accountant)"]];
+const PLAN_OPTIONS = [["free", "Free"], ["plus", "Billbo Plus"], ["ultra", "Billbo Ultra (Billbom, the AI Accountant)"]];
 const draftLabel = d => ({ eway: "E-way bill draft", notice_pack: "GST notice", bill_photo: "Bill photo to enter", supplier_reminder: "Supplier reminder", question: "Question for the accountant" }[d.kind] || d.kind);
 const draftStatus = s => ({ needs_vehicle: '<span class="mark warn">Waiting for vehicle number</span>', ready: '<span class="mark ok">Ready to generate on the portal</span>',
   sent_to_accountant: '<span class="mark warn">With the accountant</span>', generated_simulated: '<span class="mark ok">Generated (simulated)</span>',

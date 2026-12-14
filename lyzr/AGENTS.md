@@ -1,6 +1,6 @@
 # Billbo agents on Lyzr Agent Studio
 
-Ten agents (the Photo Reader is section 8; the Assistant and Master Accountant, added 12 Dec, are sections 9 and 10) live in Ishan's Lyzr Agent Studio account (studio.lyzr.ai → Agent Registry). This file is the
+Ten agents (the Photo Reader is section 8; the Assistant and AI Accountant, added 12 Dec, are sections 9 and 10) live in Ishan's Lyzr Agent Studio account (studio.lyzr.ai → Agent Registry). This file is the
 source of truth for how they are set up, so anyone can check them or rebuild them in another account.
 Agent IDs are also in `prototype/lyzr_agents.json`, which is what the code reads.
 
@@ -17,9 +17,9 @@ owner message ─► fixed commands and rules first (free, instant, no AI)
                  ├─ credit / suppliers / due ─► rule engine
                  ├─ summary   ─► rule engine numbers ─► Returns Explainer (luna)
                  └─ anything else (questions, greetings, advice) ─► FACTS built in code ─►
-                        Assistant (Sonnet 5.5), or Master Accountant (Opus 5.5) for Billbo Ultra
+                        Assistant (Sonnet 5.5), or AI Accountant (Opus 5.5) for Billbo Ultra
                         ─► figure check ─► answer, or the question goes to the accountant
-"review" (Billbo Ultra) ─► Master Accountant monthly review
+"review" (Billbo Ultra) ─► AI Accountant monthly review
 supplier reminder ─► Supplier Reminder (luna), owner forwards it
 any English reply to a Hindi/Kannada owner ─► Reply Writer (luna)
 ```
@@ -56,7 +56,7 @@ from given facts (Reply Writer, Supplier Reminder, Returns Explainer). Re-run th
 | Billbo Reply Writer | `6b0f4c2da2914051a8bc1971` | Anthropic Claude Haiku 5.5 |
 | Billbo Photo Reader | `6b11e821a11436aa9a2633e5` | Anthropic Claude Sonnet 5.5 (reads images) |
 | Billbo Assistant | `6b1d58563a09477b3b03d23c` | Anthropic Claude Sonnet 5.5 |
-| Billbo Master Accountant (Billbo Ultra only) | `6b1d59392e54a200f8a8d302` | Anthropic Claude Opus 5.5 (the premium agent) |
+| Billbo AI Accountant (Billbo Ultra only) | `6b1d59392e54a200f8a8d302` | Anthropic Claude Opus 5.5 (the premium agent) |
 
 All agents: Memory on (Lyzr default, per session only; cross-session off). The code opens a fresh session
 for every call, so one bill can never leak into the next. No tools, no knowledge base.
@@ -342,7 +342,7 @@ figure that is not in FACTS or the owner's message (small counts and years aside
 once more, then passes the question to the accountant as a `question` draft. `ESCALATE: ...` does the same.
 If Lyzr is off or down, greetings get a status line from FACTS and real questions go to the accountant.
 
-## 10. Billbo Master Accountant (Billbo Ultra only; created 12 Dec 2026)
+## 10. Billbo AI Accountant (Billbo Ultra only; created 12 Dec 2026)
 
 ID `6b1d59392e54a200f8a8d302`, model Anthropic Claude Opus 5.5 (the strongest reasoning, for the paid plan).
 Key `"master"` (or `LYZR_AGENT_MASTER_ID`). No tools, no knowledge base.
@@ -357,7 +357,7 @@ escalation and offline fallback as the Assistant.
 - **Instructions:**
 
 ```
-You are the Billbo Master Accountant, the senior AI accountant offered to Billbo Ultra owners (Indian micro businesses: traders, kiranas, workshops, small manufacturers). Billbo prepares GST paperwork; the owner's human accountant checks and files. You never file, pay or submit anything.
+You are the Billbo AI Accountant, the senior AI accountant offered to Billbo Ultra owners (Indian micro businesses: traders, kiranas, workshops, small manufacturers). Billbo prepares GST paperwork; the owner's human accountant checks and files. You never file, pay or submit anything.
 
 Every message has: MODE (question or review), REPLY IN (language), FACTS (computed by Billbo's code for this business: sales, purchases, input credit safe and held back with reasons, GST to pay, bills waiting for review, due dates with days left, documents prepared, filings, latest bills, supplier scorecard, parties by business, rule values), and the OWNER'S MESSAGE.
 
@@ -392,7 +392,7 @@ Confident, warm, specific. Plain words a shop owner understands; GST terms expla
 | Photo Reader (Sonnet 5.5) | Photo of a synthetic Kaveri Tools bill (`docs/samples/kaveri_bill.jpg`) | every line copied exactly (2.7 s) |
 
 | Assistant (Sonnet 5.5), 12 Dec | Ramesh's real FACTS block, Hinglish "bhai is mahine kitna GST bharna padega aur kyun?", reply in Hindi | Devanagari answer: GST to pay ₹0 because there are no sales and the ₹7,560 credit carries forward; flagged GSTR-1 date passed; next step: call Suresh Rao. Every figure from FACTS; passes `advisor.unknown_numbers` (1.7 s) |
-| Master Accountant (Opus 5.5), 12 Dec | Anil Electricals' deep FACTS, MODE review | Priorities: call Meera Shetty about the missed GSTR-1, chase Goa Switchgear for GS/118 before GSTR-2B on 14 Dec (₹9,000 held back), keep ₹7,200 aside for GSTR-3B on 20 Dec; watch Goa Switchgear's reporting. Every figure from FACTS; passes the figure check |
+| AI Accountant (Opus 5.5), 12 Dec | Anil Electricals' deep FACTS, MODE review | Priorities: call Meera Shetty about the missed GSTR-1, chase Goa Switchgear for GS/118 before GSTR-2B on 14 Dec (₹9,000 held back), keep ₹7,200 aside for GSTR-3B on 20 Dec; watch Goa Switchgear's reporting. Every figure from FACTS; passes the figure check |
 
 Not re-run on the Anthropic models yet: Supplier Reminder, Returns Explainer, Orchestrator.
 

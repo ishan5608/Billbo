@@ -1,6 +1,6 @@
 """Billbom's mood: what the floating octopus in the workspace shows.
 
-Billbom controls itself (13 Dec): with every answer the Master Accountant agent picks its own mood, gesture and
+Billbom controls itself (13 Dec): with every answer the AI Accountant agent picks its own mood, gesture and
 speech-bubble line (advisor.split_mascot), and when the books change it is asked once, in the background, how it
 feels about them now. Its choice holds until the books change again. Underneath sits mood(), computed in code from
 the owner's own figures (no AI, no credits): what the mascot shows when Billbom has not chosen yet, when the AI is

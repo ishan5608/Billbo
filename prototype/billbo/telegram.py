@@ -34,8 +34,8 @@ MAX_FILE = 20 * 1024 * 1024  # bots can download files up to 20 MB
 AGENT = "Telegram"
 HELP = ("Hi, I am Billbo. Send me a bill photo (or a PDF bill), a GST notice photo, a voice note, "
         "or a message like 'due' or 'kal do lakh ka maal Ram Traders Goa ja raha hai'. On Billbo Ultra, "
-        "type /Billbom and a question to ask Billbom, your Master Accountant.")
-COMMANDS = [{"command": "billbom", "description": "Ask Billbom, your Master Accountant (Billbo Ultra)"},
+        "type /Billbom and a question to ask Billbom, your AI Accountant.")
+COMMANDS = [{"command": "billbom", "description": "Ask Billbom, your AI Accountant (Billbo Ultra)"},
             {"command": "help", "description": "What Billbo can do"}]
 
 

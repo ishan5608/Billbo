@@ -13,7 +13,7 @@ AGENT = "Orchestrator"
 HELP = ("You can send me: a bill photo, a notice photo, or a voice note, or ask me anything about your GST. Or type: 'credit' (is my input "
         "credit safe), 'suppliers' (scorecard), 'due' (due dates), 'summary' (what am I signing), "
         "'hindi' / 'kannada' / 'english', 'plan', 'upgrade'. On Billbo Ultra, start with /Billbom to ask Billbom, "
-        "your Master Accountant: '/Billbom what should I do first this month?'")
+        "your AI Accountant: '/Billbom what should I do first this month?'")
 _THREAD = contextvars.ContextVar("thread", default="text")  # "billbom" while answering a /Billbom message
 
 
@@ -289,7 +289,7 @@ def _on_text(owner, text):
     if "upgrade" in low and "ultra" in low:
         plans.set_plan(oid, "ultra")
         return [say(oid, "Billbo Ultra is on (demo, no payment taken). You now get " + "; ".join(plans.ULTRA_FEATURES)
-                    + ". Type '/Billbom' followed by any question to ask Billbom, your Master Accountant, or '/Billbom review' "
+                    + ". Type '/Billbom' followed by any question to ask Billbom, your AI Accountant, or '/Billbom review' "
                     "for a review of your month.", "Plans")]
     if "upgrade" in low:
         plans.set_plan(oid, "plus")
@@ -299,7 +299,7 @@ def _on_text(owner, text):
         plans.set_plan(oid, "free")
         return [say(oid, "You are back on the Free plan: bill capture, registers and due-date reminders.", "Plans")]
     if low.strip() == "plan":
-        line = {"ultra": "Billbo Ultra, with Billbom, your Master Accountant. Type '/Billbom' and a question, or '/Billbom review'.",
+        line = {"ultra": "Billbo Ultra, with Billbom, your AI Accountant. Type '/Billbom' and a question, or '/Billbom review'.",
                 "plus": "Billbo Plus. " + plans.ultra_line()}.get(owner["plan"], "the Free plan. " + plans.upsell_line())
         return [say(oid, "You are on " + line, "Plans")]
     if advisor.REVIEW.match(text):
@@ -386,7 +386,7 @@ def _on_text_ai(owner, text):
                     dispatch.AGENT)]
     if intent in ("credit", "suppliers", "due", "summary") and _wants_advice(text):
         # "summary aur batao kya karu", "why is my credit held back?": the specialist's figures alone are not
-        # an answer, so the Assistant (Master Accountant on Ultra) answers with the same figures and advice.
+        # an answer, so the Assistant (AI Accountant on Ultra) answers with the same figures and advice.
         return advisor.answer(owner, text, r["reply_language"])
     if intent == "credit":
         return [_credit_status(owner)]
@@ -406,7 +406,7 @@ def _on_text_ai(owner, text):
         return _on_text(owner, {"en": "english", "hi": "hindi", "kn": "kannada"}[r["language"]])
     if intent in ("plan", "upgrade", "downgrade"):
         return _on_text(owner, text if "ultra" in text.lower() else intent)
-    # Greetings, questions, advice, anything else: the Assistant (or, on Billbo Ultra, the Master Accountant).
+    # Greetings, questions, advice, anything else: the Assistant (or, on Billbo Ultra, the AI Accountant).
     return advisor.answer(owner, text, r["reply_language"])
 
 

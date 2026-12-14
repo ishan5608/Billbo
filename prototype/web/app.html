@@ -13,8 +13,8 @@ async function boot() {
     commands: async () => [
       { label: "Send a bill", hint: "Photo, PDF, voice note or typed", group: "Action", run: () => { location.hash = "chat"; } },
       { label: "Add a bill by hand", group: "Action", run: () => { location.hash = "bills"; setTimeout(() => billForm(null, "purchase"), 300); } },
-      { label: "Talk to Billbom", hint: me.user.plan === "ultra" ? "Your Master Accountant" : "Part of Billbo Ultra", group: "Action", run: () => Billbom.open() },
-      { label: "Review my month", hint: me.user.plan === "ultra" ? "Billbom, the Master Accountant" : "Part of Billbo Ultra", group: "Action", run: () => Billbom.ask("review") },
+      { label: "Talk to Billbom", hint: me.user.plan === "ultra" ? "Your AI Accountant" : "Part of Billbo Ultra", group: "Action", run: () => Billbom.open() },
+      { label: "Review my month", hint: me.user.plan === "ultra" ? "Billbom, the AI Accountant" : "Part of Billbo Ultra", group: "Action", run: () => Billbom.ask("review") },
       { label: "Download the filing pack", hint: "CSV for your accountant", group: "Action", href: "/api/v2/export/pack.csv" },
       { label: "Connect Telegram or WhatsApp", group: "Action", run: () => { location.hash = "settings"; } },
       ...(await api("/parties").catch(() => [])).map(p => ({ label: p.name, hint: p.gstin || "Not registered", group: p.kind === "customer" ? "Customer" : "Supplier", run: () => { location.hash = "parties"; } })),
@@ -67,7 +67,7 @@ const PAGES = {
 
   async chat() {
     const ch = me.channels;
-    work.innerHTML = `<div class="head"><div><h1>Chat with Billbo</h1><p>The same conversation as your phone. Send a bill photo or PDF, record a voice note, or type: due, credit, summary, suppliers. Start with /Billbom to ask Billbom, your Master Accountant.</p></div>
+    work.innerHTML = `<div class="head"><div><h1>Chat with Billbo</h1><p>The same conversation as your phone. Send a bill photo or PDF, record a voice note, or type: due, credit, summary, suppliers. Start with /Billbom to ask Billbom, your AI Accountant.</p></div>
       <div class="actions">${ch.telegram.on && ch.telegram.bot ? `<a class="btn quiet" href="https://t.me/${esc(ch.telegram.bot)}" target="_blank" rel="noopener">Open in Telegram</a>` : ""}
       ${ch.whatsapp.on ? `<a class="btn quiet" href="https://wa.me/${esc(ch.whatsapp.number)}" target="_blank" rel="noopener">Open in WhatsApp</a>` : ""}</div></div><div id="chatBox"></div>`;
     chat = mountChat($("#chatBox"), { mode: "owner", placeholder: "Type a message, e.g. 'kal do lakh ka maal Goa ja raha hai'",
@@ -158,7 +158,7 @@ const PAGES = {
         <label class="f">Accountant<select name="accountant_id"><option value="">No accountant</option>${firms.map(f => `<option value="${f.id}" ${f.id === o.accountant_id ? "selected" : ""}>${esc(f.name)}${f.city ? ", " + esc(f.city) : ""}</option>`).join("")}</select></label>
         <label class="f">Language for replies<select name="lang">${[["en", "English"], ["hi", "Hindi"], ["kn", "Kannada"]].map(([k, l]) => `<option value="${k}" ${k === o.lang ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="f">Plan<select name="plan">${PLAN_OPTIONS.map(([k, l]) => `<option value="${k}" ${k === o.plan ? "selected" : ""}>${l}</option>`).join("")}</select>
-          <span class="hint">Plus (${inr(d.prices.plus)} a month) adds ${esc(d.plus_features.join(", "))}. Ultra (${inr(d.prices.ultra)} a month) adds Billbom, the Master Accountant. Demo: no payment.</span></label>
+          <span class="hint">Plus (${inr(d.prices.plus)} a month) adds ${esc(d.plus_features.join(", "))}. Ultra (${inr(d.prices.ultra)} a month) adds Billbom, the AI Accountant. Demo: no payment.</span></label>
         <p class="err full" aria-live="polite"></p><div class="full"><button type="submit">Save details</button></div></form></div>`;
     $("#biz").onsubmit = async e => {
       e.preventDefault();

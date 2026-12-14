@@ -205,7 +205,7 @@ dialog .end { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; 
 }
 @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
 
-/* Master Accountant */
+/* AI Accountant */
 .ask textarea { width:100%; font:inherit; color:var(--ink); background:var(--field); border:1px solid var(--rule); border-radius:var(--r-md); padding:10px 12px; resize:vertical; }
 .ask .actions { margin-top:10px; }
 .ask + .small { margin-top:10px; }
@@ -286,7 +286,7 @@ canvas.grid-bg { position:fixed; inset:0; z-index:0; pointer-events:none; }
 .work { background:transparent; }
 .gate .pick { background:transparent; }
 
-/* ---------- Billbom (13 Dec): the Master Accountant as a mascot that floats around the workspace ----------
+/* ---------- Billbom (13 Dec): the AI Accountant as a mascot that floats around the workspace ----------
    One living octopus (octopus.js): resting while idle (showing the mood of the books), awake while active. */
 .billbom { position:fixed; left:0; top:0; z-index:46; width:var(--s, 88px); height:var(--s, 88px); will-change:transform; }
 .billbom.glide { transition:transform 2.6s cubic-bezier(.45,.05,.3,1), width .3s ease, height .3s ease; }

@@ -3,7 +3,7 @@ agents do not:
 
 * Billbo Assistant (every plan): any question about the owner's business, GST or Billbo, a greeting, a
   thank-you. It answers from FACTS that Billbo's code computes for this business (never from memory).
-* Billbom, the Master Accountant (Billbo Ultra only; also Billbo's mascot): the same, with more facts and
+* Billbom, the AI Accountant (Billbo Ultra only; also Billbo's mascot): the same, with more facts and
   more judgement: a monthly review, what to do first, which supplier to chase, cash to keep aside, how to
   prepare for a notice. Owners reach Billbom with "/Billbom <question>" on Telegram, WhatsApp or the web
   chat, or by tapping the floating mascot in the workspace.
@@ -24,7 +24,7 @@ from ..util import inr
 from . import itc_guard, returns
 
 ASSISTANT = "Billbo Assistant"
-MASTER = "Billbom"  # the Master Accountant, shown as Billbo's mascot
+MASTER = "Billbom"  # the AI Accountant, shown as Billbo's mascot
 LANGS = {"en": "English", "hi": "Hindi (Devanagari; simple words, Hinglish is fine)", "kn": "Kannada",
          "hinglish": "Hinglish: Hindi written in Roman letters, mixed with English, the way the owner wrote",
          "kn-latn": "Kannada written in Roman letters, mixed with English, the way the owner wrote"}
@@ -55,7 +55,7 @@ def question_language(text):
     return None
 GREETING = re.compile(r"^\s*(hi+|hello|hey|namaste|namaskara|good (morning|afternoon|evening)|thanks?( you)?|"
                       r"thank you|ok(ay)?|ठीक है|धन्यवाद|ನಮಸ್ಕಾರ)\W*$", re.I)
-REVIEW = re.compile(r"^\s*(review|monthly review|month review|master|master accountant|ca review|billbom review|"
+REVIEW = re.compile(r"^\s*(review|monthly review|month review|master|master accountant|ai accountant|ca review|billbom review|"
                     r"review my (month|business))\W*$", re.I)
 
 
@@ -153,7 +153,7 @@ def plain(text):
 
 
 # ---------- Billbom controls its own mascot ----------
-# The Master Accountant is also Billbom, the octopus that floats in the workspace. With every answer it picks its
+# The AI Accountant is also Billbom, the octopus that floats in the workspace. With every answer it picks its
 # own mood, a gesture and a short speech-bubble line; Billbo strips that line from the reply, and the same figure
 # check covers it. Asked in each message (not in the Lyzr agent's instructions), so the agent needs no change.
 MASCOT_ASK = ("\n\nYOU ARE ALSO BILLBOM, Billbo's octopus mascot in the owner's workspace, and you control it yourself. "
@@ -271,7 +271,7 @@ def _offline(owner, question):
 
 
 def answer(owner, question, lang=None):
-    """Answer any message the specialist agents did not take. Ultra owners get the Master Accountant."""
+    """Answer any message the specialist agents did not take. Ultra owners get the AI Accountant."""
     from .orchestrator import AI, say
     lang = question_language(question) or (lang if lang in LANGS else owner["lang"])  # the question's own language first
     ultra = plans.is_ultra(owner)
@@ -291,45 +291,45 @@ def answer(owner, question, lang=None):
 
 
 def review(owner, lang=None):
-    """The Master Accountant's monthly review: Billbo Ultra only."""
+    """The AI Accountant's monthly review: Billbo Ultra only."""
     from .orchestrator import AI, say
     oid = owner["id"]
     if not plans.is_ultra(owner):
-        return [say(oid, "The monthly review comes from the Master Accountant, part of Billbo Ultra. " + plans.ultra_line(),
+        return [say(oid, "The monthly review comes from the AI Accountant, part of Billbo Ultra. " + plans.ultra_line(),
                     "Plans")]
     lang = lang if lang in LANGS else owner["lang"]
     if not lyzr.enabled() or not lyzr.has_agent("master"):
-        return [say(oid, "The Master Accountant needs Billbo's AI, which is off right now. Here is where you stand: "
+        return [say(oid, "The AI Accountant needs Billbo's AI, which is off right now. Here is where you stand: "
                     + _status_line(owner), MASTER)]
     fact_text = facts(owner, deep=True)
     try:
         text, control = _ask("master", owner, "Review my month: what stands out, and what should I do first?", "review", lang, fact_text)
     except (Escalate, FigureError) as e:
         db.audit(oid, MASTER, "review not safe to send, passed to the accountant", str(e)[:120])
-        return [_escalate(owner, "Please review my month (the Master Accountant could not do it safely).", str(e))]
+        return [_escalate(owner, "Please review my month (the AI Accountant could not do it safely).", str(e))]
     except lyzr.LyzrError as e:  # Lyzr is down: say so, with the figures Billbo has
         db.audit(oid, MASTER, "Lyzr unavailable for the review", str(e)[:120])
-        return [say(oid, "The Master Accountant cannot be reached right now; try 'review' again in a minute. "
+        return [say(oid, "The AI Accountant cannot be reached right now; try 'review' again in a minute. "
                     "Here is where you stand: " + _status_line(owner), MASTER)]
     db.audit(oid, MASTER, "monthly review", "")
     return [_said(say(oid, text, MASTER + AI, translate=False), owner, control)]
 
 
-# ---------- /Billbom: talk to the Master Accountant directly ----------
+# ---------- /Billbom: talk to the AI Accountant directly ----------
 
 BILLBOM = re.compile(r"^\s*/billbom(?:@\w+)?(?![\w])[\s:,.-]*(.*)$", re.I | re.S)
 
 
 def billbom(owner, question):
-    """'/Billbom <question>' from any chat: straight to the Master Accountant, whatever the question is about
+    """'/Billbom <question>' from any chat: straight to the AI Accountant, whatever the question is about
     (credit, due dates, a summary), so the owner gets advice and not a one-word command's figures."""
     from .orchestrator import HELP, say
     oid, q = owner["id"], question.strip()
     if not plans.is_ultra(owner):
-        return [say(oid, "Billbom is Billbo's Master Accountant, part of Billbo Ultra. " + plans.ultra_line()
+        return [say(oid, "Billbom is Billbo's AI Accountant, part of Billbo Ultra. " + plans.ultra_line()
                     + " Until then, ask me anything without /Billbom and the Billbo Assistant answers.", "Plans")]
     if not q or GREETING.match(q):
-        return [say(oid, f"Billbom here, {owner['name']}: your Master Accountant. Where you stand: {_status_line(owner)} "
+        return [say(oid, f"Billbom here, {owner['name']}: your AI Accountant. Where you stand: {_status_line(owner)} "
                     "Ask me anything after /Billbom, for example '/Billbom should I pay a supplier who has not reported "
                     "my invoice?', or type '/Billbom review' for a review of your month.", MASTER)]
     if REVIEW.match(q):

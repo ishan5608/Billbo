@@ -1,4 +1,4 @@
-"""Billbo answers every message: the Assistant (all plans) and the Master Accountant (Billbo Ultra).
+"""Billbo answers every message: the Assistant (all plans) and the AI Accountant (Billbo Ultra).
 Fake Lyzr only. Run from the prototype folder: python -m unittest discover -s tests"""
 import json
 import os
@@ -110,7 +110,7 @@ class AdvisorTests(FakeLyzrCase):
 
     def test_a_real_question_about_a_summary_gets_advice_not_just_figures(self):
         self.fake.handlers.update(router=route("summary"), master=lambda m: "Do first: chase Goa Switchgear.")
-        out = orch.handle(ANIL, "text", "Master accountant pls give me summary and suggest me what to do")
+        out = orch.handle(ANIL, "text", "AI accountant pls give me summary and suggest me what to do")
         self.assertIn("chase Goa Switchgear", texts(out))
         self.assertEqual(self.fake.agents_called(), ["router", "master"])
         self.fake.calls.clear()
@@ -154,12 +154,12 @@ class AdvisorTests(FakeLyzrCase):
         self.assertEqual(st, 200)
         self.assertIn("Keep the GST", out["replies"][0]["text"])
         self.assertEqual(len(call("GET")[1]["answers"]), 1)
-        acc = workspace.sign_in("accountant", 1)  # accountants cannot use an owner's Master Accountant
+        acc = workspace.sign_in("accountant", 1)  # accountants cannot use an owner's AI Accountant
         self.assertNotEqual(webapi.route("POST", "/api/v2/master", {"owner": RAMESH}, {}, acc)[0], 200)
 
 
 class BillbomTests(FakeLyzrCase):
-    """'/Billbom <question>' talks to the Master Accountant from any chat; the mascot shows a mood and a thread."""
+    """'/Billbom <question>' talks to the AI Accountant from any chat; the mascot shows a mood and a thread."""
 
     def test_billbom_goes_straight_to_the_master_accountant(self):
         self.fake.handlers.update(master=lambda m: "Chase the supplier first, then keep the GST aside.")
