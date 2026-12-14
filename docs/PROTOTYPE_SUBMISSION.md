@@ -1,6 +1,6 @@
 # Prototype submission text (Tech4Bharat, Round 2)
 
-What we entered in the HackCulture "Prototype Development" form (closes 15 Dec 2026, 11:59 PM IST). Plain text, so it pastes cleanly into the form.
+What we entered in the HackCulture "Prototype Development" form (closes 16 Dec 2026, 11:59 PM IST; the organisers moved it from 15 Dec). Plain text, so it pastes cleanly into the form. Last updated on the form 14 Dec, 22:19 (AI Accountant wording and the new deck).
 
 **Theme:** MSME Finance and Compliance
 **Problem statement:** 3.1 Micro enterprises lose time and profit to compliance paperwork
