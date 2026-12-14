@@ -1,6 +1,6 @@
 # Prototype submission text (Tech4Bharat, Round 2)
 
-What we entered in the HackCulture "Prototype Development" form (closes 16 Dec 2026, 11:59 PM IST; the organisers moved it from 15 Dec). Plain text, so it pastes cleanly into the form. Last updated on the form 14 Dec, 22:19 (AI Accountant wording and the new deck).
+What we entered in the HackCulture "Prototype Development" form (closes 16 Dec 2026, 11:59 PM IST; the organisers moved it from 15 Dec). Plain text, so it pastes cleanly into the form. Last updated on the form 14 Dec, 23:25 (AI Accountant wording, the new deck and the re-cut demo video).
 
 **Theme:** MSME Finance and Compliance
 **Problem statement:** 3.1 Micro enterprises lose time and profit to compliance paperwork
@@ -13,7 +13,7 @@ Billbo: AI agents on Telegram and WhatsApp that prepare a micro business's GST p
 - Presentation: `Billbo_Prototype_Deck.pdf`
 - GitHub: https://github.com/ishan5608/Billbo
 - Deployed application: none. Billbo runs on the team's laptop by design (synthetic data only, no hosting); the Telegram bot answers only the team's own chats.
-- Demo video: https://youtu.be/vRCcGTHYK6c (unlisted on Ishan's channel; `Billbo_Prototype_Walkthrough.mp4`, 3:54; web walkthrough recorded with the AI agents off, plus real Telegram conversations with the bot from 12 and 13 Dec with the AI agents on), uploaded to YouTube
+- Demo video: https://youtu.be/nUJALt5pQAU (unlisted on Ishan's channel; `Billbo_Prototype_Walkthrough.mp4`, 3:54; web walkthrough recorded with the AI agents off, plus real Telegram conversations with the bot from 12 and 13 Dec with the AI agents on), uploaded to YouTube
 
 ---
 
