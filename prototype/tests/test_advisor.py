@@ -34,6 +34,7 @@ class FakeLyzrCase(unittest.TestCase):
         db.reset()
 
     def tearDown(self):
+        __import__("billbo.agents.advisor").agents.advisor.wait_early()  # no early answer outlives its test
         lyzr.ENV_FILE = self._env_file
         lyzr._transport, lyzr.time.sleep = lyzr._http_post, self._sleep
         for k, v in self._env.items():
@@ -68,8 +69,9 @@ class AdvisorTests(FakeLyzrCase):
                                   assistant=lambda m: f"Ramesh, your draft GST to pay is {payable}. Your accountant files it.")
         replies = orch.handle(RAMESH, "text", "bhai is mahine kitna GST bharna padega aur kyun?")
         self.assertIn(payable, texts(replies))
-        self.assertEqual(self.fake.agents_called(), ["router", "assistant"])
-        msg = self.fake.calls[-1][1]
+        # the Assistant starts while the Router is still reading (advisor.Early), so the order is not fixed
+        self.assertEqual(sorted(self.fake.agents_called()), ["assistant", "router"])
+        msg = next(m for a, m in self.fake.calls if a == "assistant")
         self.assertIn("FACTS", msg)
         self.assertIn(payable, msg)  # the figure comes from code, in the facts
         self.assertIn("Billbo Assistant", replies[0]["agent"])
@@ -78,7 +80,7 @@ class AdvisorTests(FakeLyzrCase):
         self.fake.handlers.update(router=route("help"), assistant=lambda m: "Namaskara Ramesh! **Send me a bill** any time.")
         replies = orch.handle(RAMESH, "text", "thanks!")
         self.assertEqual(texts(replies), "Namaskara Ramesh! Send me a bill any time.")  # markdown removed for chat apps
-        self.assertIn("MODE: greeting", self.fake.calls[-1][1])  # asked to keep it short
+        self.assertIn("MODE: greeting", next(m for a, m in self.fake.calls if a == "assistant"))  # asked to keep it short
 
     def test_invented_figure_is_retried_then_passed_to_the_accountant(self):
         self.fake.handlers.update(router=route("other"), assistant=lambda m: "You will save 73,519 rupees this year.")
@@ -104,15 +106,15 @@ class AdvisorTests(FakeLyzrCase):
         self.fake.handlers.update(router=route("other"),
                                   master=lambda m: "First, chase the supplier holding back your credit. Then sign.")
         replies = orch.handle(ANIL, "text", "what should I do first this month?")
-        self.assertEqual(self.fake.agents_called(), ["router", "master"])
+        self.assertEqual(sorted(self.fake.agents_called()), ["master", "router"])  # side by side (advisor.Early)
         self.assertIn("Billbom", replies[0]["agent"])
-        self.assertIn("SUPPLIER SCORECARD", self.fake.calls[-1][1])  # the deeper facts
+        self.assertIn("SUPPLIER SCORECARD", next(m for a, m in self.fake.calls if a == "master"))  # the deeper facts
 
     def test_a_real_question_about_a_summary_gets_advice_not_just_figures(self):
         self.fake.handlers.update(router=route("summary"), master=lambda m: "Do first: chase Goa Switchgear.")
         out = orch.handle(ANIL, "text", "AI accountant pls give me summary and suggest me what to do")
         self.assertIn("chase Goa Switchgear", texts(out))
-        self.assertEqual(self.fake.agents_called(), ["router", "master"])
+        self.assertEqual(sorted(self.fake.agents_called()), ["master", "router"])  # side by side (advisor.Early)
         self.fake.calls.clear()
         self.fake.handlers.update(router=route("summary"))
         orch.handle(ANIL, "text", "show me the summary pls")  # a plain request stays with the Returns agent
@@ -156,6 +158,26 @@ class AdvisorTests(FakeLyzrCase):
         self.assertEqual(len(call("GET")[1]["answers"]), 1)
         acc = workspace.sign_in("accountant", 1)  # accountants cannot use an owner's AI Accountant
         self.assertNotEqual(webapi.route("POST", "/api/v2/master", {"owner": RAMESH}, {}, acc)[0], 200)
+
+
+    def test_the_early_answer_is_dropped_when_the_router_sends_the_message_elsewhere(self):
+        self.fake.handlers.update(router=route("due"), assistant=lambda m: "This answer must not be sent.")
+        replies = orch.handle(RAMESH, "text", "what's due?")
+        self.assertTrue(texts(replies).startswith("Due dates this month"))
+        self.assertNotIn("must not be sent", " ".join(m["text"] for m in db.rows("SELECT text FROM messages")))
+
+    def test_the_early_answer_is_redone_when_the_router_picks_another_language(self):
+        db.run("UPDATE owners SET lang='hi' WHERE id=?", (RAMESH,))
+        self.fake.handlers.update(router=lambda m: {"intent": "other", "entities": {}, "reply_language": "en"},
+                                  assistant=lambda m: "Answer in " + m.split("REPLY IN: ", 1)[1].split("\n", 1)[0][:5])
+        replies = orch.handle(RAMESH, "text", "why is my credit held back?")
+        self.assertEqual(texts(replies), "Answer in Engli")  # the early Hindi answer was not used
+        self.assertEqual(self.fake.agents_called().count("assistant"), 2)
+
+    def test_no_early_answer_for_a_sale_or_a_bill(self):
+        self.fake.handlers.update(router=route("dispatch", amount=200000, buyer="Ram Traders", buyer_state="other"))
+        orch.handle(RAMESH, "text", "kal do lakh ka maal Ram Traders ko Goa ja raha hai, kya karna hai?")
+        self.assertEqual(self.fake.agents_called(), ["router"])  # no Assistant credits spent on a guess
 
 
 class BillbomTests(FakeLyzrCase):

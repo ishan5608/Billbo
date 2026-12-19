@@ -66,8 +66,10 @@ class LyzrWorkflowTests(unittest.TestCase):
         self._sleep = lyzr.time.sleep
         lyzr.time.sleep = lambda s: None
         db.reset()
+        orch._WRITTEN.clear()
 
     def tearDown(self):
+        __import__("billbo.agents.advisor").agents.advisor.wait_early()  # no early answer outlives its test
         lyzr.ENV_FILE = self._env_file
         lyzr._transport, lyzr.time.sleep = lyzr._http_post, self._sleep
         for k, v in self._env.items():
@@ -117,6 +119,17 @@ class LyzrWorkflowTests(unittest.TestCase):
         d = json.loads(db.one("SELECT payload FROM drafts WHERE kind='eway'")["payload"])
         self.assertEqual((d["value"], d["route"], d["buyer"]), (200000, "inter", "Ram Traders"))
 
+    def test_the_chat_can_show_what_the_agents_are_doing(self):
+        seen = []
+        def router(m):
+            seen.append(lyzr.activity(RAMESH))
+            return route("due")(m)
+        self.fake.handlers["router"] = router
+        orch.handle(RAMESH, "text", "yaavaga kodbeku")
+        self.assertEqual(seen, ["Reading your message…"])
+        self.assertEqual(lyzr.activity(RAMESH), "")  # nothing shown once the answer is in
+        self.assertEqual(lyzr.activity(FATHIMA), "")
+
     def test_reply_writer_is_used_only_if_every_number_survives(self):
         db.run("UPDATE owners SET lang='kn' WHERE id=?", (RAMESH,))
         self.fake.handlers["router"] = route("due")
@@ -124,6 +137,11 @@ class LyzrWorkflowTests(unittest.TestCase):
         r = orch.handle(RAMESH, "text", "yaavaga kodbeku")
         self.assertTrue(r[0]["text"].startswith("ಕನ್ನಡ:"))
         self.assertTrue(r[0]["agent"].endswith("Lyzr"))
+        writes = self.fake.agents_called().count("writer")
+        r = orch.handle(RAMESH, "text", "yaavaga kodbeku")  # the same reply again: no second Reply Writer call
+        self.assertTrue(r[0]["text"].startswith("ಕನ್ನಡ:"))
+        self.assertEqual(self.fake.agents_called().count("writer"), writes)
+        orch._WRITTEN.clear()
         self.fake.handlers["writer"] = lambda m: "ಕನ್ನಡ: ₹999 ಮಾತ್ರ"  # changed numbers
         r = orch.handle(RAMESH, "text", "yaavaga kodbeku")
         self.assertTrue(r[0]["text"].startswith("Due dates this month"))
@@ -163,7 +181,7 @@ class LyzrWorkflowTests(unittest.TestCase):
         self.fake.handlers["reminder"] = lambda m: "Please fix MP-2231 (₹6,120) and pay ₹500 fine"
         orch.handle(RAMESH, "bill", sample_id="b2")
         out = texts(orch.handle(RAMESH, "text", "yes"))
-        self.assertIn("Our records show invoice(s) MP-2231", out)  # template, because ₹500 was invented
+        self.assertIn("not showing correctly in our GSTR-2B", out)  # template, because ₹500 was invented
         self.fake.handlers["reminder"] = lambda m: "Namaskara Mahadev Plastics, please report MP-2231 (₹6,120)."
         issues = itc_guard.supplier_issues(RAMESH, "29PQRSX5678K1Z2")
         self.assertIn("Namaskara Mahadev", itc_guard.reminder_ai(orch.owner_row(RAMESH), issues))

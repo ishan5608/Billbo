@@ -1,19 +1,32 @@
 """Orchestrator: routes every owner message to the right agent, keeps an audit trail, and applies
 the plan (Free or Plus). Nothing here files a return or generates a real e-way bill."""
 import contextvars
+import functools
 import json
 import re
 
-from .. import db, lyzr, media, plans
+from .. import db, lyzr, media, nudges, plans, voice
 from ..i18n import t
 from ..util import find_amount, find_vehicle, inr, route_for
-from . import advisor, dispatch, intake, itc_guard, ledger, notice, returns
+from . import advisor, chase, dispatch, intake, itc_guard, ledger, notice, returns
 
 AGENT = "Orchestrator"
 HELP = ("You can send me: a bill photo, a notice photo, or a voice note, or ask me anything about your GST. Or type: 'credit' (is my input "
         "credit safe), 'suppliers' (scorecard), 'due' (due dates), 'summary' (what am I signing), "
-        "'hindi' / 'kannada' / 'english', 'plan', 'upgrade'. On Billbo Ultra, start with /Billbom to ask Billbom, "
+        "'hindi' / 'kannada' / 'english', 'voice on' / 'voice off', 'plan', 'upgrade', 'stop reminders' / 'start reminders'. "
+        "On Billbo Ultra, start with /Billbom to ask Billbom, "
         "your AI Accountant: '/Billbom what should I do first this month?'")
+# Quick replies (see say). Each "reply" is the exact word Billbo's own rules already accept, so a tap is
+# answered at once by _resolve_pending or a one-word command, with no AI call in between.
+YES_NO = [{"label": "Yes", "reply": "yes"}, {"label": "No", "reply": "no"}]
+DIRECTION = [{"label": "I bought it", "reply": "bought"}, {"label": "I sold it", "reply": "sold"}]
+BUYER_STATE = [{"label": "Karnataka", "reply": "karnataka"}, {"label": "Other state", "reply": "other"}]
+AMOUNT_RIGHT = [{"label": "Yes, that's right", "reply": "yes"}]
+HELP_BUTTONS = [{"label": "What's due?", "reply": "due"}, {"label": "Is my credit safe?", "reply": "credit"},
+                {"label": "Suppliers", "reply": "suppliers"}, {"label": "What am I signing?", "reply": "summary"},
+                {"label": "My plan", "reply": "plan"}]
+PLUS_BUTTON = [{"label": "Try Billbo Plus", "reply": "upgrade"}]
+ULTRA_BUTTON = [{"label": "Try Billbo Ultra", "reply": "upgrade to ultra"}]
 _THREAD = contextvars.ContextVar("thread", default="text")  # "billbom" while answering a /Billbom message
 
 
@@ -27,6 +40,9 @@ AI = " \u00b7 Lyzr"  # shown after the agent name in the chat when a Lyzr agent 
 NOTICE_FORM = re.compile(r"\b(ASMT|DRC|REG|RFD|ADT|CMP|GSTR)[-\s]?\d{1,2}[A-Z]?\b", re.I)
 
 
+_WRITTEN = {}  # (language, English reply) -> the checked rewrite; the same reply is not sent to the Reply Writer twice
+
+
 def _in_owner_language(owner_id, text, agent):
     """Hindi or Kannada owners get every English reply rewritten by the Billbo Reply Writer agent.
     The rewrite is used only if it keeps exactly the same numbers; otherwise the English reply stands."""
@@ -36,6 +52,8 @@ def _in_owner_language(owner_id, text, agent):
     lang = owner["lang"] if owner else "en"
     if lang not in ("hi", "kn") or not _ENGLISH_RUN.search(text):
         return text, agent
+    if (lang, text) in _WRITTEN:
+        return _WRITTEN[(lang, text)], agent if agent.endswith(AI) else agent + AI
     try:
         out = lyzr.chat("writer", f"LANG: {lang}\nMESSAGE:\n{text}")
     except lyzr.LyzrError as e:
@@ -44,17 +62,41 @@ def _in_owner_language(owner_id, text, agent):
     if not lyzr.same_numbers(text, out) or len(out) > 3 * len(text) + 200:
         db.audit(owner_id, "Reply Writer", "translation rejected by number check, sent English", "")
         return text, agent
+    if len(_WRITTEN) > 500:
+        _WRITTEN.clear()
+    _WRITTEN[(lang, text)] = out
     return out, agent if agent.endswith(AI) else agent + AI
 
 
-def say(owner_id, text, agent=AGENT, translate=True):
+def say(owner_id, text, agent=AGENT, translate=True, buttons=None, kind=None):
+    """Record one Billbo reply in the owner's chat. buttons: quick replies [{"label": "Yes", "reply": "yes"}];
+    tapping one sends its reply text as if typed (Telegram buttons, web chat buttons)."""
     if translate:
         text, agent = _in_owner_language(owner_id, text, agent)
-    db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
-           (owner_id, "billbo", _THREAD.get(), text, agent, db.now()))
-    return {"text": text, "agent": agent}
+    buttons = [{"label": str(b["label"])[:40], "reply": str(b["reply"])[:60]} for b in (buttons or [])][:6] or None
+    db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts,buttons) VALUES(?,?,?,?,?,?,?)",
+           (owner_id, "billbo", kind or _THREAD.get(), text, agent, db.now(), json.dumps(buttons) if buttons else None))
+    out = {"text": text, "agent": agent}
+    if buttons:
+        out["buttons"] = buttons
+    return out
 
 
+def _timed(what):
+    """Log how long a message took and which AI calls it waited on (see lyzr.end_turn)."""
+    def wrap(fn):
+        @functools.wraps(fn)
+        def inner(*a, **kw):
+            token = lyzr.begin_turn(a[0] if a else kw.get("owner_id"))
+            try:
+                return fn(*a, **kw)
+            finally:
+                lyzr.end_turn(token, what)
+        return inner
+    return wrap
+
+
+@_timed("message")
 def handle(owner_id, kind, text="", sample_id=None, log=True):
     """Entry point for every incoming message. Returns the list of replies Billbo sent.
     log=False when the caller has already recorded the owner's message (real voice notes)."""
@@ -93,7 +135,10 @@ def handle(owner_id, kind, text="", sample_id=None, log=True):
         if text.strip() and not (n and n.get("form")):  # the notice's text (OCR or typed)
             return [_notice_text(owner, text)]
         return [say(owner_id, notice.handle(owner, n["form"] if n else "?", plans.is_plus(owner)), notice.AGENT)]
-    replies = _resolve_pending(owner, text)
+    # Button taps ("send reminder 12") and 'chase' are exact commands: no AI, whatever Billbo was waiting for.
+    replies = chase.command(owner, text) if kind in ("text", "voice") else None
+    if replies is None:
+        replies = _resolve_pending(owner, text)
     if replies is None and db.get_pending(owner_id) and lyzr.enabled():
         canonical = _ai_pending_answer(owner, text)
         if canonical:
@@ -125,7 +170,7 @@ def _on_bill_photo(owner, sample_id):
         db.set_pending(owner["id"], {"type": "clarify", "bill": bill, "field": bill["unclear"]})
         return [say(owner["id"], f"The photo is not clear. I read the GST amount on {bill['invoice']} from "
                     f"{bill['party']} as {inr(bill['gst'])}. Is that right? Reply yes, or send the correct amount.",
-                    intake.AGENT)]
+                    intake.AGENT, buttons=AMOUNT_RIGHT if bill.get(bill["unclear"]) is not None else None)]
     return _post_bill(owner, bill)
 
 
@@ -155,14 +200,17 @@ def _credit_follow_up(owner, row):
     if not any(i["bill_id"] == row["id"] for i in mine):
         return []
     if not plans.is_plus(owner):
-        return [say(oid, "I found input credit at risk on this bill. " + plans.upsell_line(), itc_guard.AGENT)]
+        return [say(oid, "I found input credit at risk on this bill. " + plans.upsell_line(), itc_guard.AGENT,
+                    buttons=PLUS_BUTTON)]
     amount = inr(sum(i["at_risk"] for i in mine))
     if db.get_pending(oid):
         return [say(oid, f"Note: {row['party']} has not reported this invoice correctly. {amount} of credit is "
-                    "at risk. Type 'credit' for details.", itc_guard.AGENT)]
+                    "at risk. Type 'credit' for details.", itc_guard.AGENT,
+                    buttons=[{"label": f"Chase {row['party']}", "reply": f"chase {row['party_gstin']}"}])]
     db.set_pending(oid, {"type": "reminder", "gstin": row["party_gstin"], "supplier": row["party"]})
     return [say(oid, t(owner["lang"], "itc_risk", supplier=row["party"], n=len(mine), amount=amount),
-                itc_guard.AGENT)]
+                itc_guard.AGENT, buttons=[{"label": "Yes, draft it", "reply": f"chase {row['party_gstin']}"},
+                                          {"label": "No", "reply": "no"}])]
 
 
 # ---------- dispatch ----------
@@ -174,7 +222,8 @@ def _dispatch_check(owner, buyer, buyer_gstin, value, route, invoice=None):
         return []
     if not plans.is_plus(owner):
         return [say(oid, f"Careful: {inr(value)} is above the e-way bill limit of {inr(limit)}. Generate an "
-                    "e-way bill before the goods leave. " + plans.upsell_line(), dispatch.AGENT)]
+                    "e-way bill before the goods leave. " + plans.upsell_line(), dispatch.AGENT,
+                    buttons=PLUS_BUTTON)]
     draft_id = dispatch.create_draft(oid, buyer, buyer_gstin, value, route, invoice)
     db.set_pending(oid, {"type": "vehicle", "draft_id": draft_id})
     return [say(oid, t(owner["lang"], "eway_needed", value=inr(value), limit=inr(limit)), dispatch.AGENT)]
@@ -194,7 +243,7 @@ def _on_dispatch_text(owner, text, amount, buyer=None, buyer_state=None):
     if not cust:
         db.set_pending(owner["id"], {"type": "buyer_state", "value": amount})
         return [say(owner["id"], f"Noted, an order of {inr(amount)}. Is the buyer in Karnataka or in another "
-                    "state? (reply 'karnataka' or 'other')", dispatch.AGENT)]
+                    "state? (reply 'karnataka' or 'other')", dispatch.AGENT, buttons=BUYER_STATE)]
     route = route_for(owner["gstin"], cust["gstin"])
     out = _dispatch_check(owner, cust["name"], cust["gstin"], amount, route)
     if not out:
@@ -249,19 +298,15 @@ def _resolve_pending(owner, text):
         return None
     if state["type"] == "reminder":
         if yes:
-            issues = itc_guard.supplier_issues(oid, state["gstin"])
-            msg = itc_guard.reminder_ai(owner, issues, owner["lang"]) or itc_guard.reminder_text(owner, issues)
-            db.run("INSERT INTO drafts(owner_id,kind,payload,status,ts) VALUES(?,?,?,?,?)",
-                   (oid, "supplier_reminder", json.dumps({"supplier": state["supplier"], "text": msg}),
-                    "approved_by_owner", db.now()))
-            db.audit(oid, itc_guard.AGENT, "supplier reminder drafted", state["supplier"])
             db.set_pending(oid, None)
-            return [say(oid, f"Here is the reminder. Forward it to {state['supplier']} yourself, I do not send "
-                        f"messages to others:\n\n{msg}", itc_guard.AGENT)]
+            return chase.start(owner, state["gstin"])  # drafts it and shows Send / Edit / Not now
         if no:
             db.set_pending(oid, None)
-            return [say(oid, "Okay, no reminder. Type 'credit' any time to see the list.", itc_guard.AGENT)]
+            return [say(oid, "Okay, no reminder. Type 'credit' any time to see the list.", itc_guard.AGENT,
+                        buttons=[{"label": "See the list", "reply": "credit"}])]
         return None
+    if state["type"] in chase.PENDING:
+        return chase.on_pending(owner, state, text)
     if state["type"] == "buyer_state":
         if any(w in low for w in ("karnataka", "same", "inside", "local")):
             route = "intra"
@@ -278,8 +323,33 @@ def _resolve_pending(owner, text):
 
 # ---------- typed or spoken messages ----------
 
+# "voice on" / "voice off" / "voice auto" (also awaaz chalu/band, ಧ್ವನಿ ಆನ್/ಆಫ್): checked before any AI call.
+VOICE_CMD = re.compile(r"^\s*(?:voice(?:\s+repl(?:y|ies))?|awaaz|aawaz|आवाज़?|ಧ್ವನಿ)\s*[:\-]?\s*"
+                       r"(on|off|auto|chalu|band|शुरू|बंद|ಆನ್|ಆಫ್)\s*[.!]*\s*$", re.I)
+_VOICE_SAYS = {"on": "Okay, I will answer by voice too, as well as in text. Type 'voice off' to stop.",
+               "off": "Okay, text replies only from now on. Type 'voice on' to hear my answers again.",
+               "auto": "Okay, I will answer by voice when you send me a voice note, and in text always."}
+
+
+def _voice_command(owner, m):
+    choice = {"chalu": "on", "शुरू": "on", "ಆನ್": "on", "band": "off", "बंद": "off", "ಆಫ್": "off"}.get(
+        m.group(1).lower(), m.group(1).lower())
+    voice.set_preference(owner["id"], choice)
+    reply = _VOICE_SAYS[choice]
+    if choice != "off" and not voice.enabled():
+        reply += (" (No voice is set up on this Billbo yet, so for now my replies stay in text: "
+                  "SARVAM_API_KEY or GOOGLE_TTS_API_KEY in .env.)")
+    return [say(owner["id"], reply, "Voice")]
+
+
 def _on_text(owner, text):
     oid, low = owner["id"], text.lower()
+    switch = nudges.command(text)  # 'stop reminders' / 'start reminders': instant, never sent to the AI
+    if switch is not None:
+        return [say(oid, nudges.set_reminders(oid, switch), nudges.AGENT)]
+    m = VOICE_CMD.match(text)
+    if m:
+        return _voice_command(owner, m)
     for word, lang, reply in (("hindi", "hi", "ठीक है, अब मैं हिंदी में जवाब दूँगा।"),
                               ("kannada", "kn", "ಸರಿ, ಈಗ ನಾನು ಕನ್ನಡದಲ್ಲಿ ಉತ್ತರಿಸುತ್ತೇನೆ."),
                               ("english", "en", "Okay, I will reply in English.")):
@@ -301,11 +371,12 @@ def _on_text(owner, text):
     if low.strip() == "plan":
         line = {"ultra": "Billbo Ultra, with Billbom, your AI Accountant. Type '/Billbom' and a question, or '/Billbom review'.",
                 "plus": "Billbo Plus. " + plans.ultra_line()}.get(owner["plan"], "the Free plan. " + plans.upsell_line())
-        return [say(oid, "You are on " + line, "Plans")]
+        return [say(oid, "You are on " + line, "Plans",
+                    buttons={"plus": ULTRA_BUTTON, "free": PLUS_BUTTON}.get(owner["plan"]))]
     if advisor.REVIEW.match(text):
         return advisor.review(owner)
     if low.strip(" ./?!") in ("help", "menu", "commands"):
-        return [say(oid, HELP)]
+        return [say(oid, HELP, buttons=HELP_BUTTONS)]
     parsed = intake.parse_text(text)
     if parsed:
         return _post_bill(owner, parsed)
@@ -314,8 +385,10 @@ def _on_text(owner, text):
         dispatch.set_vehicle(dispatch.open_draft(oid)["id"], vehicle)
         return [say(oid, t(owner["lang"], "eway_ready", vehicle=vehicle), dispatch.AGENT)]
     command = low.strip(" .?!")
+    early = None
     if lyzr.enabled() and command not in ("credit", "suppliers", "supplier", "scorecard", "due", "summary"):
-        out = _on_text_ai(owner, text)  # the one-word commands in HELP stay instant and free
+        early = advisor.Early(owner, text) if _likely_question(text) else None
+        out = _on_text_ai(owner, text, early)  # the one-word commands in HELP stay instant and free
         if out is not None:
             return out
     amount = find_amount(text)
@@ -329,7 +402,7 @@ def _on_text(owner, text):
         return [say(oid, returns.deadline_text(), returns.AGENT)]
     if re.search(r"sign|summary|return", low):
         return [_summary(owner)]
-    return advisor.answer(owner, text)  # anything else: a real answer, not a menu
+    return advisor.answer(owner, text, early=early)  # anything else: a real answer, not a menu
 
 
 def _summary(owner):
@@ -366,7 +439,24 @@ def _wants_advice(text):
     return len(text.split()) > 6 or bool(ADVICE.search(text))
 
 
-def _on_text_ai(owner, text):
+# Words that mean a bill, a sale, a notice or a setting, in English, Hinglish or Kanglish: the Router sends
+# these to a specialist, so the Assistant's answer is not started early for them.
+_SPECIALIST = re.compile(r"\b(lakh|lac|lakhs|hazaa?r|crore|thousand|rupees?|rs|maal|maalu|invoice|bill|gstin|sold|"
+                         r"bought|buy|sell|sale|order|dispatch|ship|deliver|truck|lorry|tempo|vehicle|gaadi|notice|bheja|"
+                         r"bhej|liya|diya|becha|kharida|upgrade|downgrade|plan|hindi|kannada|english)\b", re.I)
+
+
+def _likely_question(text):
+    """Worth starting the Assistant's answer before the Router decides (see advisor.Early): a greeting, or a
+    question with no amount, vehicle, notice form or bill or sale words that would send it to a specialist."""
+    if advisor.GREETING.match(text):
+        return True
+    asks = "?" in text or ADVICE.search(text) or re.search(r"\b(what|when|which|who|kya|kab|kitna|kitni)\b", text, re.I)
+    return bool(asks and not find_amount(text) and not find_vehicle(text) and not NOTICE_FORM.search(text)
+                and not _SPECIALIST.search(text) and not re.search(r"[\u0900-\u097F\u0C80-\u0CFF]", text))
+
+
+def _on_text_ai(owner, text, early=None):
     """Handle a message the fixed commands did not catch. None means: fall back to Billbo's own rules."""
     oid = owner["id"]
     r = _route(owner, text)
@@ -387,7 +477,7 @@ def _on_text_ai(owner, text):
     if intent in ("credit", "suppliers", "due", "summary") and _wants_advice(text):
         # "summary aur batao kya karu", "why is my credit held back?": the specialist's figures alone are not
         # an answer, so the Assistant (AI Accountant on Ultra) answers with the same figures and advice.
-        return advisor.answer(owner, text, r["reply_language"])
+        return advisor.answer(owner, text, r["reply_language"], early)
     if intent == "credit":
         return [_credit_status(owner)]
     if intent == "suppliers":
@@ -407,7 +497,7 @@ def _on_text_ai(owner, text):
     if intent in ("plan", "upgrade", "downgrade"):
         return _on_text(owner, text if "ultra" in text.lower() else intent)
     # Greetings, questions, advice, anything else: the Assistant (or, on Billbo Ultra, the AI Accountant).
-    return advisor.answer(owner, text, r["reply_language"])
+    return advisor.answer(owner, text, r["reply_language"], early)
 
 
 def _on_ai_bill(owner, text, direction=None):
@@ -418,16 +508,19 @@ def _on_ai_bill(owner, text, direction=None):
         db.audit(oid, intake.AGENT, "Lyzr could not read the bill, used rules", str(e))
         return None
     if r["not_a_bill"]:
-        return [say(oid, f"This looks like {r['not_a_bill']}, not a bill. " + HELP, intake.AGENT + AI)]
+        return [say(oid, f"This looks like {r['not_a_bill']}, not a bill. " + HELP, intake.AGENT + AI,
+                    buttons=HELP_BUTTONS)]
     if not r["bill"]:
-        if r.get("need") == "direction":  # remember the bill so the answer can finish it
+        asks_direction = r.get("need") == "direction"
+        if asks_direction:  # remember the bill so the answer can finish it
             db.set_pending(oid, {"type": "direction", "text": text[:4000]})
-        return [say(oid, r["ask"], intake.AGENT + AI)]
+        return [say(oid, r["ask"], intake.AGENT + AI, buttons=DIRECTION if asks_direction else None)]
     bill = r["bill"]
     db.audit(oid, intake.AGENT, "bill read by Lyzr", f"{bill['party']} {bill['invoice']} conf {bill['confidence']}")
     if bill["unclear"]:
         db.set_pending(oid, {"type": "clarify", "bill": bill, "field": bill["unclear"]})
-        return [say(oid, intake.clarify_question(bill, r["ask"]), intake.AGENT + AI)]
+        return [say(oid, intake.clarify_question(bill, r["ask"]), intake.AGENT + AI,
+                    buttons=AMOUNT_RIGHT if bill.get(bill["unclear"]) is not None else None)]
     return _post_bill(owner, bill)
 
 
@@ -435,12 +528,16 @@ _PENDING_HINT = {"clarify": "yes, or the corrected amount for the bill",
                  "direction": "did the owner buy (purchase) or sell (sale) the goods on this bill",
                  "vehicle": "the vehicle number",
                  "reminder": "yes or no: should Billbo draft a reminder to the supplier",
-                 "buyer_state": "is the buyer in Karnataka or in another state"}
+                 "buyer_state": "is the buyer in Karnataka or in another state",
+                 "supplier_phone": "the supplier's WhatsApp phone number",
+                 "reminder_edit": "the owner's new text for the supplier reminder"}
 
 
 def _ai_pending_answer(owner, text):
     """Turn a free-form answer ('haan sahi hai', 'ಬೇರೆ ರಾಜ್ಯ') into the word Billbo is waiting for."""
     state = db.get_pending(owner["id"])
+    if state["type"] == "reminder_send":
+        return None  # sending to a supplier needs the owner's own tap or typed yes, never a guess
     r = _route(owner, f"PENDING: {_PENDING_HINT.get(state['type'], state['type'])}\n{text}")
     if not r:
         return None
@@ -464,18 +561,20 @@ def _credit_status(owner):
     if not plans.is_plus(owner):
         extra = (f" I can see {len(rec['issues'])} bill(s) with credit at risk. " if rec["issues"] else " ")
         return say(oid, f"Credit reported by your suppliers so far: {inr(rec['safe'])}.{extra}" +
-                   plans.upsell_line(), itc_guard.AGENT)
+                   plans.upsell_line(), itc_guard.AGENT, buttons=PLUS_BUTTON)
     lines = [f"Credit safe to claim: {inr(rec['safe'])}", f"Credit at risk: {inr(rec['at_risk'])}"]
     lines += [f"- {i['supplier']} {i['invoice']}: {i['reason']} ({inr(i['at_risk'])})" for i in rec["issues"]]
     if not rec["issues"]:
         lines.append("All your purchase bills match what suppliers reported.")
-    return say(oid, "\n".join(lines), itc_guard.AGENT)
+    chase_buttons = [{"label": f"Chase {s['supplier']}", "reply": f"chase {s['gstin']}"}
+                     for s in chase.suppliers(oid)[:3]]  # one tap drafts a reminder to that supplier
+    return say(oid, "\n".join(lines), itc_guard.AGENT, buttons=chase_buttons)
 
 
 def _scorecard(owner):
     oid = owner["id"]
     if not plans.is_plus(owner):
-        return say(oid, plans.upsell_line(), itc_guard.AGENT)
+        return say(oid, plans.upsell_line(), itc_guard.AGENT, buttons=PLUS_BUTTON)
     cards = itc_guard.scorecard(oid)
     if not cards:
         return say(oid, "No purchase bills yet, so no scorecard.", itc_guard.AGENT)
@@ -516,6 +615,7 @@ def _log_owner(owner_id, kind, label):
     db.audit(owner_id, AGENT, f"received {kind}", label[:120])
 
 
+@_timed("photo")
 def handle_photo(owner_id, data, mime, caption=""):
     """A real photo of a bill or a notice. The media reader only copies its text; the same Lyzr agents
     and rule checks as for a typed bill or notice then decide what it is and whether it counts."""
@@ -561,6 +661,7 @@ def handle_photo(owner_id, data, mime, caption=""):
     return out
 
 
+@_timed("voice note")
 def handle_voice_note(owner_id, data, mime):
     """A real voice note: transcribed word for word, shown back to the owner, then handled exactly like
     a typed message (bills, dispatch, questions, yes/no answers, in any language)."""

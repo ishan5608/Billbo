@@ -8,6 +8,9 @@
 * Free, no business verification, no message limit for a demo. Photos (also PDF bills sent as
   files) and voice notes work: Billbo downloads them with getFile, then the Lyzr Photo Reader and
   Whisper copy them to text as on WhatsApp.
+* Questions Billbo asks (yes / no, bought / sold, ...) come with tap-to-answer buttons. A tap reaches Billbo as
+  a callback_query and is handled exactly like the same word typed, so the answer is instant.
+* Voice replies: a voice note is answered with a short voice note too (sendVoice; billbo/voice.py).
 * Only chats listed in TELEGRAM_CHATS are served (each mapped to a demo owner). Anyone else gets one
   short note with their chat id, so a teammate can link their own chat, and is otherwise ignored.
 * Billbo only ever replies to the owner who wrote. The bot token never appears in the audit log.
@@ -15,6 +18,7 @@
 Settings (prototype/.env): TELEGRAM_BOT_TOKEN (from @BotFather), TELEGRAM_CHATS (e.g. 123456789=1).
 Setup steps: docs/TELEGRAM_SETUP.md. Standard library only.
 """
+import hashlib
 import json
 import re
 import threading
@@ -23,7 +27,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import db, whatsapp
+from . import db, voice, whatsapp
 from .lyzr import _setting
 
 API = "https://api.telegram.org/"
@@ -84,9 +88,12 @@ def _hide(text):
 # ---------- Bot API calls ----------
 
 def _http(method, url, body=None, timeout=TIMEOUT):
-    data = json.dumps(body).encode("utf-8") if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method,
-                                 headers={"Content-Type": "application/json"} if data else {})
+    if isinstance(body, voice.Form):  # a voice reply upload
+        data, headers = body.data, {"Content-Type": body.content_type}
+    else:
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        headers = {"Content-Type": "application/json"} if data else {}
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read(MAX_FILE + 1)
         if len(raw) > MAX_FILE:
@@ -107,17 +114,70 @@ def _call(name, body=None, timeout=TIMEOUT):
     return got.get("result")
 
 
-def send_text(chat_id, text):
+MAX_DATA = 64  # Telegram's limit for a button's callback_data, in bytes
+_long = {}     # short key -> reply, for a reply too long to ride in callback_data (kept while Billbo runs)
+
+
+def _data_for(reply):
+    """callback_data for a button: the reply itself ("t:yes"), or a short key ("k:...") we map back."""
+    data = "t:" + reply
+    if len(data.encode("utf-8")) <= MAX_DATA:
+        return data
+    if len(_long) > 1000:
+        _long.clear()
+    key = "k:" + hashlib.sha256(reply.encode("utf-8")).hexdigest()[:24]
+    _long[key] = reply
+    return key
+
+
+def _reply_for(data):
+    return data[2:] if data.startswith("t:") else _long.get(data)
+
+
+def keyboard(buttons):
+    """Billbo's quick replies as an inline keyboard, two buttons to a row so labels stay readable on a phone."""
+    keys = [{"text": b["label"], "callback_data": _data_for(b["reply"])} for b in buttons]
+    return {"inline_keyboard": [keys[i:i + 2] for i in range(0, len(keys), 2)]}
+
+
+def send_with_buttons(chat_id, text, buttons):
+    """A reply with tap-to-answer buttons under it (on the last part, if the text is split)."""
+    return send_text(chat_id, text, buttons)
+
+
+def send_text(chat_id, text, buttons=None):
     """Send one reply (split if long). Returns True if Telegram accepted every part."""
     ok = True
-    for part in [text[i:i + MAX_TEXT] for i in range(0, len(text), MAX_TEXT)] or [""]:
+    parts = [text[i:i + MAX_TEXT] for i in range(0, len(text), MAX_TEXT)] or [""]
+    for n, part in enumerate(parts):
+        body = {"chat_id": int(chat_id), "text": part, "disable_web_page_preview": True}
+        if buttons and n == len(parts) - 1:
+            body["reply_markup"] = keyboard(buttons)
         try:
-            _call("sendMessage", {"chat_id": int(chat_id), "text": part, "disable_web_page_preview": True}, 30)
+            _call("sendMessage", body, 30)
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
             ok = False
             db.audit(config()["chats"].get(str(chat_id)), AGENT, "reply could not be sent",
                      _hide(f"{type(e).__name__}: {e}")[:200])
     return ok
+
+
+def send_voice(chat_id, data, mime):
+    """A voice reply. Telegram shows a voice note only for OGG/Opus (sendVoice); if it could not be converted,
+    an MP3 or M4A goes as an audio file (sendAudio) and anything else as a file. Returns True if sent."""
+    data, mime = voice.prepare(data, mime)
+    method, field = (("sendVoice", "voice") if mime == voice.OGG else
+                     ("sendAudio", "audio") if mime in ("audio/mpeg", "audio/mp4") else ("sendDocument", "document"))
+    fields = {"chat_id": int(chat_id)}
+    if method == "sendAudio":
+        fields.update(title="Billbo", performer="Billbo")
+    try:
+        _call(method, voice.Form(fields, field, "billbo." + voice.EXT.get(mime, "wav"), mime, data), 60)
+        return True
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        db.audit(config()["chats"].get(str(chat_id)), AGENT, "voice reply could not be sent",
+                 _hide(f"{type(e).__name__}: {e}")[:200])
+        return False
 
 
 def download(file_id):
@@ -176,13 +236,80 @@ def owner_for(chat_id):
     return workspace.linked_owner("telegram", chat_id) or config()["chats"].get(str(chat_id))
 
 
+def _typing(chat_id):
+    """Show 'typing…' in the owner's Telegram chat until the returned stop() is called. Telegram clears the
+    indicator after about 5 seconds, so it is sent again every 4 while Billbo works. Never fails the reply."""
+    done = threading.Event()
+
+    def run():
+        while not done.is_set():
+            try:
+                _call("sendChatAction", {"chat_id": int(chat_id), "action": "typing"}, 5)
+            except Exception:  # noqa: BLE001 - a missing indicator must not stop the answer
+                return
+            done.wait(4)
+    threading.Thread(target=run, name="telegram-typing", daemon=True).start()
+    return done.set
+
+
+def _route(m):
+    """whatsapp.handle_message with Telegram's own send, buttons and download."""
+    return whatsapp.handle_message(m, send=send_text, fetch=download, owner_lookup=owner_for, channel="telegram",
+                                   send_buttons=send_with_buttons, send_voice=send_voice)
+
+
+def _quietly(name, body):
+    try:
+        _call(name, body, 10)
+        return True
+    except Exception:  # noqa: BLE001 - a button that stays visible must not stop the answer
+        return False
+
+
+def handle_tap(update):
+    """The owner tapped one of Billbo's buttons: stop the button's spinner, show the choice in place of the
+    buttons, then handle the button's reply word exactly as if the owner had typed it."""
+    cq = update.get("callback_query") or {}
+    msg = cq.get("message") or {}
+    chat = (msg.get("chat") or {}).get("id")
+    if not cq.get("id") or chat is None or "message_id" not in msg:
+        return []
+    chat, data = str(chat), str(cq.get("data") or "")
+    reply, owner_id = _reply_for(data), owner_for(chat)
+    mid = f"tg:{chat}:tap:{msg['message_id']}"  # one answer per question, however often it is tapped
+    answered = db.one("SELECT 1 FROM wa_seen WHERE msg_id=?", (mid,))
+    note = ("This chat is not linked to a Billbo business yet." if owner_id is None else
+            "Already answered." if answered else
+            None if reply else "This button has expired. Please type your answer instead.")
+    _quietly("answerCallbackQuery", dict({"callback_query_id": cq["id"]}, **({"text": note} if note else {})))
+    if owner_id is None or answered or not reply:
+        db.audit(owner_id, AGENT, "button tap not handled", (note or "")[:80])
+        return []
+    label = next((k.get("text") for row in (msg.get("reply_markup") or {}).get("inline_keyboard") or []
+                  for k in row if k.get("callback_data") == data), None) or reply
+    shown = msg.get("text")
+    if not (shown and _quietly("editMessageText", {"chat_id": int(chat), "message_id": msg["message_id"],
+                                                    "text": f"{shown}\n\nYou chose: {label}"[:4096],
+                                                    "disable_web_page_preview": True})):
+        _quietly("editMessageReplyMarkup", {"chat_id": int(chat), "message_id": msg["message_id"],
+                                            "reply_markup": {"inline_keyboard": []}})
+    stop = _typing(chat)
+    try:
+        return _route({"from": chat, "id": mid, "timestamp": str(msg.get("date", "")), "type": "text",
+                       "text": {"body": reply}})
+    finally:
+        stop()
+
+
 def handle_update(update):
     from . import workspace
+    if "callback_query" in update:
+        return handle_tap(update)
     m = to_message(update)
     if m is None:
         return []
     if m["type"] == "text" and workspace.LINK_WORD.match(m["text"]["body"]):
-        out = whatsapp.handle_message(m, send=send_text, fetch=download, owner_lookup=owner_for, channel="telegram")
+        out = _route(m)
         if not out and owner_for(m["from"]) is None and whatsapp._first_time(m["id"] + ":bad-code"):
             send_text(m["from"], "That link code has expired or was already used. Open your Billbo workspace, go to "
                                  "Business and phone, and tap 'Connect Telegram' for a new one.")
@@ -200,15 +327,19 @@ def handle_update(update):
         from .agents import orchestrator
         if not whatsapp._first_time(m["id"]):
             return []
-        r = orchestrator.say(owner_id, HELP, AGENT)
-        send_text(m["from"], r["text"])
+        r = orchestrator.say(owner_id, HELP, AGENT, buttons=orchestrator.HELP_BUTTONS)
+        send_with_buttons(m["from"], r["text"], r.get("buttons"))
         return [r]
-    return whatsapp.handle_message(m, send=send_text, fetch=download, owner_lookup=owner_for, channel="telegram")
+    stop = _typing(m["from"])  # the owner sees Billbo typing at once, not silence while the agents work
+    try:
+        return _route(m)
+    finally:
+        stop()
 
 
 def poll_once(offset=None, wait=POLL_SECONDS):
     """Fetch and handle one batch of updates. Returns the next offset."""
-    body = {"timeout": wait, "allowed_updates": ["message"]}
+    body = {"timeout": wait, "allowed_updates": ["message", "callback_query"]}  # callback_query: button taps
     if offset is not None:
         body["offset"] = offset
     updates = _call("getUpdates", body, wait + 15) or []

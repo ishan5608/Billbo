@@ -15,8 +15,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import db, dialog360, lyzr, media, plans, rules, telegram, twilio_wa, webapi, whatsapp
+from . import db, dialog360, lyzr, media, plans, rules, scheduler, telegram, twilio_wa, webapi, whatsapp
+from . import nudges  # noqa: F401 - registers the due-date nudge job with the scheduler
 from .agents import intake, itc_guard, ledger, orchestrator, returns
+from . import digest  # noqa: F401,E402 - registers the weekly digest job with the scheduler
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 PAGES = {"/": "index.html", "/app": "app.html", "/firm": "firm.html", "/chat": "app.html", "/dashboard": "firm.html",
@@ -100,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, code, body, ctype="application/json", extra=None):
         data = body if isinstance(body, bytes) else body.encode("utf-8")
         self.send_response(code)
-        self.send_header("Content-Type", ctype + "; charset=utf-8")
+        self.send_header("Content-Type", ctype if ctype.startswith("audio/") else ctype + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         for k, v in (extra or {}).items():
@@ -313,6 +315,8 @@ def serve(port=8000, host="127.0.0.1"):
     print("  Voice notes heard by:  " + (", then ".join(media.voice_readers()) or
                                          "nobody (double-click setup_voice.bat to install free offline Whisper)"))
     media.warm_up()
+    lyzr.warm_up()  # open the connection to Lyzr now, not on the first message
+    scheduler.start()  # Billbo's clock: due-date nudges, the weekly digest (jobs register in their modules)
     w = whatsapp.status()
     print("  WhatsApp:              " + (f"on, webhook at /webhook/whatsapp, {w['numbers']} linked number(s)"
                                          if w["enabled"] else "off (missing " + ", ".join(w["missing"]) + ")"))

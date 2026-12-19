@@ -5,6 +5,8 @@ __pycache__/
 live_check.log
 docs/samples/voice_test.wav
 voice_setup.log
+voice_replies.log
+docs/samples/voice_reply_test_*
 tunnel.log
 ngrok.log
 ngrok.exe

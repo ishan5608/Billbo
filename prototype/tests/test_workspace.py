@@ -66,6 +66,7 @@ class WorkspaceTests(unittest.TestCase):
         db.run("DELETE FROM counters")
 
     def tearDown(self):
+        __import__("billbo.agents.advisor").agents.advisor.wait_early()  # no early answer outlives its test
         telegram._transport, dialog360._transport = telegram._http, dialog360._http
         lyzr.ENV_FILE = self._env_file
         for k, v in self._env.items():

@@ -193,29 +193,46 @@ const Billbom = (() => {
     }
     body.innerHTML = `<div class="chat bb-chatbox"><div class="msgs" aria-live="polite"></div><div class="status"></div>
       <div class="chips" aria-label="Quick questions">${[["Review my month", "review"], ["What should I do first?", "What should I do first this month?"],
-        ["Is my credit safe?", "Is my credit safe, and what should I do about anything held back?"], ["Cash for GST", "How much cash should I keep aside for GST this month?"]]
+        ["Is my credit safe?", "Is my credit safe, and what should I do about anything held back?"], ["Cash for GST", "How much cash should I keep aside for GST this month?"],
+        ["This week's digest", "Send me this week's digest"]]
         .map(([l, t]) => `<button type="button" class="chip" data-t="${esc(t)}">${esc(l)}</button>`).join("")}</div>
+      <label class="small muted bb-digest" style="display:flex;gap:6px;align-items:center;padding:0 12px 6px"><input type="checkbox" ${info.digest ? "checked" : ""}> Weekly digest from Billbom, Mondays at 9:00</label>
       <form class="bar"><input type="text" maxlength="1500" autocomplete="off" aria-label="Message to Billbom" placeholder="Ask Billbom anything about your GST"><button type="submit">Send</button></form></div>`;
     last = 0;
     const box = $(".msgs", body);
     box.innerHTML = `<div class="msg billbo"><span class="by">Billbom</span>Hi ${esc(info.name || "")}, I am Billbom, your AI Accountant. ${esc(info.line)} Ask me anything, or tap a question below. I advise from your bills; your accountant still checks and files.</div>`;
     $$(".chip", body).forEach(c => c.onclick = () => ask(c.dataset.t));
+    $(".bb-digest input", body).onchange = async e => {  // a quiet switch: the setting changes, no chat message
+      try { info.digest = (await api("/digest", { on: e.target.checked })).digest; toast(info.digest ? "Billbom will send your digest every Monday." : "Weekly digest off."); }
+      catch (err) { e.target.checked = !e.target.checked; toast(err.message, true); }
+    };
+    box.addEventListener("click", e => { const b = e.target.closest(".qr button"); if (b) ask(strip(b.dataset.reply)); });  // a tap = typing it here
     $("form", body).onsubmit = e => { e.preventDefault(); const i = $("input", e.target), t = strip(i.value.trim()); if (!t) return; i.value = ""; ask(t); };
     pull();
   }
   function bubble(m) {
     const mine = m.sender === "owner";
     const by = mine ? "You" : m.sender === "accountant" ? (m.agent || "Accountant") : /^Billbom/.test(m.agent || "") ? m.agent : `Billbo, ${m.agent || ""}`;
-    return `<div class="msg ${mine ? "owner" : "billbo"}${last ? " new" : ""}"><span class="by">${esc(by)}</span>${esc(mine ? (strip(m.text) || "Hi Billbom") : m.text)}<time>${ftime(m.ts)}</time></div>`;
+    return `<div class="msg ${mine ? "owner" : "billbo"}${last ? " new" : ""}"><span class="by">${esc(by)}</span>${esc(mine ? (strip(m.text) || "Hi Billbom") : m.text)}<time>${ftime(m.ts)}</time></div>${quickReplies(m)}`;
   }
   async function pull() {
     if (busy || !open || !info.ultra) return; busy = true;
     try {
       const d = await api(`/billbom?thread=1&after=${last}`), box = $(".bb-chatbox .msgs", win);
       if (!box) return;
-      let html = "";
-      for (const m of d.messages) { html += bubble(m); last = Math.max(last, m.id); }
-      if (html) { const ty = $(".typing", box); if (ty) ty.remove(); box.insertAdjacentHTML("beforeend", html); box.scrollTop = box.scrollHeight; }
+      for (const m of d.messages) {  // the "thinking" dots stay last: your messages go above them, a reply replaces them
+        last = Math.max(last, m.id);
+        const mine = m.sender === "owner", echo = mine && $(".msg.pending", box), ty = $(".typing", box);
+        if (echo) echo.outerHTML = bubble(m).replace(" new", "");  // the server's copy of a message already shown
+        else if (ty && mine) ty.insertAdjacentHTML("beforebegin", bubble(m));
+        else { if (ty) ty.remove(); box.insertAdjacentHTML("beforeend", bubble(m)); }
+      }
+      markTicks(box, ".msg.owner", ".msg.billbo");
+      if (d.messages.length) { keepLatestReplies(box); box.scrollTop = box.scrollHeight; }
+      const st = $(".bb-chatbox .status", win);
+      if (working && st && d.working) st.textContent = d.working;  // live: what Billbom is doing right now
+      const dg = $(".bb-digest input", win);  // "/Billbom stop digest" typed anywhere moves the switch too
+      if (dg && "digest" in d) dg.checked = info.digest = d.digest;
       if (d.mood !== info.mood || d.line !== info.line) { Object.assign(info, d, { messages: [] }); render(); }
     } catch (e) { const st = $(".bb-chatbox .status", win); if (st) st.textContent = e.message; }
     finally { busy = false; }
@@ -225,12 +242,24 @@ const Billbom = (() => {
     if (!box) return;
     st.textContent = "Billbom is working it out from your figures…";
     working++; render();
-    const t = setInterval(pull, 900);
-    setTimeout(() => { if (working && !$(".typing", box)) { box.insertAdjacentHTML("beforeend", '<div class="msg billbo typing" aria-label="Billbom is thinking"><i></i><i></i><i></i></div>'); box.scrollTop = box.scrollHeight; } }, 300);
-    let replies = [];
+    const t = setInterval(pull, 450);
+    // your question shows at once, with the thinking dots under it
+    const ty0 = $(".typing", box), mine = bubble({ sender: "owner", text, ts: Date.now() / 1000 }).replace('class="msg owner', 'class="msg owner pending new');
+    if (ty0) ty0.insertAdjacentHTML("beforebegin", mine); else box.insertAdjacentHTML("beforeend", mine);
+    const sent = ty0 ? ty0.previousElementSibling : box.lastElementChild; markTicks(box, ".msg.owner", ".msg.billbo");
+    keepLatestReplies(box);
+    if (!$(".typing", box)) box.insertAdjacentHTML("beforeend", '<div class="msg billbo typing" aria-label="Billbom is thinking"><i></i><i></i><i></i></div>');
+    box.scrollTop = box.scrollHeight;
+    let replies = [], failed = false;
     try { replies = (await api("/billbom", { text })).replies || []; st.textContent = ""; }
-    catch (e) { st.textContent = e.message; }
-    finally { clearInterval(t); working = Math.max(0, working - 1); await pull(); const ty = $(".typing", box); if (ty) ty.remove(); }
+    catch (e) { st.textContent = e.message; failed = true; }
+    finally {
+      clearInterval(t); working = Math.max(0, working - 1);
+      while (busy) await new Promise(r => setTimeout(r, 30)); await pull();
+      const ty = $(".typing", box); if (ty) ty.remove();
+      if (sent.matches(".pending")) failed ? markFailed(sent, () => { $("input", $(".bb-chatbox", win)).focus(); ask(text); }) : sent.classList.remove("pending");
+      markTicks(box, ".msg.owner", ".msg.billbo");
+    }
     const passed = replies.some(r => /passed your question|cannot be reached|needs Billbo's AI/i.test(r.text));
     const own = replies.map(r => r.mascot).filter(Boolean).pop();  // Billbom chose its own mood and gesture
     if (own) { flashMood(own.mood, 6000); setTimeout(() => oct.gesture(own.gesture), 250); }
