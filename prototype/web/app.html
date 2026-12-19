@@ -82,6 +82,7 @@ const PAGES = {
     let dir = "purchase", term = "";
     work.innerHTML = `<div class="head"><div><h1>Bills</h1><p>Every bill Billbo read from your photos, voice notes and messages, and every bill you typed in.</p></div>
       <div class="actions"><button id="add">Add a bill</button><a class="btn quiet" id="exp" href="/api/v2/export/purchases.csv">Download as CSV</a></div></div>
+      ${tallyPanel()}
       <div class="tabs" role="tablist"><button data-d="purchase" aria-selected="true">Purchases</button><button data-d="sale" aria-selected="false">Sales</button>
       <input class="search" type="search" placeholder="Search party or invoice" aria-label="Search bills" style="margin:0 0 6px auto"></div>
       <div class="sheet" style="padding:6px 8px"><div class="scroll"><table><thead><tr><th>Date</th><th>Party</th><th>Invoice</th><th class="r">Taxable</th><th class="r">GST</th><th class="r">Total</th><th>Status</th><th>From</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></div>`;
@@ -97,6 +98,7 @@ const PAGES = {
     $$(".tabs [data-d]").forEach(t => t.onclick = () => { dir = t.dataset.d; $$(".tabs [data-d]").forEach(x => x.setAttribute("aria-selected", x === t)); $("#exp").href = `/api/v2/export/${dir === "purchase" ? "purchases" : "sales"}.csv`; draw(); });
     $(".search").oninput = e => { term = e.target.value.trim().toLowerCase(); draw(); };
     $("#add").onclick = () => billForm(null, dir);
+    mountTally(work);
     draw();
   },
 
@@ -119,11 +121,16 @@ const PAGES = {
       <div><span class="small muted">Held back</span><span class="fig" style="color:${c.at_risk ? "var(--red)" : "inherit"}">${inr(c.at_risk)}</span></div></div>
       <div class="sheet"><h2>Why credit is held back</h2>${c.issues.length ? `<table><thead><tr><th>Supplier</th><th>Invoice</th><th>Reason</th><th class="r">At risk</th></tr></thead><tbody>
         ${c.issues.map(i => `<tr><td>${esc(i.supplier)}</td><td>${esc(i.invoice)}</td><td>${esc(i.reason)}</td><td class="r">${inr(i.at_risk)}</td></tr>`).join("")}</tbody></table>
-        <p class="small muted" style="margin-top:10px">${d.plus ? "Ask Billbo in the chat to draft a reminder: type 'credit'. You forward it yourself." : "Billbo Plus drafts reminders to these suppliers. Switch plans under Business and phone."}</p>` : '<p class="muted">Every purchase bill is reported correctly. Nothing is held back.</p>'}</div>
+        <p class="small muted" style="margin-top:10px">${d.plus ? "Press Chase to send the supplier a polite reminder. Billbo shows you the message first and sends it only when you press Send." : "Billbo Plus drafts reminders to these suppliers. Switch plans under Business and phone."}</p>` : '<p class="muted">Every purchase bill is reported correctly. Nothing is held back.</p>'}</div>
+      ${d.plus && d.chase.length ? `<div class="sheet"><h2>Suppliers to chase</h2><table><thead><tr><th>Supplier</th><th>Invoices</th><th>Last reminder</th><th class="r">At risk</th><th></th></tr></thead><tbody>
+        ${d.chase.map(s => `<tr><td>${esc(s.supplier)}<div class="small muted">${s.phone ? esc(s.phone) : "No WhatsApp number yet"}</div></td><td>${esc(s.invoices.join(", "))}</td>
+          <td>${s.last_sent ? `<span class="mark ok">Sent ${ago(s.last_sent)}</span>` : '<span class="small muted">Not yet</span>'}</td><td class="r">${inr(s.at_risk)}</td>
+          <td class="r"><button data-chase="${esc(s.gstin)}">Chase</button></td></tr>`).join("")}</tbody></table></div>` : ""}
       <div class="cols" style="margin-top:16px"><div class="sheet"><h2>Supplier scorecard</h2><table><thead><tr><th>Supplier</th><th class="r">Reported correctly</th></tr></thead><tbody>
         ${d.scorecard.map(s => `<tr><td>${esc(s.supplier)}</td><td class="r">${s.reported_ok} of ${s.invoices} <span class="mark ${s.score === 100 ? "ok" : s.score >= 50 ? "warn" : "bad"}">${s.score}%</span></td></tr>`).join("") || '<tr><td colspan="2" class="empty">No purchases yet.</td></tr>'}</tbody></table></div>
       <div class="sheet"><h2>What suppliers reported</h2><table><thead><tr><th>GSTIN</th><th>Invoice</th><th class="r">GST</th></tr></thead><tbody>
         ${d.reported.map(r => `<tr><td class="small">${esc(r.gstin)}</td><td>${esc(r.invoice)}</td><td class="r">${inr(r.gst)}</td></tr>`).join("")}</tbody></table></div></div>`;
+    $$("[data-chase]").forEach(b => b.onclick = () => chaseDialog(b.dataset.chase));
   },
 
   async returns() {
@@ -148,6 +155,9 @@ const PAGES = {
     work.innerHTML = `<div class="head"><div><h1>Business and phone</h1><p>Your details, your accountant, your plan, and the phone you chat from.</p></div></div>
       <div class="sheet"><h2>Connect your phone</h2><p class="small muted">Tap connect, then open the link on your phone. Billbo links it by itself; there is nothing to type.</p>
         <div class="connect">${linkCard("telegram", "Telegram", ch.telegram.on)}${linkCard("whatsapp", "WhatsApp", ch.whatsapp.on)}</div></div>
+      <div class="sheet"><h2>Due-date reminders</h2>
+        <label class="check"><input type="checkbox" id="remindOn" ${o.reminders === 0 ? "" : "checked"}><span>Remind me 3 days before GSTR-1 and GSTR-3B are due, and again the day before, with the draft tax to pay.<span class="hint" style="display:block">Sent to this chat and your linked phones, between 9 am and 8 pm India time. You can also type 'stop reminders' or 'start reminders' in the chat.</span></span></label>
+        <div class="actions" style="margin-top:12px"><button class="quiet" id="remindNow">Send me the next reminder now</button></div></div>
       <div class="sheet"><h2>Business details</h2><form id="biz" class="form">
         <label class="f">Your name<input name="name" value="${esc(o.name)}" required></label>
         <label class="f">Business name<input name="business" value="${esc(o.business)}" required></label>
@@ -157,6 +167,8 @@ const PAGES = {
         <label class="f">Email<input name="email" type="email" value="${esc(o.email || "")}"></label>
         <label class="f">Accountant<select name="accountant_id"><option value="">No accountant</option>${firms.map(f => `<option value="${f.id}" ${f.id === o.accountant_id ? "selected" : ""}>${esc(f.name)}${f.city ? ", " + esc(f.city) : ""}</option>`).join("")}</select></label>
         <label class="f">Language for replies<select name="lang">${[["en", "English"], ["hi", "Hindi"], ["kn", "Kannada"]].map(([k, l]) => `<option value="${k}" ${k === o.lang ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label class="f">Voice replies<select name="voice_replies">${[["auto", "When I send a voice note"], ["on", "Always"], ["off", "Never"]].map(([k, l]) => `<option value="${k}" ${k === (o.voice_replies || "auto") ? "selected" : ""}>${l}</option>`).join("")}</select>
+          <span class="hint">${d.voice ? "Billbo also answers with a short voice message, in your reply language. Or type 'voice on' / 'voice off' in any chat." : "No voice is set up on this Billbo yet, so replies stay in text."}</span></label>
         <label class="f">Plan<select name="plan">${PLAN_OPTIONS.map(([k, l]) => `<option value="${k}" ${k === o.plan ? "selected" : ""}>${l}</option>`).join("")}</select>
           <span class="hint">Plus (${inr(d.prices.plus)} a month) adds ${esc(d.plus_features.join(", "))}. Ultra (${inr(d.prices.ultra)} a month) adds Billbom, the AI Accountant. Demo: no payment.</span></label>
         <p class="err full" aria-live="polite"></p><div class="full"><button type="submit">Save details</button></div></form></div>`;
@@ -164,6 +176,15 @@ const PAGES = {
       e.preventDefault();
       try { await api("/profile", Object.fromEntries(new FormData(e.target).entries())); $(".err", e.target).textContent = ""; toast("Details saved."); refreshUser(); Billbom.refresh(); }
       catch (err) { $(".err", e.target).textContent = err.message; }
+    };
+    $("#remindOn").onchange = async e => {
+      const on = e.target.checked;
+      try { await api("/profile", { reminders: on }); toast(on ? "Due-date reminders are on." : "Due-date reminders are off."); }
+      catch (err) { e.target.checked = !on; toast(err.message, true); }
+    };
+    $("#remindNow").onclick = async () => {
+      try { await api("/reminders/now", {}); toast("Sent. Open your chat with Billbo to see it."); }
+      catch (err) { toast(err.message, true); }
     };
     $$("[data-link]").forEach(b => b.onclick = async () => {
       const key = b.dataset.link, out = $(`#ch-${key} .out`);
@@ -183,11 +204,46 @@ const PAGES = {
   },
 };
 
+// Chase a supplier: Billbo drafts the reminder, the owner reads (and may edit) it, and only Send sends it.
+async function chaseDialog(gstin) {
+  let r;
+  try { r = await api("/chase", { gstin }); } catch (e) { toast(e.message, true); return; }
+  const d = r.draft, p = d.payload, digits = v => (v || "").replace(/\D/g, "");
+  const waLink = (phone, text) => `https://wa.me/${digits(phone).length === 10 ? "91" + digits(phone) : digits(phone)}?text=${encodeURIComponent(text)}`;
+  const dlg = dialogForm({
+    title: `Remind ${p.supplier}`, save: r.whatsapp ? `Send to ${p.supplier}` : "Copy the text",
+    fields: [
+      { name: "text", label: "Message", type: "textarea", full: true, value: p.text },
+      { name: "phone", label: "Their WhatsApp number", value: r.phone, placeholder: "98450 12345", hint: r.phone ? "From their details" : "Billbo saves it to their details" },
+    ],
+    extra: `<p class="small muted">${p.invoices.length} invoice(s), ${inr(p.at_risk)} of credit at risk.${r.last_sent ? ` You last reminded them ${ago(r.last_sent)}.` : ""}
+      ${r.whatsapp ? " It goes from Billbo's WhatsApp number, marked as from your business. Nothing is sent until you press Send." : " WhatsApp is not set up on this Billbo, so Billbo cannot send it. Copy the text, or open WhatsApp on your phone with it typed in."}</p>
+      <p class="small"><a class="wa" target="_blank" rel="noopener">Open in my own WhatsApp</a></p>`,
+    onSave: async data => {
+      if (!r.whatsapp) {
+        try { await navigator.clipboard.writeText(data.text); } catch (e) { throw new Error("Could not copy. Select the text and copy it."); }
+        toast("Copied. Paste it in WhatsApp to the supplier."); return;
+      }
+      if (!digits(data.phone)) throw new Error("Add their WhatsApp number first.");
+      const s = await api(`/chase/${d.id}/send`, data);
+      const why = { already_sent: "This reminder was already sent. Billbo does not send it twice.", resolved: `Good news: ${p.supplier} has reported these invoices now. No need to send it.`,
+        no_whatsapp: "WhatsApp is not set up on this Billbo. Nothing was sent. Use \"Open in my own WhatsApp\".", failed: "WhatsApp did not accept the message. Nothing was sent. Use \"Open in my own WhatsApp\".",
+        no_phone: "Add their WhatsApp number first.", missing: "That reminder is not there any more. Press Chase again." }[s.status];
+      if (s.status !== "sent" && s.status !== "resolved") throw new Error(why || "Not sent.");
+      toast(s.status === "sent" ? `Sent to ${p.supplier}.` : why); PAGES.credit();
+    },
+  });
+  const text = dlg.querySelector("textarea"), phone = dlg.querySelector("input[name=phone]"), link = dlg.querySelector("a.wa");
+  text.rows = 8;
+  const relink = () => { link.href = waLink(phone.value, text.value); };
+  text.oninput = phone.oninput = relink; relink();
+}
+
 function docDetail(x) {
   const p = x.payload || {};
   if (x.kind === "eway") return `${p.buyer || ""}, ${inr(p.value)}${p.vehicle ? ", vehicle " + p.vehicle : ""}${p.simulated_number ? ", " + p.simulated_number : ""}`;
   if (x.kind === "notice_pack") return `${p.form || "Notice"}${p.title ? ": " + p.title : ""}${p.reply_by ? ", reply by " + p.reply_by : ""}`;
-  if (x.kind === "supplier_reminder") return `To ${p.supplier || "supplier"}`;
+  if (x.kind === "supplier_reminder") return `To ${p.supplier || "supplier"}${p.invoices ? ": " + p.invoices.join(", ") : ""}`;
   if (x.kind === "question") return p.question || "";
   return p.text ? String(p.text).slice(0, 80) : "";
 }

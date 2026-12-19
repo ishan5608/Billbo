@@ -10,8 +10,9 @@ import io
 import json
 import re
 
-from . import db, dialog360, lyzr, mascot, media, plans, rules, telegram, whatsapp, workspace
-from .agents import advisor, itc_guard, ledger, orchestrator, returns
+from . import db, dialog360, lyzr, mascot, media, nudges, plans, review, rules, tally, telegram, voice, whatsapp, workspace
+from .agents import advisor, chase, itc_guard, ledger, orchestrator, returns
+from . import digest  # the weekly digest switch (Billbom window)
 from .workspace import Denied, Invalid
 
 COOKIE = "billbo_session"
@@ -56,12 +57,12 @@ def overview(o):
             "counts": {k: int(v or 0) for k, v in counts.items()}, "deadlines": rules.deadlines(),
             "open_items": open_items, "links": workspace.links_of(o["id"]), "channels": channels(),
             "plus": plans.is_plus(o), "ultra": plans.is_ultra(o), "plus_features": plans.PLUS_FEATURES,
-            "ultra_features": plans.ULTRA_FEATURES, "prices": {"plus": rules.value("PRICE-PLUS"), "ultra": rules.value("PRICE-ULTRA")},
+            "ultra_features": plans.ULTRA_FEATURES, "voice": voice.enabled(), "prices": {"plus": rules.value("PRICE-PLUS"), "ultra": rules.value("PRICE-ULTRA")},
             "activity": db.rows("SELECT * FROM audit WHERE owner_id=? ORDER BY id DESC LIMIT 8", (o["id"],))}
 
 
 def firm_overview(acc):
-    clients = []
+    clients, deadlines = [], rules.deadlines()
     for o in db.rows("SELECT * FROM owners WHERE accountant_id=? ORDER BY business", (acc["id"],)):
         s, rec = returns.summary(o["id"]), itc_guard.reconcile(o["id"])
         n = db.one("SELECT COUNT(*) n FROM bills WHERE owner_id=? AND status<>'void'", (o["id"],))["n"]
@@ -74,12 +75,16 @@ def firm_overview(acc):
                         "gstin": o["gstin"], "plan": o["plan"], "bills": n, "review": s["bills_waiting_review"],
                         "at_risk": rec["at_risk"], "payable": s["net_payable"], "open_items": open_items,
                         "notices": notices, "ready": s["ready_for_accountant"] and n > 0,
-                        "last_message": last["ts"] if last else None, "links": workspace.links_of(o["id"])})
+                        "last_message": last["ts"] if last else None, "links": workspace.links_of(o["id"]),
+                        **review.client_counts(o["id"])})
+        c = clients[-1]
+        c["attention"], c["why"] = review.attention(c, review.next_deadline(o["id"], deadlines))
+    clients = review.rank(clients)  # "needs attention first"; the page can re-sort by name
     totals = {"clients": len(clients), "review": sum(c["review"] for c in clients),
               "at_risk": sum(c["at_risk"] for c in clients), "notices": sum(c["notices"] for c in clients),
               "ready": sum(1 for c in clients if c["ready"])}
     return {"firm": acc, "period": db.meta("period", ""), "clients": clients, "totals": totals,
-            "billing": plans.billing(acc["id"]), "deadlines": rules.deadlines()}
+            "billing": plans.billing(acc["id"]), "deadlines": deadlines}
 
 
 def _drafts(oid):
@@ -158,6 +163,14 @@ def _route(method, path, q, body, token):
             return 200, workspace.update_owner(sess["id"], body, by="Owner"), {}
         return 200, workspace.update_accountant(sess["id"], body), {}
 
+    m = re.fullmatch(r"/voice/(\d+)", p)
+    if m and method == "GET":  # a spoken reply for the web chat's player (owner, or their accountant)
+        got = voice.clip(m.group(1))
+        if not got:
+            return 404, {"error": "Not found."}, {}
+        workspace.owner_in_reach(sess, got[2])
+        return 200, (got[0], got[1]), {}
+
     # ----- accountant only -----
     if sess["role"] == "accountant":
         acc = sess["user"]
@@ -165,10 +178,16 @@ def _route(method, path, q, body, token):
             return 200, firm_overview(acc), {}
         if p == "/clients" and method == "POST":
             return 200, workspace.create_owner(body, accountant_id=acc["id"], by="Accountant"), {}
+        if p == "/review/bulk" and method == "POST":
+            return 200, review.bulk(sess, body.get("ids"), body.get("action"), body.get("reason")), {}
+        if p == "/review/undo" and method == "POST":
+            return 200, review.undo(sess, body.get("undo")), {}
         m = re.fullmatch(r"/review/(\d+)", p)
         if m and method == "POST":
             b = db.one("SELECT * FROM bills WHERE id=?", (int(m.group(1)),))
             workspace.owner_in_reach(sess, b["owner_id"] if b else 0)
+            if b["status"] != "needs_review":  # e.g. a removed bill must not come back by being "accepted"
+                raise Invalid("This bill is not waiting for review any more.")
             gst = body.get("gst")
             return 200, ledger.approve(b["id"], float(gst) if gst not in (None, "") else None), {}
         if p == "/note" and method == "POST":
@@ -204,7 +223,7 @@ def _route(method, path, q, body, token):
     if p == "/credit" and method == "GET":
         return 200, {"credit": itc_guard.reconcile(o["id"]), "scorecard": itc_guard.scorecard(o["id"]),
                      "reported": db.rows("SELECT * FROM gstr2b WHERE owner_id=? ORDER BY id", (o["id"],)),
-                     "plus": plans.is_plus(o)}, {}
+                     "plus": plans.is_plus(o), "chase": chase.suppliers(o["id"])}, {}
     if p == "/returns" and method == "GET":
         return 200, {"summary": returns.summary(o["id"]), "explain": returns.explain(o["id"]),
                      "deadlines": rules.deadlines(), "filings": db.rows(
@@ -223,6 +242,17 @@ def _route(method, path, q, body, token):
     if m and method == "GET":
         fname = f"billbo_{m.group(1)}_{re.sub(r'[^A-Za-z0-9]+', '_', o['business'])}.csv"
         return 200, (export(o, m.group(1)), "text/csv"), {"Content-Disposition": f'attachment; filename="{fname}"'}
+    m = re.fullmatch(r"/export/tally(_masters)?\.xml", p)
+    if m and method == "GET":  # vouchers (or, with _masters, the ledgers they use) for Tally's Import menu
+        period = (q.get("period") or "").strip() or tally.default_period()
+        build = tally.masters if m.group(1) else tally.vouchers
+        xml_text, summary = build(o, period, include_review=q.get("review") in ("1", "include", "yes"))
+        fname = f"billbo_tally{m.group(1) or ''}_{period}_{re.sub(r'[^A-Za-z0-9]+', '_', o['business'])}.xml"
+        left = summary["left_out"]
+        return 200, (xml_text, "application/xml"), {
+            "Content-Disposition": f'attachment; filename="{fname}"',
+            # what stayed out, for anyone scripting against this (the file itself has no room for notes)
+            "X-Billbo-Left-Out": f"void={left['void']}; needs_review={left['needs_review']}; no_date={left['no_date']}"}
 
     # ----- the owner's own chat with Billbo, and their phones -----
     if sess["role"] == "owner":
@@ -230,7 +260,8 @@ def _route(method, path, q, body, token):
             text = str(body.get("text", "")).strip()[:4000]
             if not text:
                 raise Invalid("Type a message first.")
-            return 200, {"replies": orchestrator.handle(o["id"], "text", text)}, {}
+            replies = orchestrator.handle(o["id"], "text", text)
+            return 200, {"replies": replies, "voice": voice.for_web(o["id"], replies, False)}, {}
         if p == "/billbom" and method == "GET":  # the floating mascot: its mood, and its chat window's thread
             after = int(q.get("after", 0) or 0)
             now = mascot.state(o)
@@ -239,7 +270,9 @@ def _route(method, path, q, body, token):
                              features=plans.ULTRA_FEATURES, ai=lyzr.enabled() and lyzr.has_agent("master"), name=o["name"],
                              messages=db.rows("SELECT * FROM messages WHERE owner_id=? AND kind='billbom' AND id>? "
                                               "ORDER BY id", (o["id"], after)) if q.get("thread") else [],
-                             working=lyzr.activity(o["id"])), {}
+                             working=lyzr.activity(o["id"]), digest=digest.is_on(o)), {}
+        if p == "/digest" and method == "POST":  # the weekly digest switch in Billbom's window
+            return 200, {"digest": digest.set_on(o["id"], bool(body.get("on"))) and digest.is_on(o)}, {}
         if p == "/billbom" and method == "POST":  # the chat window: the same as typing /Billbom in any chat
             text = str(body.get("text", "")).strip()[:2000]
             return 200, {"replies": orchestrator.handle(o["id"], "text", "/Billbom " + text)}, {}
@@ -265,7 +298,8 @@ def _route(method, path, q, body, token):
                 return 200, {"replies": orchestrator.handle_photo(o["id"], data, str(body.get("mime", "")),
                                                                  str(body.get("caption", "")))}, {}
             if body.get("kind") == "audio":
-                return 200, {"replies": orchestrator.handle_voice_note(o["id"], data, str(body.get("mime", "")))}, {}
+                replies = orchestrator.handle_voice_note(o["id"], data, str(body.get("mime", "")))
+                return 200, {"replies": replies, "voice": voice.for_web(o["id"], replies, True)}, {}
             raise Invalid("Send a photo, a PDF or a voice note.")
         if p == "/link" and method == "POST":
             ch = body.get("channel")
@@ -283,9 +317,38 @@ def _route(method, path, q, body, token):
                        f"Send LINK {code} to Billbo's WhatsApp number.")
             return 200, {"code": code, "url": url, "how": how, "minutes": workspace.CODE_MINUTES,
                          "on": c[ch]["on"]}, {}
+        if p == "/chase" and method == "POST":  # draft (or reopen) the reminder to one supplier
+            if not plans.is_plus(o):
+                raise Denied("Supplier reminders are part of Billbo Plus. Switch plans under Business and phone.")
+            d = chase.draft(o, str(body.get("gstin", "")).strip().upper())
+            if not d:
+                raise Invalid("Nothing to chase: every bill from this supplier is reported correctly.")
+            party = db.one("SELECT phone FROM parties WHERE owner_id=? AND gstin=? AND phone<>'' LIMIT 1",
+                           (o["id"], d["payload"]["gstin"]))
+            return 200, {"draft": d, "phone": (party or {}).get("phone") or "", "whatsapp": chase.whatsapp_on(),
+                         "last_sent": chase.last_sent(o["id"], d["payload"]["gstin"])}, {}
+        m = re.fullmatch(r"/chase/(\d+)/send", p)
+        if m and method == "POST":  # the owner pressed Send: the only way a reminder leaves Billbo
+            if not plans.is_plus(o):
+                raise Denied("Supplier reminders are part of Billbo Plus.")
+            if not chase.get(o["id"], m.group(1)):
+                raise Invalid("That reminder is not there any more. Press Chase again.")
+            phone = None
+            if str(body.get("phone", "")).strip():
+                phone = chase.clean_phone(str(body["phone"]))
+                if not phone:
+                    raise Invalid("That does not look like a mobile number. Use 10 digits, e.g. 98450 12345.")
+            if "text" in body:
+                chase.edit(o["id"], m.group(1), str(body["text"]))
+            return 200, chase.send(o, m.group(1), phone=phone), {}
         if p == "/unlink" and method == "POST":
             workspace.unlink(o["id"], body.get("channel"))
             return 200, {"ok": True}, {}
         if p == "/links" and method == "GET":
             return 200, workspace.links_of(o["id"]), {}
+        if p == "/reminders/now" and method == "POST":  # demo: the owner's own next due-date reminder, at any hour
+            r = nudges.send_next(o["id"], db.now())
+            if not r:
+                raise Invalid("Nothing to send: every return is filed, or a reminder went out in the last minute.")
+            return 200, {"replies": [r]}, {}
     return 404, {"error": "Not found."}, {}

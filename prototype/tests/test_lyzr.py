@@ -69,6 +69,7 @@ class LyzrWorkflowTests(unittest.TestCase):
         orch._WRITTEN.clear()
 
     def tearDown(self):
+        __import__("billbo.agents.advisor").agents.advisor.wait_early()  # no early answer outlives its test
         lyzr.ENV_FILE = self._env_file
         lyzr._transport, lyzr.time.sleep = lyzr._http_post, self._sleep
         for k, v in self._env.items():
@@ -180,7 +181,7 @@ class LyzrWorkflowTests(unittest.TestCase):
         self.fake.handlers["reminder"] = lambda m: "Please fix MP-2231 (₹6,120) and pay ₹500 fine"
         orch.handle(RAMESH, "bill", sample_id="b2")
         out = texts(orch.handle(RAMESH, "text", "yes"))
-        self.assertIn("Our records show invoice(s) MP-2231", out)  # template, because ₹500 was invented
+        self.assertIn("not showing correctly in our GSTR-2B", out)  # template, because ₹500 was invented
         self.fake.handlers["reminder"] = lambda m: "Namaskara Mahadev Plastics, please report MP-2231 (₹6,120)."
         issues = itc_guard.supplier_issues(RAMESH, "29PQRSX5678K1Z2")
         self.assertIn("Namaskara Mahadev", itc_guard.reminder_ai(orch.owner_row(RAMESH), issues))

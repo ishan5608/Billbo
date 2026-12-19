@@ -93,10 +93,16 @@ class FakeMeta:
     def __init__(self):
         self.media = {"img1": (JPEG, "image/jpeg"), "aud1": (OGG, "audio/ogg; codecs=opus"),
                       "pdf1": (PDF, "application/pdf")}
-        self.sent = []
+        self.sent, self.buttons = [], []
 
     def __call__(self, method, url, headers, body=None):
         assert headers["Authorization"] == "Bearer test-token"
+        if method == "POST" and url.endswith("/PNID/messages") and body["type"] == "interactive":
+            it = body["interactive"]  # reply buttons: the text is kept with the others, the buttons beside it
+            assert it["type"] == "button" and len(it["action"]["buttons"]) <= 3 and len(it["body"]["text"]) <= 1024
+            self.sent.append((body["to"], it["body"]["text"]))
+            self.buttons.append([(b["reply"]["title"], b["reply"]["id"]) for b in it["action"]["buttons"]])
+            return {"messages": [{"id": "wamid.out"}]}
         if method == "POST" and url.endswith("/PNID/messages"):
             self.sent.append((body["to"], body["text"]["body"]))
             return {"messages": [{"id": "wamid.out"}]}
@@ -204,6 +210,7 @@ class ChannelTests(unittest.TestCase):
         db.run("DELETE FROM counters")
 
     def tearDown(self):
+        __import__("billbo.agents.advisor").agents.advisor.wait_early()  # no early answer outlives its test
         lyzr.ENV_FILE = self._env_file
         lyzr._transport, media._transport, whatsapp._transport = lyzr._http_post, media._http_json, whatsapp._http
         twilio_wa._transport = twilio_wa._http
@@ -500,6 +507,50 @@ class ChannelTests(unittest.TestCase):
         self.assertEqual(self.twilio.cdn_auth, [None, None])  # the Twilio password never goes to the CDN
         self.assertEqual(self.lyzr.calls[1][0], "intake")
         self.assertIn("Owner's note with the photo: Kaveri bill", self.lyzr.calls[1][1])
+
+    # ---------- tap-to-answer buttons ----------
+
+    def test_meta_question_has_reply_buttons_and_a_tap_answers_it(self):
+        self.lyzr.handlers["intake"] = lambda m: dict(KAVERI, confidence=0.6, unclear=["cgst"])
+        whatsapp.process(wa("image", image={"id": "img1", "mime_type": "image/jpeg"}))
+        self.assertEqual(self.meta.buttons, [[("Yes, that's right", "reply:yes")]])
+        before = len(self.lyzr.calls)
+        whatsapp.process(wa("interactive", interactive={"type": "button_reply", "button_reply": {
+            "id": "reply:yes", "title": "Yes, that's right"}}))
+        self.assertIn("Saved. Kaveri Tools", self.meta.texts())
+        self.assertNotIn("router", [a for a, _ in self.lyzr.calls[before:]])  # the tap needed no AI
+        self.assertEqual(db.one("SELECT status FROM bills WHERE invoice='KT-20'")["status"], "posted")
+
+    def test_more_buttons_than_meta_allows_go_as_text(self):
+        whatsapp.process(wa("text", text={"body": "help"}))  # five menu buttons: Meta takes three
+        self.assertEqual(self.meta.buttons, [])
+        self.assertIn("'credit'", self.meta.texts())
+        self.assertNotIn("Reply:", self.meta.texts())  # the menu already names every word
+
+    def test_routes_without_buttons_get_the_words_to_type(self):
+        self.lyzr.handlers.update(intake=lambda m: dict(KAVERI, direction="", ask_back="Did you buy these goods "
+                                                        "from Kaveri Tools, or sell them?"), router=route("help"))
+        twilio_wa.process(tw("Kaveri bill", media=[("ME1", "image/jpeg")]))
+        self.assertIn("Reply: bought / sold", self.twilio.texts())
+        twilio_wa.process(tw("sold"))
+        self.assertIn("Saved. Kaveri Tools", self.twilio.texts())
+        self.assertEqual(whatsapp.options_line("Is that right? (yes / no)", orch.YES_NO), "")
+        self.assertEqual(whatsapp.options_line("Did you buy it?", orch.DIRECTION), "\n\nReply: bought / sold")
+        self.assertEqual(whatsapp.options_line("Hello", None), "")
+
+    def test_every_question_billbo_waits_on_carries_buttons_it_understands(self):
+        """Each button's reply is a word _resolve_pending already accepts, so a tap never needs the AI."""
+        for state, buttons in ((dict(type="buyer_state", value=30000), orch.BUYER_STATE),
+                               (dict(type="reminder", gstin="29KLMNO9876P1Z3", supplier="Kaveri Tools"), orch.YES_NO)):
+            for b in buttons:
+                db.set_pending(RAMESH, state)
+                self.assertIsNotNone(orch._resolve_pending(orch.owner_row(RAMESH), b["reply"]), b)
+                self.assertIsNone(db.get_pending(RAMESH))
+        for b in orch.DIRECTION:
+            self.assertTrue(orch.re.search(r"\b(bought|sold)\b", b["reply"]))
+        orch.handle(RAMESH, "text", "kal 30000 ka order ja raha hai")
+        row = db.one("SELECT buttons FROM messages WHERE owner_id=? ORDER BY id DESC LIMIT 1", (RAMESH,))
+        self.assertEqual(json.loads(row["buttons"]), orch.BUYER_STATE)  # stored for the web chat
 
     def test_twilio_unknown_number_retry_and_unsupported(self):
         twilio_wa.process(tw("due", sender=STRANGER))

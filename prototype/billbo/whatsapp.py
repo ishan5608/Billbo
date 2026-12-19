@@ -26,7 +26,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import db
+from . import db, voice
 from .lyzr import _setting
 
 GRAPH = "https://graph.facebook.com/"
@@ -107,7 +107,10 @@ def _first_time(msg_id):
 # ---------- Graph API calls ----------
 
 def _http(method, url, headers, body=None):
-    data = json.dumps(body).encode("utf-8") if body is not None else None
+    if isinstance(body, voice.Form):  # a media upload (voice replies)
+        data, headers = body.data, dict(headers, **{"Content-Type": body.content_type})
+    else:
+        data = json.dumps(body).encode("utf-8") if body is not None else None
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
         raw = r.read(MAX_MEDIA + 1)
@@ -143,6 +146,66 @@ def send_text(to, text):
     return ok
 
 
+MAX_BUTTONS, MAX_BUTTON_TITLE, MAX_BUTTON_BODY = 3, 20, 1024  # Meta's limits for reply buttons
+BUTTON_ID = "reply:"  # our reply buttons' ids carry the reply text after this prefix
+
+
+def options_line(text, buttons):
+    """For a route without buttons: the words to type, unless the message already names every one of them."""
+    replies = [b["reply"] for b in buttons or []]
+    if all(re.search(r"(?<!\w)" + re.escape(r) + r"(?!\w)", text, re.I) for r in replies):
+        return ""
+    return "\n\nReply: " + " / ".join(replies)
+
+
+def send_with_buttons(to, text, buttons):
+    """A reply with up to 3 tap-to-answer buttons (Meta's interactive message). More buttons, long titles or a
+    long text do not fit Meta's limits, so those go as plain text with the words to type."""
+    if not buttons:
+        return send_text(to, text)
+    if (len(buttons) > MAX_BUTTONS or len(text) > MAX_BUTTON_BODY
+            or any(len(b["label"]) > MAX_BUTTON_TITLE for b in buttons)):
+        return send_text(to, text + options_line(text, buttons))
+    c = config()
+    body = {"messaging_product": "whatsapp", "recipient_type": "individual", "to": to, "type": "interactive",
+            "interactive": {"type": "button", "body": {"text": text},
+                            "action": {"buttons": [{"type": "reply", "reply": {"id": BUTTON_ID + b["reply"],
+                                                                               "title": b["label"]}}
+                                                   for b in buttons]}}}
+    try:
+        _transport("POST", f"{GRAPH}{c['version']}/{c['phone_number_id']}/messages",
+                   dict(_auth(), **{"Content-Type": "application/json"}), body)
+        return True
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        db.audit(c["numbers"].get(to), AGENT, "reply with buttons could not be sent, sent as text",
+                 f"{type(e).__name__}: {e}"[:200])
+        return send_text(to, text + options_line(text, buttons))
+
+
+def send_audio(to, data, mime):
+    """A voice reply: upload the audio to Meta, then send it as an audio message. OGG/Opus shows as a
+    voice note; MP3 as an audio file. WhatsApp does not take WAV, so that is skipped (text only)."""
+    c = config()
+    ready = voice.prepare(data, mime, voice.WHATSAPP_AUDIO)
+    if not ready:
+        db.audit(c["numbers"].get(to), AGENT, "voice reply skipped", f"WhatsApp cannot play {mime}; install ffmpeg")
+        return False
+    data, mime = ready
+    base = f"{GRAPH}{c['version']}/{c['phone_number_id']}"
+    try:
+        up = _transport("POST", f"{base}/media", _auth(), voice.Form(
+            {"messaging_product": "whatsapp", "type": mime}, "file", "billbo." + voice.EXT.get(mime, "ogg"), mime, data))
+        if not isinstance(up, dict) or not up.get("id"):
+            raise ValueError("no media id")
+        _transport("POST", f"{base}/messages", dict(_auth(), **{"Content-Type": "application/json"}),
+                   {"messaging_product": "whatsapp", "recipient_type": "individual", "to": to, "type": "audio",
+                    "audio": {"id": up["id"]}})
+        return True
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        db.audit(c["numbers"].get(to), AGENT, "voice reply could not be sent", f"{type(e).__name__}: {e}"[:200])
+        return False
+
+
 def download_media(media_id):
     """Two steps: ask Graph for the media's short-lived URL, then fetch it with the same token."""
     c = config()
@@ -169,14 +232,23 @@ def linked_text(owner):
             "note, or type 'due'. Everything also shows in your Billbo workspace.")
 
 
-def handle_message(m, send=None, fetch=None, owner_lookup=None, combine=False, channel="whatsapp"):
+def handle_message(m, send=None, fetch=None, owner_lookup=None, combine=False, channel="whatsapp", send_buttons=None,
+                   send_voice=None):
     """Handle one incoming message and send Billbo's replies. Returns the replies sent.
 
     send(sender, text) and fetch(media_id) -> (bytes, mime) default to Meta's Graph API; the other
     routes (Twilio, 360dialog, Telegram) pass their own, so every route shares the rules below.
     owner_lookup(sender) -> owner id defaults to WHATSAPP_NUMBERS; phones linked from the workspace
     (a one-time code sent from the phone) are found too. combine=True sends all of one answer as a
-    single message (for a route that counts messages)."""
+    single message (for a route that counts messages).
+    send_buttons(sender, text, buttons) sends a reply that carries quick replies (Meta's own route and Telegram);
+    a route without it gets the words to type added to the text instead.
+    send_voice(sender, bytes, mime) sends a voice reply (voice.py); it defaults to Meta's for Meta's own route,
+    and routes that cannot send audio pass none."""
+    if send is None:
+        send_buttons = send_buttons or send_with_buttons
+        if send_voice is None:
+            send_voice = send_audio
     send, fetch = send or send_text, fetch or download_media
     from . import workspace
     from .agents import orchestrator  # imported here: the orchestrator imports half of Billbo
@@ -202,7 +274,9 @@ def handle_message(m, send=None, fetch=None, owner_lookup=None, combine=False, c
         elif kind in ("interactive", "button"):
             it = m.get("interactive") or {}
             choice = (it.get("button_reply") or it.get("list_reply") or m.get("button") or {})
-            replies = orchestrator.handle(owner_id, "text", str(choice.get("title") or choice.get("text") or ""))
+            cid = str(choice.get("id") or "")  # our own buttons carry the exact reply word; others, their title
+            said = cid[len(BUTTON_ID):] if cid.startswith(BUTTON_ID) else choice.get("title") or choice.get("text")
+            replies = orchestrator.handle(owner_id, "text", str(said or "")[:4000])
         elif kind in ("image", "document"):
             item = m.get(kind) or {}
             mime = item.get("mime_type", "")
@@ -225,10 +299,15 @@ def handle_message(m, send=None, fetch=None, owner_lookup=None, combine=False, c
         db.audit(owner_id, AGENT, "could not fetch the photo or voice note", f"{type(e).__name__}: {e}"[:200])
         replies = [orchestrator.say(owner_id, "That did not come through. Please send it again.", AGENT)]
     if combine and len(replies) > 1:
-        send(phone, "\n\n".join(r["text"] for r in replies))
+        send(phone, "\n\n".join(r["text"] + options_line(r["text"], r.get("buttons")) for r in replies))
     else:
         for r in replies:
-            send(phone, r["text"])
+            if r.get("buttons") and send_buttons:
+                send_buttons(phone, r["text"], r["buttons"])
+            else:
+                send(phone, r["text"] + options_line(r["text"], r.get("buttons")))
+    if send_voice:  # after the text, so the owner is never kept waiting for the voice
+        voice.reply_by_voice(owner_id, replies, kind == "audio", lambda data, mime: send_voice(phone, data, mime))
     return replies
 
 

@@ -50,6 +50,8 @@ What you need for the Meta route: a Facebook account, a phone with WhatsApp, the
 
 Check: `python -m billbo.media path/to/voice.ogg` (send yourself a WhatsApp voice note and save it, or record a .wav).
 
+**Voice replies (optional).** With `SARVAM_API_KEY` or `GOOGLE_TTS_API_KEY` in `.env` (or `BILLBO_TTS=local`), Billbo answers a voice note with a short voice message too: on the Meta route it uploads the audio and sends it as an audio message (OGG/Opus or MP3; a WAV is converted with ffmpeg or PyAV, or skipped). Twilio and the 360dialog sandbox stay text only: Twilio needs the audio at a public URL, and the sandbox is text only. Owners type `voice on` / `voice off`. Check: `setup_voice_replies.bat`.
+
 These alone also switch on the web chat's **Photo of a bill or notice** and **Record voice note** buttons, the fallback if WhatsApp or the venue Wi-Fi fails on stage. A Gemini key (`GEMINI_API_KEY`) is optional: Billbo uses it only if Lyzr or Whisper cannot answer.
 
 ## 2. Meta app and test number

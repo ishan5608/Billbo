@@ -24,6 +24,7 @@ class FakeTelegram:
 
     def __init__(self):
         self.updates, self.sent, self.calls = [], [], []
+        self.keyboards, self.answered, self.edits = {}, [], []  # message_id -> (chat, text, reply_markup)
         self.files = {"ph-small": (b"tiny", 900), "ph-big": (JPEG, 90000), "vc1": (OGG, 5000), "pdf1": (PDF, 8000)}
         self.fail_send = False
 
@@ -35,6 +36,7 @@ class FakeTelegram:
         name = url[len(self.BOT):]
         self.calls.append(name)
         if name == "getUpdates":
+            self.allowed = body.get("allowed_updates")
             batch = [u for u in self.updates if u["update_id"] >= (body.get("offset") or 0)]
             return {"ok": True, "result": batch}
         if name == "getFile":
@@ -45,7 +47,18 @@ class FakeTelegram:
             if self.fail_send:
                 raise urllib.error.URLError(f"cannot reach {self.BOT}sendMessage")
             self.sent.append((str(body["chat_id"]), body["text"]))
-            return {"ok": True, "result": {"message_id": 1}}
+            mid = len(self.sent)
+            if "reply_markup" in body:
+                for row in body["reply_markup"]["inline_keyboard"]:
+                    assert all(len(k["callback_data"].encode()) <= 64 for k in row)  # Telegram's limit
+                self.keyboards[mid] = (str(body["chat_id"]), body["text"], body["reply_markup"])
+            return {"ok": True, "result": {"message_id": mid}}
+        if name == "answerCallbackQuery":  # stops the spinner on the tapped button
+            self.answered.append((body["callback_query_id"], body.get("text")))
+            return {"ok": True, "result": True}
+        if name in ("editMessageText", "editMessageReplyMarkup"):
+            self.edits.append((name, body))
+            return {"ok": True, "result": True}
         if name == "sendChatAction":  # "typing…" while Billbo works
             return {"ok": True, "result": True}
         if name in ("deleteWebhook", "getMe"):
@@ -58,6 +71,23 @@ class FakeTelegram:
                "from": {"id": int(chat)}}
         msg.update(content)
         self.updates.append({"update_id": uid, "message": msg})
+
+    def last_keyboard(self, chat=RAMESH_CHAT):
+        """(message_id, text, [(label, callback_data)]) of the newest message with buttons in this chat."""
+        mid = max(m for m, (c, _, _) in self.keyboards.items() if c == chat)
+        _, text, markup = self.keyboards[mid]
+        return mid, text, [(k["text"], k["callback_data"]) for row in markup["inline_keyboard"] for k in row]
+
+    def tap(self, label, chat=RAMESH_CHAT, mid=None):
+        """The owner taps a button, as Telegram reports it: a callback_query on the message that carried it."""
+        mid = mid or self.last_keyboard(chat)[0]
+        _, text, markup = self.keyboards[mid]
+        data = next(k["callback_data"] for row in markup["inline_keyboard"] for k in row if k["text"] == label)
+        uid = 100 + len(self.updates)
+        self.updates.append({"update_id": uid, "callback_query": {
+            "id": f"cb{uid}", "from": {"id": int(chat)}, "data": data, "chat_instance": "1",
+            "message": {"message_id": mid, "date": 1765500000, "chat": {"id": int(chat), "type": "private"},
+                        "text": text, "reply_markup": markup}}})
 
     def texts(self, chat=RAMESH_CHAT):
         return " | ".join(t for c, t in self.sent if c == chat)
@@ -74,6 +104,7 @@ class TelegramTests(unittest.TestCase):
         db.run("DELETE FROM wa_seen")  # Telegram message ids repeat from test to test
 
     def tearDown(self):
+        __import__("billbo.agents.advisor").agents.advisor.wait_early()  # no early answer outlives its test
         telegram._transport = telegram._http
         for k, v in self._tg_env.items():
             if v is None:
@@ -152,6 +183,81 @@ class TelegramTests(unittest.TestCase):
         self.assertNotIn(TOKEN, a["detail"])
         self.assertIn("<token>", a["detail"])
         self.assertNotIn(TOKEN, str(telegram.status()))
+
+    # ---------- tap-to-answer buttons ----------
+
+    def test_question_comes_with_buttons_and_a_tap_answers_it_without_the_router(self):
+        self.lyzr.handlers["intake"] = lambda m: dict(KAVERI, confidence=0.6, unclear=["cgst"])
+        self.tg.push(photo=[{"file_id": "ph-big", "width": 1280, "height": 960, "file_size": 90000}])
+        self.poll()
+        mid, text, keys = self.tg.last_keyboard()
+        self.assertIn("Is that right?", text)
+        self.assertEqual(keys, [("Yes, that's right", "t:yes")])
+        self.assertIn("callback_query", self.tg.allowed)  # the poller asks Telegram for button taps
+        before = len(self.lyzr.calls)
+        self.tg.tap("Yes, that's right")
+        self.poll()
+        self.assertIn("Saved. Kaveri Tools", self.tg.texts())
+        self.assertNotIn("router", [a for a, _ in self.lyzr.calls[before:]])  # the tap needed no AI
+        self.assertEqual(db.one("SELECT status FROM bills WHERE invoice='KT-20'")["status"], "posted")
+        self.assertEqual(len(self.tg.answered), 1)  # the button's spinner stopped
+        self.assertEqual(self.tg.edits[0][0], "editMessageText")
+        self.assertEqual(self.tg.edits[0][1]["message_id"], mid)
+        self.assertIn("You chose: Yes, that's right", self.tg.edits[0][1]["text"])
+        self.assertNotIn("reply_markup", self.tg.edits[0][1])  # the buttons are gone
+        self.assertTrue(db.one("SELECT 1 FROM messages WHERE owner_id=? AND sender='owner' AND text='yes'", (RAMESH,)))
+
+    def test_second_tap_on_the_same_question_is_not_handled_twice(self):
+        telegram.send_with_buttons(RAMESH_CHAT, "Is the buyer in Karnataka?", orch.BUYER_STATE)
+        db.set_pending(RAMESH, {"type": "buyer_state", "value": 30000})
+        self.tg.tap("Karnataka")
+        self.tg.tap("Other state")
+        self.poll()
+        self.assertEqual(self.tg.texts().count("below the e-way bill limit"), 1)
+        self.assertEqual(self.tg.answered[1][1], "Already answered.")
+
+    def test_long_reply_rides_on_a_short_key_and_an_unknown_key_is_explained(self):
+        long = "हाँ, सप्लायर को रिमाइंडर बनाओ"  # 30 characters, but over 64 bytes: Telegram counts bytes
+        telegram.send_with_buttons(RAMESH_CHAT, "Pick one", [{"label": "Haan", "reply": long}])
+        _, _, keys = self.tg.last_keyboard()
+        self.assertTrue(keys[0][1].startswith("k:"))
+        self.assertEqual(telegram._reply_for(keys[0][1]), long)
+        self.assertEqual(telegram._reply_for("k:unknown"), None)
+        self.tg.keyboards[99] = (RAMESH_CHAT, "Old", {"inline_keyboard": [[{"text": "Old", "callback_data": "k:gone"}]]})
+        self.tg.tap("Old", mid=99)
+        self.poll()
+        self.assertIn("expired", self.tg.answered[0][1])
+        self.assertEqual(self.tg.sent[1:], [])  # nothing was answered for a button Billbo cannot read
+
+    def test_start_menu_and_help_have_buttons(self):
+        self.tg.push(text="/start")
+        self.poll()
+        _, text, keys = self.tg.last_keyboard()
+        self.assertIn("Hi, I am Billbo", text)
+        self.assertIn(("What's due?", "t:due"), keys)
+        self.tg.tap("What's due?")
+        self.poll()
+        self.assertIn("GSTR-3B", self.tg.texts())
+        self.assertEqual(self.lyzr.calls, [])  # a one-word command: instant and free
+
+    def test_tap_from_an_unlinked_chat_is_not_served(self):
+        self.tg.keyboards[7] = (STRANGER_CHAT, "Hi", {"inline_keyboard": [[{"text": "Yes", "callback_data": "t:yes"}]]})
+        self.tg.tap("Yes", chat=STRANGER_CHAT, mid=7)
+        self.poll()
+        self.assertEqual(self.tg.sent, [])
+        self.assertIn("not linked", self.tg.answered[0][1])
+
+    def test_outbox_sends_buttons_to_telegram(self):
+        from billbo import outbox
+        db.run("INSERT OR REPLACE INTO links(owner_id, channel, address, ts) VALUES(?,?,?,?)",
+               (RAMESH, "telegram", RAMESH_CHAT, db.now()))
+        try:
+            r = outbox.push(RAMESH, "GSTR-3B is due in 3 days.", buttons=[{"label": "What's due?", "reply": "due"}])
+        finally:
+            db.run("DELETE FROM links WHERE channel='telegram' AND address=?", (RAMESH_CHAT,))
+        self.assertEqual(sorted(r["sent_to"]), ["telegram", "whatsapp"])
+        self.assertEqual(self.tg.last_keyboard()[2], [("What's due?", "t:due")])
+        self.assertEqual(self.meta.buttons[-1], [("What's due?", "reply:due")])  # Meta's reply buttons too
 
     def test_status_and_off_switch(self):
         self.assertEqual(telegram.status()["chats"], 2)

@@ -45,10 +45,13 @@ CREATE TABLE IF NOT EXISTS link_codes(code TEXT PRIMARY KEY, owner_id INTEGER, c
 # Columns added after the first prototype; added to an existing billbo.db on start (never dropped).
 COLUMNS = {
     "accountants": {"person": "TEXT", "city": "TEXT", "phone": "TEXT", "email": "TEXT"},
-    "owners": {"phone": "TEXT", "city": "TEXT", "email": "TEXT", "ts": "REAL"},
+    "owners": {"phone": "TEXT", "city": "TEXT", "email": "TEXT", "ts": "REAL",
+               "reminders": "INTEGER DEFAULT 1",  # due-date nudges on (1) or off (0); see nudges.py
+               "voice_replies": "TEXT"},  # auto (empty) | on | off: answer by voice too (billbo/voice.py)
     "bills": {"source": "TEXT", "note": "TEXT", "edited_ts": "REAL"},
     "customers": {"owner_id": "INTEGER"},
-    "messages": {"buttons": "TEXT"},  # JSON quick replies [{"label", "reply"}] (orchestrator.say)
+    "messages": {"buttons": "TEXT",  # JSON quick replies [{"label", "reply"}] (orchestrator.say)
+                 "voice": "INTEGER"},  # 1: a spoken copy is kept for the web chat's player (voice.for_web)
 }
 # Tables a demo reset clears. Sessions, channel links, link codes, the WhatsApp seen-list and the
 # 360dialog message counter survive a reset, so nobody has to sign in or link a phone again.

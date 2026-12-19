@@ -20,7 +20,7 @@ owner message ─► fixed commands and rules first (free, instant, no AI)
                         Assistant (Sonnet 5.5), or AI Accountant (Opus 5.5) for Billbo Ultra
                         ─► figure check ─► answer, or the question goes to the accountant
 "review" (Billbo Ultra) ─► AI Accountant monthly review
-supplier reminder ─► Supplier Reminder (luna), owner forwards it
+supplier reminder ─► Supplier Reminder (luna) ─► number check ─► owner taps Send (WhatsApp) or forwards it
 any English reply to a Hindi/Kannada owner ─► Reply Writer (luna)
 ```
 

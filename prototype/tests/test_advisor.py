@@ -34,6 +34,7 @@ class FakeLyzrCase(unittest.TestCase):
         db.reset()
 
     def tearDown(self):
+        __import__("billbo.agents.advisor").agents.advisor.wait_early()  # no early answer outlives its test
         lyzr.ENV_FILE = self._env_file
         lyzr._transport, lyzr.time.sleep = lyzr._http_post, self._sleep
         for k, v in self._env.items():

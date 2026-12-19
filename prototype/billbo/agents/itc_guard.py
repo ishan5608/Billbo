@@ -15,12 +15,13 @@ def reconcile(owner_id):
         match = filed.get((p["party_gstin"], p["invoice"]))
         if match is None:
             issues.append({"bill_id": p["id"], "supplier": p["party"], "gstin": p["party_gstin"],
-                           "invoice": p["invoice"], "at_risk": p["gst"],
+                           "invoice": p["invoice"], "at_risk": p["gst"], "bill_gst": p["gst"], "reported_gst": None,
                            "reason": "supplier has not reported this invoice"})
         elif abs(match["gst"] - p["gst"]) > 1:
             safe += min(p["gst"], match["gst"])
             issues.append({"bill_id": p["id"], "supplier": p["party"], "gstin": p["party_gstin"],
                            "invoice": p["invoice"], "at_risk": max(p["gst"] - match["gst"], 0),
+                           "bill_gst": p["gst"], "reported_gst": match["gst"],
                            "reason": f"supplier reported GST {int(match['gst'])}, the bill says {int(p['gst'])}"})
         else:
             safe += p["gst"]
@@ -49,28 +50,42 @@ def supplier_issues(owner_id, gstin):
     return [i for i in reconcile(owner_id)["issues"] if i["gstin"] == gstin]
 
 
+def _supplier_line(i):
+    """One invoice, as the supplier should read it. Every number comes from the bill and GSTR-2B."""
+    if i.get("reported_gst") is None:
+        return f"- {i['invoice']}: GST {inr(i['bill_gst'] if i.get('bill_gst') is not None else i['at_risk'])}, not in your GSTR-1 yet"
+    return f"- {i['invoice']}: our bill shows GST {inr(i['bill_gst'])}, your GSTR-1 shows {inr(i['reported_gst'])}"
+
+
 def reminder_text(owner, issues):
-    invoices = ", ".join(i["invoice"] for i in issues)
-    return (f"Namaskara, this is {owner['name']} from {owner['business']} (GSTIN {owner['gstin']}). "
-            f"Our records show invoice(s) {invoices} are not correctly reported in your GSTR-1, so we "
-            "cannot claim input credit. Please report or correct them before your next filing. Thank you.")
+    """The reminder Billbo writes itself (AI off, or the AI draft failed a check)."""
+    lines = "\n".join(_supplier_line(i) for i in issues)
+    return (f"Namaskara {issues[0]['supplier']}, this is {owner['name']} from {owner['business']} (GSTIN {owner['gstin']}). "
+            f"These invoice(s) from you are not showing correctly in our GSTR-2B, so we cannot claim the input "
+            f"credit yet:\n{lines}\nPlease report or correct them in your GSTR-1 before your next filing. "
+            "Thank you!")
 
 
 def reminder_ai(owner, issues, lang="en"):
     """A friendlier reminder written by the Billbo Supplier Reminder agent on Lyzr, in the owner's language.
-    Returns None (use reminder_text) if Lyzr is off or the draft changes, drops or invents any number."""
+    Returns None (use reminder_text) if Lyzr is off or the draft changes, drops or invents any number.
+    The invoice numbers, amounts and the owner's GSTIN are facts from code: the draft must keep every
+    invoice and amount, and the GSTIN is added by code if the agent left it out."""
     if not issues or not lyzr.enabled():
         return None
     lines = "\n".join(f"- {i['invoice']}, GST {inr(i['at_risk'])}, {i['reason']}" for i in issues)
-    request = (f"LANG: {lang}\nOWNER: {owner['business']}\nSUPPLIER: {issues[0]['supplier']}\n"
-               f"ISSUES:\n{lines}")
+    request = (f"LANG: {lang}\nOWNER: {owner['business']}\nOWNER GSTIN: {owner['gstin']}\n"
+               f"SUPPLIER: {issues[0]['supplier']}\nISSUES:\n{lines}")
     try:
-        draft = lyzr.chat("reminder", request)
+        draft = lyzr.chat("reminder", request).strip()
     except lyzr.LyzrError as e:
         db.audit(owner["id"], AGENT, "AI reminder failed, used template", str(e))
         return None
+    found = lyzr.numbers(draft)
     if not lyzr.no_new_numbers(request, draft) or any(i["invoice"] not in draft for i in issues) \
-            or len(draft) > 1200:
+            or any(lyzr.numbers(inr(i["at_risk"])) - found for i in issues) or len(draft) > 1200:
         db.audit(owner["id"], AGENT, "AI reminder rejected by number check, used template", "")
         return None
+    if owner["gstin"] and owner["gstin"] not in draft:
+        draft += f"\n({owner['business']}, GSTIN {owner['gstin']})"
     return draft

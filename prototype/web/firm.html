@@ -42,25 +42,36 @@ const PAGES = {
         <div><span class="small muted">Credit at risk, all clients</span><span class="fig" style="color:${t.at_risk ? "var(--red)" : "inherit"}">${inr(t.at_risk)}</span><span class="small muted">until suppliers report it</span></div>
         <div><span class="small muted">GST notices waiting</span><span class="fig">${t.notices}</span>${t.notices ? '<a class="small" href="#docs">See notices</a>' : '<span class="small muted">None</span>'}</div>
       </div>
-      <div class="sheet" style="padding:6px 8px"><div style="display:flex;justify-content:flex-end;padding:6px"><input class="search" type="search" placeholder="Search clients" aria-label="Search clients"></div>
-      <div class="scroll"><table><thead><tr><th>Business</th><th class="r">Bills</th><th class="r">To review</th><th class="r">Credit at risk</th><th class="r">GST to pay</th><th>Month</th><th>Phone</th><th>Last message</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+      <div class="sheet" style="padding:6px 8px"><div class="listbar"><label class="sortby">Sort
+        <select id="sortBy"><option value="attention">Needs attention first</option><option value="name">By name</option></select></label>
+        <input class="search" type="search" placeholder="Search clients" aria-label="Search clients"></div>
+      <div class="scroll"><table><thead><tr><th>Business</th><th>Needs you</th><th class="r">Bills</th><th class="r">To review</th><th class="r">Credit at risk</th><th class="r">GST to pay</th><th>Month</th><th>Phone</th><th>Last message</th></tr></thead><tbody id="rows"></tbody></table></div></div>
       <div class="sheet"><h2>Due dates for every client</h2>${dueList(f.deadlines)}</div>`;
-    const draw = term => {
-      $("#rows").innerHTML = f.clients.filter(c => !term || (c.business + c.name + c.gstin + (c.city || "")).toLowerCase().includes(term)).map(c => `<tr style="cursor:pointer" data-go="${c.id}">
+    // The server sends clients most urgent first (notices, questions, bills to review, credit at risk, near
+    // deadlines); "By name" is for finding one. The choice is remembered on this browser.
+    let sortBy = "attention", term = "";
+    try { sortBy = localStorage.getItem("billbo_client_sort") === "name" ? "name" : "attention"; } catch (e) {}
+    $("#sortBy").value = sortBy;
+    const draw = () => {
+      const list = f.clients.filter(c => !term || (c.business + c.name + c.gstin + (c.city || "")).toLowerCase().includes(term));
+      if (sortBy === "name") list.sort((a, b) => a.business.localeCompare(b.business));
+      $("#rows").innerHTML = list.map(c => `<tr style="cursor:pointer" data-go="${c.id}">
         <td><a href="#client/${c.id}">${esc(c.business)}</a> ${planTag(c.plan)}<div class="small muted">${esc(c.name)}${c.city ? ", " + esc(c.city) : ""}. ${esc(c.gstin)}</div></td>
+        <td>${whyMarks(c)}</td>
         <td class="r">${c.bills}</td><td class="r">${c.review ? `<span class="mark warn">${c.review}</span>` : "0"}</td><td class="r">${c.at_risk ? `<span style="color:var(--red)">${inr(c.at_risk)}</span>` : inr(0)}</td>
         <td class="r">${inr(c.payable)}</td><td>${c.ready ? '<span class="mark ok">Ready to file</span>' : c.bills ? '<span class="mark warn">Checks pending</span>' : '<span class="mark">No bills yet</span>'}${c.notices ? '<div class="small"><span class="mark bad">GST notice</span></div>' : ""}</td>
-        <td class="small">${phoneMarks(c.links)}</td><td class="small muted">${c.last_message ? ago(c.last_message) : ""}</td></tr>`).join("") || '<tr><td colspan="8" class="empty">No clients match. Add a client, or ask a business to choose your firm.</td></tr>';
+        <td class="small">${phoneMarks(c.links)}</td><td class="small muted">${c.last_message ? ago(c.last_message) : ""}</td></tr>`).join("") || '<tr><td colspan="9" class="empty">No clients match. Add a client, or ask a business to choose your firm.</td></tr>';
       $$("[data-go]").forEach(r => r.onclick = e => { if (e.target.tagName !== "A") location.hash = `client/${r.dataset.go}`; });
     };
-    $(".search").oninput = e => draw(e.target.value.trim().toLowerCase());
+    $(".search").oninput = e => { term = e.target.value.trim().toLowerCase(); draw(); };
+    $("#sortBy").onchange = e => { sortBy = e.target.value; try { localStorage.setItem("billbo_client_sort", sortBy); } catch (err) {} draw(); };
     $("#add").onclick = () => dialogForm({ title: "Add a client", save: "Add client",
       fields: [{ name: "name", label: "Owner's name", required: true }, { name: "business", label: "Business name", required: true },
         { name: "gstin", label: "GSTIN", required: true, placeholder: "29ABCDE1234F1Z5" }, { name: "phone", label: "Phone" }, { name: "city", label: "City" },
         { name: "plan", label: "Plan", type: "select", options: PLAN_OPTIONS }],
       extra: '<p class="small muted">The client can sign in to their own workspace and connect their phone from Business and phone.</p>',
       onSave: async d => { const o = await api("/clients", d); toast(`${o.business} added.`); location.hash = `client/${o.id}`; } });
-    draw("");
+    draw();
   },
 
   async client(id) {
@@ -79,7 +90,7 @@ const PAGES = {
           <div class="note">${s.itc_at_risk ? `<span class="risk">${inr(s.itc_at_risk)} credit at risk.</span> ` : ""}${s.bills_waiting_review ? `${s.bills_waiting_review} bill(s) waiting for your review are not counted.` : "Every bill is checked."}</div></div>
         <div><div class="sheet"><h2>Open items</h2><div class="rows">${d.open_items.map(x => `<div><span>${esc(draftLabel(x))}</span>${draftStatus(x.status)}</div>`).join("") || '<p class="muted">Nothing open.</p>'}</div></div>
         <div class="sheet"><h2>Customers and suppliers</h2><div class="rows">${d.parties.slice(0, 8).map(p => `<div><span>${esc(p.name)} <span class="small muted">${p.kind}</span></span><span class="fig small">${p.bills} bill${p.bills === 1 ? "" : "s"}</span></div>`).join("") || '<p class="muted">None yet.</p>'}</div></div></div></div>`,
-      Bills: () => `<div class="actions" style="margin-bottom:10px"><button id="addBill">Add a bill</button><a class="btn quiet" href="/api/v2/export/purchases.csv?owner_id=${o.id}">Purchases CSV</a><a class="btn quiet" href="/api/v2/export/sales.csv?owner_id=${o.id}">Sales CSV</a></div><div class="sheet" style="padding:6px 8px"><div class="scroll" id="billRows"><p class="muted">Loading…</p></div></div>`,
+      Bills: () => `<div class="actions" style="margin-bottom:10px"><button id="addBill">Add a bill</button><a class="btn quiet" href="/api/v2/export/purchases.csv?owner_id=${o.id}">Purchases CSV</a><a class="btn quiet" href="/api/v2/export/sales.csv?owner_id=${o.id}">Sales CSV</a></div>${tallyPanel()}<div id="reviewBox"></div><div class="sheet" style="padding:6px 8px"><div class="scroll" id="billRows"><p class="muted">Loading…</p></div></div>`,
       Chat: () => `<p class="small muted">The client's conversation with Billbo. What you write appears in their chat${d.links.telegram ? " and on their Telegram" : ""}.</p><div id="chatBox"></div>`,
       Credit: () => `<div id="credit"><p class="muted">Loading…</p></div>`,
       Documents: () => `<div class="sheet"><h2>Documents Billbo prepared</h2>${d.drafts.length ? `<table><thead><tr><th>Document</th><th>Details</th><th>Status</th><th>When</th></tr></thead><tbody>${d.drafts.map(x => `<tr><td>${esc(draftLabel(x))}</td><td class="small">${esc(docDetail(x))}</td><td>${draftStatus(x.status)}</td><td class="small muted">${ago(x.ts)}</td></tr>`).join("")}</tbody></table>` : '<p class="muted">None yet.</p>'}</div>`,
@@ -90,7 +101,7 @@ const PAGES = {
       $$("[data-t]").forEach(b => b.setAttribute("aria-selected", b.dataset.t === t));
       $("#pane").innerHTML = tabs[t]();
       if (t === "Chat") chat = mountChat($("#chatBox"), { mode: "accountant", ownerId: o.id, placeholder: `Write to ${o.name}` });
-      if (t === "Bills") drawBills(o);
+      if (t === "Bills") { mountTally($("#pane"), o.id); drawBills(o); }
       if (t === "Credit") { const c = await api(`/credit?owner_id=${o.id}`);
         $("#credit").innerHTML = `<div class="sheet"><h2>Credit held back: ${inr(c.credit.at_risk)}</h2>${c.credit.issues.length ? `<table><thead><tr><th>Supplier</th><th>Invoice</th><th>Reason</th><th class="r">At risk</th></tr></thead><tbody>${c.credit.issues.map(i => `<tr><td>${esc(i.supplier)}</td><td>${esc(i.invoice)}</td><td>${esc(i.reason)}</td><td class="r">${inr(i.at_risk)}</td></tr>`).join("")}</tbody></table>` : '<p class="muted">Nothing held back.</p>'}</div>
           <div class="sheet"><h2>Supplier scorecard</h2><table><tbody>${c.scorecard.map(x => `<tr><td>${esc(x.supplier)}</td><td class="r">${x.reported_ok} of ${x.invoices} reported correctly</td></tr>`).join("") || '<tr><td class="empty">No purchases.</td></tr>'}</tbody></table></div>`; }
@@ -104,14 +115,9 @@ const PAGES = {
   async review() {
     const f = await loadFirm(), withReview = f.clients.filter(c => c.review);
     const lists = await Promise.all(withReview.map(c => api(`/bills?owner_id=${c.id}`).then(b => b.filter(x => x.status === "needs_review").map(x => ({ ...x, client: c })))));
-    const all = lists.flat();
-    work.innerHTML = `<div class="head"><div><h1>Review queue</h1><p>Bills Billbo was not sure about. They do not count until you accept or correct them.</p></div></div>
-      <div class="sheet" style="padding:6px 8px">${all.length ? `<table><thead><tr><th>Client</th><th>Bill</th><th class="r">Taxable</th><th class="r">GST</th><th>Why</th><th></th></tr></thead><tbody>
-      ${all.map(b => `<tr><td><a href="#client/${b.client.id}">${esc(b.client.business)}</a></td><td>${esc(b.party)}<div class="small muted">${esc(b.invoice)}, ${fdate(b.date)}</div></td>
-        <td class="r">${inr(b.taxable)}</td><td class="r">${inr(b.gst)}</td><td class="small">${esc(b.problems.join("; "))}</td>
-        <td><div class="actions"><button data-ok="${b.id}">Accept</button><button class="quiet" data-fix="${b.id}">Correct</button></div></td></tr>`).join("")}</tbody></table>` : '<p class="empty">The queue is empty. Every client\'s bills are checked.</p>'}</div>`;
-    $$("[data-ok]").forEach(x => x.onclick = async () => { await api(`/review/${x.dataset.ok}`, {}); toast("Accepted. It now counts."); PAGES.review(); });
-    $$("[data-fix]").forEach(x => x.onclick = () => { const b = all.find(y => y.id == x.dataset.fix); billForm(b.client, b, () => PAGES.review()); });
+    work.innerHTML = `<div class="head"><div><h1>Review queue</h1><p>Bills Billbo was not sure about. They do not count until you accept or correct them.
+      Tick several to accept or reject them together.</p></div></div><div class="sheet" style="padding:6px 8px" id="desk"></div>`;
+    reviewDesk($("#desk"), lists.flat(), { client: b => b.client, onDone: () => PAGES.review() });
   },
 
   async docs() {
@@ -149,6 +155,88 @@ const PAGES = {
   },
 };
 
+// Why a client is near the top of the list: each badge is one term of the attention score (review.py).
+const whyMarks = c => c.why && c.why.length ? `<div class="why">${c.why.map(w => `<span class="mark ${w.level}">${esc(w.text)}</span>`).join("")}</div>`
+  : '<span class="small muted">Nothing waiting</span>';
+
+// The last bulk action, kept across re-renders and pages so it can be undone (the server keeps it 15 minutes).
+let lastBulk = null;
+
+// The review desk: flagged bills with checkboxes, so several can be accepted or rejected in one go.
+// Each bill is checked again on the server; the reply says which went through and which did not.
+function reviewDesk(el, bills, { client, onDone, ownerId }) {
+  const picked = new Set();
+  let anchor = -1;  // the row a shift-click range starts from
+  const many = !ownerId;  // the firm-wide queue shows which client each bill is for
+  const undoable = lastBulk && Date.now() - lastBulk.at < 15 * 60 * 1000 && (!ownerId || lastBulk.owners.includes(ownerId));
+  el.innerHTML = `<div class="desk">
+    ${bills.length ? `<div class="bulkbar" role="toolbar" aria-label="Selected bills">
+      <span class="count" aria-live="polite">None selected</span>
+      <button data-bulk="approve" disabled>Accept selected</button><button class="danger" data-bulk="reject" disabled>Reject selected</button>
+      <button class="quiet" data-bulk="clear" disabled>Clear</button>
+      ${undoable ? `<div class="undo"><span>${esc(lastBulk.text)}</span><button class="link" data-undo>Undo</button></div>` : ""}</div>
+    <div class="scroll"><table><thead><tr><th class="pick"><input type="checkbox" data-all aria-label="Select all ${bills.length} bills"></th>
+      ${many ? "<th>Client</th>" : ""}<th>Bill</th><th class="r">Taxable</th><th class="r">GST</th><th>Why</th><th></th></tr></thead><tbody>
+    ${bills.map((b, i) => `<tr data-row="${i}"><td class="pick"><input type="checkbox" data-pick="${i}" aria-label="Select ${esc(b.party)}, ${esc(b.invoice)}"></td>
+      ${many ? `<td><a href="#client/${client(b).id}">${esc(client(b).business)}</a></td>` : ""}
+      <td>${esc(b.party)}<div class="small muted">${esc(b.invoice)}, ${fdate(b.date)}</div></td>
+      <td class="r">${inr(b.taxable)}</td><td class="r">${inr(b.gst)}</td><td class="small">${esc((b.problems || []).join("; "))}</td>
+      <td><div class="actions"><button data-ok="${b.id}">Accept</button><button class="quiet" data-fix="${b.id}">Correct</button></div></td></tr>`).join("")}
+    </tbody></table></div>`
+    : `${undoable ? `<div class="bulkbar"><div class="undo"><span>${esc(lastBulk.text)}</span><button class="link" data-undo>Undo</button></div></div>` : ""}
+      <p class="empty">The queue is empty. Every bill is checked.</p>`}</div>`;
+
+  const all = $("[data-all]", el), boxes = $$("[data-pick]", el);
+  const sync = () => {
+    const n = picked.size;
+    boxes.forEach(x => { x.checked = picked.has(+x.dataset.pick); x.closest("tr").classList.toggle("picked", x.checked); });
+    if (all) { all.checked = n > 0 && n === bills.length; all.indeterminate = n > 0 && n < bills.length; }
+    const c = $(".bulkbar .count", el); if (c) c.textContent = n ? `${n} of ${bills.length} selected` : "None selected";
+    $$("[data-bulk]", el).forEach(x => x.disabled = !n);
+  };
+  if (all) all.onchange = () => { picked.clear(); if (all.checked) bills.forEach((_, i) => picked.add(i)); sync(); };
+  boxes.forEach(x => x.addEventListener("click", e => {
+    const i = +x.dataset.pick;
+    if (e.shiftKey && anchor >= 0) {  // shift-click ticks (or unticks) every row between, like a mail inbox
+      const [a, z] = [Math.min(anchor, i), Math.max(anchor, i)];
+      for (let k = a; k <= z; k++) x.checked ? picked.add(k) : picked.delete(k);
+    } else x.checked ? picked.add(i) : picked.delete(i);
+    anchor = i; sync();
+  }));
+
+  const act = async (action, reason) => {
+    const chosen = [...picked].map(i => bills[i]);
+    const r = await api("/review/bulk", { ids: chosen.map(b => b.id), action, reason });
+    const word = action === "approve" ? "accepted" : "rejected";
+    const failed = r.results.filter(x => !x.ok);
+    const text = `${r.done} bill${r.done === 1 ? "" : "s"} ${word}.`;
+    lastBulk = r.undo ? { undo: r.undo, text, at: Date.now(), focus: true,
+      owners: [...new Set(chosen.filter(b => r.results.some(x => x.ok && x.id === b.id)).map(b => client(b).id))] } : lastBulk;
+    toast(failed.length ? `${text} ${failed.length} could not be: ${failed[0].error}` : text + (action === "approve" ? " They count now." : ""), failed.length > 0);
+    onDone && onDone();
+  };
+  $$("[data-bulk]", el).forEach(x => x.onclick = () => {
+    if (x.dataset.bulk === "clear") { picked.clear(); sync(); return; }
+    if (x.dataset.bulk === "approve") return act("approve").catch(e => toast(e.message, true));
+    const n = picked.size;
+    dialogForm({ title: `Reject ${n} bill${n === 1 ? "" : "s"}`, save: "Reject",
+      fields: [{ name: "reason", label: "Why are they rejected?", required: true, full: true, placeholder: "Duplicate photo of a bill already entered" }],
+      extra: '<p class="small muted">Rejected bills are removed from the books and do not count. The reason goes in each client\'s audit trail. You can undo this for 15 minutes.</p>',
+      onSave: d => act("reject", d.reason) });
+  });
+  $$("[data-undo]", el).forEach(x => x.onclick = async () => {
+    try { const r = await api("/review/undo", { undo: lastBulk.undo });
+      toast(`${r.restored.length} bill${r.restored.length === 1 ? "" : "s"} back in review.${r.skipped.length ? ` ${r.skipped.length} changed since and were left as they are.` : ""}`); }
+    catch (e) { toast(e.message, true); }
+    lastBulk = null; onDone && onDone();
+  });
+  $$("[data-ok]", el).forEach(x => x.onclick = async () => { await api(`/review/${x.dataset.ok}`, {}); toast("Accepted. It now counts."); onDone && onDone(); });
+  $$("[data-fix]", el).forEach(x => x.onclick = () => { const b = bills.find(y => y.id == x.dataset.fix); billForm(client(b), b, onDone); });
+  // after a bulk action the list is redrawn; put focus on Undo so keyboard users keep their place
+  const u = $("[data-undo]", el); if (u && lastBulk && lastBulk.focus) { lastBulk.focus = false; u.focus(); }
+  sync();
+}
+
 function docDetail(x) {
   const p = x.payload || {};
   if (x.kind === "eway") return `${p.buyer || ""}, ${inr(p.value)}${p.vehicle ? ", vehicle " + p.vehicle : ""}${p.simulated_number ? ", " + p.simulated_number : ""}`;
@@ -164,9 +252,14 @@ async function drawBills(o) {
     ${all.map(b => `<tr class="${b.status === "void" ? "void" : ""}"><td>${fdate(b.date)}</td><td>${b.direction === "purchase" ? "Purchase" : "Sale"}</td><td>${esc(b.party)}<div class="small muted">${esc(b.party_gstin)}</div></td><td>${esc(b.invoice)}</td>
       <td class="r">${inr(b.taxable)}</td><td class="r">${inr(b.gst)}</td><td>${statusMark(b.status)}${b.problems.length ? `<div class="small muted">${esc(b.problems.join("; "))}</div>` : ""}</td>
       <td><div class="actions">${b.status === "needs_review" ? `<button data-ok="${b.id}">Accept</button>` : ""}${b.status !== "void" ? `<button class="link" data-fix="${b.id}">Correct</button>` : ""}</div></td></tr>`).join("") || '<tr><td colspan="8" class="empty">No bills yet.</td></tr>'}</tbody></table>`;
-  const waiting = all.filter(b => b.status === "needs_review").length, tab = $('[data-t="Bills"]');
+  const flagged = all.filter(b => b.status === "needs_review"), waiting = flagged.length, tab = $('[data-t="Bills"]');
   if (tab) tab.textContent = waiting ? `Bills (${waiting} to review)` : "Bills";
   const again = () => { drawBills(o); loadFirm(); };  // the tab label and the review-queue count follow every change
+  const box = $("#reviewBox");
+  if (box && (waiting || (lastBulk && lastBulk.owners.includes(o.id)))) {
+    box.innerHTML = '<div class="sheet" style="padding:6px 8px;margin-bottom:14px"><h2 style="margin:8px 10px">Waiting for your review</h2><div id="clientDesk"></div></div>';
+    reviewDesk($("#clientDesk"), flagged, { client: () => o, onDone: again, ownerId: o.id });
+  } else if (box) box.innerHTML = "";
   $$("#billRows [data-ok]").forEach(x => x.onclick = async () => { await api(`/review/${x.dataset.ok}`, {}); toast("Accepted. It now counts."); again(); });
   $$("#billRows [data-fix]").forEach(x => x.onclick = () => billForm(o, all.find(b => b.id == x.dataset.fix), again));
   const add = $("#addBill"); if (add) add.onclick = () => billForm(o, null, again);

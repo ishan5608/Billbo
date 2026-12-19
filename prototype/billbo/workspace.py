@@ -102,6 +102,8 @@ def update_owner(owner_id, data, by="Owner"):
         fields["gstin"] = g
     if data.get("lang") in ("en", "hi", "kn"):
         fields["lang"] = data["lang"]
+    if data.get("voice_replies") in ("auto", "on", "off") and data["voice_replies"] != (o.get("voice_replies") or "auto"):
+        fields["voice_replies"] = data["voice_replies"]
     if "accountant_id" in data:
         a = data["accountant_id"]
         if a in (None, ""):
@@ -112,6 +114,11 @@ def update_owner(owner_id, data, by="Owner"):
         db.run(f"UPDATE owners SET {k}=? WHERE id=?", (v, owner_id))
     if data.get("plan") in ("free", "plus", "ultra") and data["plan"] != o["plan"]:
         plans.set_plan(owner_id, data["plan"])
+    if "reminders" in data:  # due-date nudges; the same switch as typing 'stop reminders' in the chat
+        on = data["reminders"] in (True, 1, "1", "on", "true", "yes")
+        if on != (o.get("reminders") is None or bool(o["reminders"])):
+            from . import nudges
+            nudges.set_reminders(owner_id, on, by=by)
     if fields:
         db.audit(owner_id, by, "business details updated", ", ".join(sorted(fields)))
     return db.one("SELECT * FROM owners WHERE id=?", (owner_id,))
@@ -248,12 +255,12 @@ def update_bill(owner, bill_id, data, by="Owner"):
     return db.one("SELECT * FROM bills WHERE id=?", (b["id"],))
 
 
-def void_bill(owner, bill_id, by="Owner"):
+def void_bill(owner, bill_id, by="Owner", reason=""):
     b = db.one("SELECT * FROM bills WHERE id=? AND owner_id=?", (int(bill_id), owner["id"]))
     if not b:
         raise Denied("No such bill in this business.")
     db.run("UPDATE bills SET status='void', edited_ts=? WHERE id=?", (db.now(), b["id"]))
-    db.audit(owner["id"], by, "bill removed", f"{b['party']} {b['invoice']}")
+    db.audit(owner["id"], by, "bill removed", f"{b['party']} {b['invoice']}" + (f" ({reason})" if reason else ""))
     return db.one("SELECT * FROM bills WHERE id=?", (b["id"],))
 
 

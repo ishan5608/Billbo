@@ -283,6 +283,17 @@ def _plan(owner, question, lang=None):
 
 
 _EARLY = ThreadPoolExecutor(max_workers=4, thread_name_prefix="billbo-early")
+_started = []  # early answers still running (see wait_early)
+
+
+def wait_early(timeout=10):
+    """Wait for early answers still running, including ones the Router made unnecessary. Tests call this so a
+    discarded answer cannot reach the next test's fake Lyzr; in the server nothing needs to wait."""
+    while _started:
+        try:
+            _started.pop().exception(timeout=timeout)
+        except Exception:  # noqa: BLE001 - a timeout or a cancelled future: nothing left to wait for
+            pass
 
 
 class Early:
@@ -296,6 +307,8 @@ class Early:
         if self.plan:
             p, ctx = self.plan, contextvars.copy_context()  # the turn's timing log counts this call too
             self.future = _EARLY.submit(ctx.run, _ask, p["agent"], owner, question, "question", p["lang"], p["facts"], self.notes)
+            del _started[:-50]  # in a long-running server, keep only the latest few
+            _started.append(self.future)
 
     def fits(self, plan):
         return bool(self.future and plan and plan["agent"] == self.plan["agent"] and plan["lang"] == self.plan["lang"])
@@ -371,6 +384,10 @@ def billbom(owner, question):
                     "my invoice?', or type '/Billbom review' for a review of your month.", MASTER)]
     if REVIEW.match(q):
         return review(owner)
+    from .. import digest  # the weekly digest: "/Billbom digest", "stop digest", "start digest"
+    replies = digest.command(owner, q)
+    if replies is not None:
+        return replies
     if not lyzr.enabled() or not lyzr.has_agent("master"):
         return _offline(owner, q)
     return answer(owner, q)

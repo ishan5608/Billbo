@@ -16,7 +16,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import db, dialog360, lyzr, media, plans, rules, scheduler, telegram, twilio_wa, webapi, whatsapp
+from . import nudges  # noqa: F401 - registers the due-date nudge job with the scheduler
 from .agents import intake, itc_guard, ledger, orchestrator, returns
+from . import digest  # noqa: F401,E402 - registers the weekly digest job with the scheduler
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 PAGES = {"/": "index.html", "/app": "app.html", "/firm": "firm.html", "/chat": "app.html", "/dashboard": "firm.html",
@@ -100,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, code, body, ctype="application/json", extra=None):
         data = body if isinstance(body, bytes) else body.encode("utf-8")
         self.send_response(code)
-        self.send_header("Content-Type", ctype + "; charset=utf-8")
+        self.send_header("Content-Type", ctype if ctype.startswith("audio/") else ctype + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         for k, v in (extra or {}).items():

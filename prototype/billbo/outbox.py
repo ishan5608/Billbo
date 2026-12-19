@@ -27,12 +27,14 @@ def phones(owner_id):
     return out
 
 
-def _send_whatsapp(number, text):
+def _send_whatsapp(number, text, buttons=None):
     from . import dialog360, twilio_wa, whatsapp
     for mod in (whatsapp, twilio_wa, dialog360):
         try:
             if mod.enabled():
-                return mod.send_text(number, text) is not False
+                if buttons and mod is whatsapp:  # Meta shows reply buttons; the others get the words to type
+                    return whatsapp.send_with_buttons(number, text, buttons) is not False
+                return mod.send_text(number, text + whatsapp.options_line(text, buttons)) is not False
         except Exception as e:  # noqa: BLE001
             db.audit(None, "Outbox", "WhatsApp send failed", f"{mod.__name__}: {type(e).__name__}"[:120])
             return False
@@ -52,7 +54,7 @@ def deliver(owner_id, text, buttons=None):
                     sent.append("telegram")
         except Exception as e:  # noqa: BLE001 - the web chat still has the message
             db.audit(owner_id, "Outbox", "Telegram send failed", type(e).__name__)
-    if "whatsapp" in p and _send_whatsapp(p["whatsapp"], text):
+    if "whatsapp" in p and _send_whatsapp(p["whatsapp"], text, buttons):
         sent.append("whatsapp")
     return sent
 

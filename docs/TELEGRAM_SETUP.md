@@ -21,6 +21,7 @@ Each business links its own phone the same way, so many owners can use one bot. 
 - a photo of a bill: "Saved. ...", or a question back if a number is unclear
 - a voice note: "kal do lakh ka maal Ram Traders Goa ja raha hai" gives "I heard: ...", then the e-way bill check (needs offline Whisper: `setup_voice.bat`)
 - a photo of a GST notice: what it means, the reply date, and an alert to the accountant
+- voice replies: after a voice note, Billbo also answers with a short voice note (the first two sentences, in Hindi, Kannada or English, rupees read the Indian way). Needs a voice: `SARVAM_API_KEY` (best for Indian languages) or `GOOGLE_TTS_API_KEY` in `.env`, or `BILLBO_TTS=local` for a free offline voice (espeak-ng or the Windows voices). Type `voice on` for voice after every message, `voice off` for never, `voice auto` for the default. Check with `setup_voice_replies.bat`. With no voice set up, replies stay text only.
 
 Open http://127.0.0.1:8000/chat with the same owner selected: the conversation shows up there too, and on the accountant dashboard.
 

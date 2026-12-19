@@ -37,8 +37,9 @@ class FlowTests(unittest.TestCase):
         self.assertIn("₹6,120 of your credit is at risk", out)
         self.assertEqual(db.rows("SELECT * FROM drafts WHERE kind='supplier_reminder'"), [])
         out = texts(orch.handle(RAMESH, "text", "yes"))
-        self.assertIn("Forward it to Mahadev Plastics yourself", out)
-        self.assertEqual(len(db.rows("SELECT * FROM drafts WHERE kind='supplier_reminder'")), 1)
+        self.assertIn("I will send it only when you tap Send", out)
+        self.assertEqual([d["status"] for d in db.rows("SELECT * FROM drafts WHERE kind='supplier_reminder'")],
+                         ["drafted"])  # drafted, not sent: sending needs its own tap
 
     def test_blurry_bill_asks_before_posting(self):
         out = texts(orch.handle(RAMESH, "bill", sample_id="b3"))
