@@ -213,9 +213,16 @@ const Billbom = (() => {
     try {
       const d = await api(`/billbom?thread=1&after=${last}`), box = $(".bb-chatbox .msgs", win);
       if (!box) return;
-      let html = "";
-      for (const m of d.messages) { html += bubble(m); last = Math.max(last, m.id); }
-      if (html) { const ty = $(".typing", box); if (ty) ty.remove(); box.insertAdjacentHTML("beforeend", html); box.scrollTop = box.scrollHeight; }
+      for (const m of d.messages) {  // the "thinking" dots stay last: your messages go above them, a reply replaces them
+        last = Math.max(last, m.id);
+        const mine = m.sender === "owner", echo = mine && $(".msg.pending", box), ty = $(".typing", box);
+        if (echo) echo.outerHTML = bubble(m).replace(" new", "");  // the server's copy of a message already shown
+        else if (ty && mine) ty.insertAdjacentHTML("beforebegin", bubble(m));
+        else { if (ty) ty.remove(); box.insertAdjacentHTML("beforeend", bubble(m)); }
+      }
+      if (d.messages.length) box.scrollTop = box.scrollHeight;
+      const st = $(".bb-chatbox .status", win);
+      if (working && st && d.working) st.textContent = d.working;  // live: what Billbom is doing right now
       if (d.mood !== info.mood || d.line !== info.line) { Object.assign(info, d, { messages: [] }); render(); }
     } catch (e) { const st = $(".bb-chatbox .status", win); if (st) st.textContent = e.message; }
     finally { busy = false; }
@@ -225,12 +232,21 @@ const Billbom = (() => {
     if (!box) return;
     st.textContent = "Billbom is working it out from your figures…";
     working++; render();
-    const t = setInterval(pull, 900);
-    setTimeout(() => { if (working && !$(".typing", box)) { box.insertAdjacentHTML("beforeend", '<div class="msg billbo typing" aria-label="Billbom is thinking"><i></i><i></i><i></i></div>'); box.scrollTop = box.scrollHeight; } }, 300);
-    let replies = [];
+    const t = setInterval(pull, 450);
+    // your question shows at once, with the thinking dots under it
+    const ty0 = $(".typing", box), mine = bubble({ sender: "owner", text, ts: Date.now() / 1000 }).replace('class="msg owner', 'class="msg owner pending new');
+    if (ty0) ty0.insertAdjacentHTML("beforebegin", mine); else box.insertAdjacentHTML("beforeend", mine);
+    if (!$(".typing", box)) box.insertAdjacentHTML("beforeend", '<div class="msg billbo typing" aria-label="Billbom is thinking"><i></i><i></i><i></i></div>');
+    box.scrollTop = box.scrollHeight;
+    let replies = [], failed = false;
     try { replies = (await api("/billbom", { text })).replies || []; st.textContent = ""; }
-    catch (e) { st.textContent = e.message; }
-    finally { clearInterval(t); working = Math.max(0, working - 1); await pull(); const ty = $(".typing", box); if (ty) ty.remove(); }
+    catch (e) { st.textContent = e.message; failed = true; }
+    finally {
+      clearInterval(t); working = Math.max(0, working - 1);
+      while (busy) await new Promise(r => setTimeout(r, 30)); await pull();
+      const ty = $(".typing", box); if (ty) ty.remove();
+      $$(".msg.pending", box).forEach(p => { p.classList.remove("pending"); if (failed) p.classList.add("failed"); });
+    }
     const passed = replies.some(r => /passed your question|cannot be reached|needs Billbo's AI/i.test(r.text));
     const own = replies.map(r => r.mascot).filter(Boolean).pop();  // Billbom chose its own mood and gesture
     if (own) { flashMood(own.mood, 6000); setTimeout(() => oct.gesture(own.gesture), 250); }

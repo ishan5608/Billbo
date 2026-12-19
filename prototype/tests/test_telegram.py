@@ -46,6 +46,8 @@ class FakeTelegram:
                 raise urllib.error.URLError(f"cannot reach {self.BOT}sendMessage")
             self.sent.append((str(body["chat_id"]), body["text"]))
             return {"ok": True, "result": {"message_id": 1}}
+        if name == "sendChatAction":  # "typing…" while Billbo works
+            return {"ok": True, "result": True}
         if name in ("deleteWebhook", "getMe"):
             return {"ok": True, "result": True if name == "deleteWebhook" else {"username": "billbo_test_bot"}}
         raise AssertionError("unexpected call " + name)
@@ -101,6 +103,13 @@ class TelegramTests(unittest.TestCase):
         self.assertIn("Owner's note with the photo: Kaveri bill", self.lyzr.calls[1][1])
         self.assertEqual(self.meta.sent, [])
         self.assertEqual(db.rows("SELECT * FROM filings"), [])
+
+    def test_owner_sees_typing_while_billbo_works(self):
+        self.lyzr.handlers.update(router=route("due"))
+        self.tg.push(text="what is due this month?")
+        self.poll()
+        self.assertIn("sendChatAction", self.tg.calls)
+        self.assertLess(self.tg.calls.index("sendChatAction"), self.tg.calls.index("sendMessage"))  # typing before the reply
 
     def test_next_poll_does_not_repeat_messages(self):
         self.tg.push(text="due")

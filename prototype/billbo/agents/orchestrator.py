@@ -1,6 +1,7 @@
 """Orchestrator: routes every owner message to the right agent, keeps an audit trail, and applies
 the plan (Free or Plus). Nothing here files a return or generates a real e-way bill."""
 import contextvars
+import functools
 import json
 import re
 
@@ -27,6 +28,9 @@ AI = " \u00b7 Lyzr"  # shown after the agent name in the chat when a Lyzr agent 
 NOTICE_FORM = re.compile(r"\b(ASMT|DRC|REG|RFD|ADT|CMP|GSTR)[-\s]?\d{1,2}[A-Z]?\b", re.I)
 
 
+_WRITTEN = {}  # (language, English reply) -> the checked rewrite; the same reply is not sent to the Reply Writer twice
+
+
 def _in_owner_language(owner_id, text, agent):
     """Hindi or Kannada owners get every English reply rewritten by the Billbo Reply Writer agent.
     The rewrite is used only if it keeps exactly the same numbers; otherwise the English reply stands."""
@@ -36,6 +40,8 @@ def _in_owner_language(owner_id, text, agent):
     lang = owner["lang"] if owner else "en"
     if lang not in ("hi", "kn") or not _ENGLISH_RUN.search(text):
         return text, agent
+    if (lang, text) in _WRITTEN:
+        return _WRITTEN[(lang, text)], agent if agent.endswith(AI) else agent + AI
     try:
         out = lyzr.chat("writer", f"LANG: {lang}\nMESSAGE:\n{text}")
     except lyzr.LyzrError as e:
@@ -44,17 +50,41 @@ def _in_owner_language(owner_id, text, agent):
     if not lyzr.same_numbers(text, out) or len(out) > 3 * len(text) + 200:
         db.audit(owner_id, "Reply Writer", "translation rejected by number check, sent English", "")
         return text, agent
+    if len(_WRITTEN) > 500:
+        _WRITTEN.clear()
+    _WRITTEN[(lang, text)] = out
     return out, agent if agent.endswith(AI) else agent + AI
 
 
-def say(owner_id, text, agent=AGENT, translate=True):
+def say(owner_id, text, agent=AGENT, translate=True, buttons=None, kind=None):
+    """Record one Billbo reply in the owner's chat. buttons: quick replies [{"label": "Yes", "reply": "yes"}];
+    tapping one sends its reply text as if typed (Telegram buttons, web chat buttons)."""
     if translate:
         text, agent = _in_owner_language(owner_id, text, agent)
-    db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
-           (owner_id, "billbo", _THREAD.get(), text, agent, db.now()))
-    return {"text": text, "agent": agent}
+    buttons = [{"label": str(b["label"])[:40], "reply": str(b["reply"])[:60]} for b in (buttons or [])][:6] or None
+    db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts,buttons) VALUES(?,?,?,?,?,?,?)",
+           (owner_id, "billbo", kind or _THREAD.get(), text, agent, db.now(), json.dumps(buttons) if buttons else None))
+    out = {"text": text, "agent": agent}
+    if buttons:
+        out["buttons"] = buttons
+    return out
 
 
+def _timed(what):
+    """Log how long a message took and which AI calls it waited on (see lyzr.end_turn)."""
+    def wrap(fn):
+        @functools.wraps(fn)
+        def inner(*a, **kw):
+            token = lyzr.begin_turn(a[0] if a else kw.get("owner_id"))
+            try:
+                return fn(*a, **kw)
+            finally:
+                lyzr.end_turn(token, what)
+        return inner
+    return wrap
+
+
+@_timed("message")
 def handle(owner_id, kind, text="", sample_id=None, log=True):
     """Entry point for every incoming message. Returns the list of replies Billbo sent.
     log=False when the caller has already recorded the owner's message (real voice notes)."""
@@ -314,8 +344,10 @@ def _on_text(owner, text):
         dispatch.set_vehicle(dispatch.open_draft(oid)["id"], vehicle)
         return [say(oid, t(owner["lang"], "eway_ready", vehicle=vehicle), dispatch.AGENT)]
     command = low.strip(" .?!")
+    early = None
     if lyzr.enabled() and command not in ("credit", "suppliers", "supplier", "scorecard", "due", "summary"):
-        out = _on_text_ai(owner, text)  # the one-word commands in HELP stay instant and free
+        early = advisor.Early(owner, text) if _likely_question(text) else None
+        out = _on_text_ai(owner, text, early)  # the one-word commands in HELP stay instant and free
         if out is not None:
             return out
     amount = find_amount(text)
@@ -329,7 +361,7 @@ def _on_text(owner, text):
         return [say(oid, returns.deadline_text(), returns.AGENT)]
     if re.search(r"sign|summary|return", low):
         return [_summary(owner)]
-    return advisor.answer(owner, text)  # anything else: a real answer, not a menu
+    return advisor.answer(owner, text, early=early)  # anything else: a real answer, not a menu
 
 
 def _summary(owner):
@@ -366,7 +398,24 @@ def _wants_advice(text):
     return len(text.split()) > 6 or bool(ADVICE.search(text))
 
 
-def _on_text_ai(owner, text):
+# Words that mean a bill, a sale, a notice or a setting, in English, Hinglish or Kanglish: the Router sends
+# these to a specialist, so the Assistant's answer is not started early for them.
+_SPECIALIST = re.compile(r"\b(lakh|lac|lakhs|hazaa?r|crore|thousand|rupees?|rs|maal|maalu|invoice|bill|gstin|sold|"
+                         r"bought|buy|sell|sale|order|dispatch|ship|deliver|truck|lorry|tempo|vehicle|gaadi|notice|bheja|"
+                         r"bhej|liya|diya|becha|kharida|upgrade|downgrade|plan|hindi|kannada|english)\b", re.I)
+
+
+def _likely_question(text):
+    """Worth starting the Assistant's answer before the Router decides (see advisor.Early): a greeting, or a
+    question with no amount, vehicle, notice form or bill or sale words that would send it to a specialist."""
+    if advisor.GREETING.match(text):
+        return True
+    asks = "?" in text or ADVICE.search(text) or re.search(r"\b(what|when|which|who|kya|kab|kitna|kitni)\b", text, re.I)
+    return bool(asks and not find_amount(text) and not find_vehicle(text) and not NOTICE_FORM.search(text)
+                and not _SPECIALIST.search(text) and not re.search(r"[\u0900-\u097F\u0C80-\u0CFF]", text))
+
+
+def _on_text_ai(owner, text, early=None):
     """Handle a message the fixed commands did not catch. None means: fall back to Billbo's own rules."""
     oid = owner["id"]
     r = _route(owner, text)
@@ -387,7 +436,7 @@ def _on_text_ai(owner, text):
     if intent in ("credit", "suppliers", "due", "summary") and _wants_advice(text):
         # "summary aur batao kya karu", "why is my credit held back?": the specialist's figures alone are not
         # an answer, so the Assistant (AI Accountant on Ultra) answers with the same figures and advice.
-        return advisor.answer(owner, text, r["reply_language"])
+        return advisor.answer(owner, text, r["reply_language"], early)
     if intent == "credit":
         return [_credit_status(owner)]
     if intent == "suppliers":
@@ -407,7 +456,7 @@ def _on_text_ai(owner, text):
     if intent in ("plan", "upgrade", "downgrade"):
         return _on_text(owner, text if "ultra" in text.lower() else intent)
     # Greetings, questions, advice, anything else: the Assistant (or, on Billbo Ultra, the AI Accountant).
-    return advisor.answer(owner, text, r["reply_language"])
+    return advisor.answer(owner, text, r["reply_language"], early)
 
 
 def _on_ai_bill(owner, text, direction=None):
@@ -516,6 +565,7 @@ def _log_owner(owner_id, kind, label):
     db.audit(owner_id, AGENT, f"received {kind}", label[:120])
 
 
+@_timed("photo")
 def handle_photo(owner_id, data, mime, caption=""):
     """A real photo of a bill or a notice. The media reader only copies its text; the same Lyzr agents
     and rule checks as for a typed bill or notice then decide what it is and whether it counts."""
@@ -561,6 +611,7 @@ def handle_photo(owner_id, data, mime, caption=""):
     return out
 
 
+@_timed("voice note")
 def handle_voice_note(owner_id, data, mime):
     """A real voice note: transcribed word for word, shown back to the owner, then handled exactly like
     a typed message (bills, dispatch, questions, yes/no answers, in any language)."""

@@ -176,6 +176,22 @@ def owner_for(chat_id):
     return workspace.linked_owner("telegram", chat_id) or config()["chats"].get(str(chat_id))
 
 
+def _typing(chat_id):
+    """Show 'typing…' in the owner's Telegram chat until the returned stop() is called. Telegram clears the
+    indicator after about 5 seconds, so it is sent again every 4 while Billbo works. Never fails the reply."""
+    done = threading.Event()
+
+    def run():
+        while not done.is_set():
+            try:
+                _call("sendChatAction", {"chat_id": int(chat_id), "action": "typing"}, 5)
+            except Exception:  # noqa: BLE001 - a missing indicator must not stop the answer
+                return
+            done.wait(4)
+    threading.Thread(target=run, name="telegram-typing", daemon=True).start()
+    return done.set
+
+
 def handle_update(update):
     from . import workspace
     m = to_message(update)
@@ -203,7 +219,11 @@ def handle_update(update):
         r = orchestrator.say(owner_id, HELP, AGENT)
         send_text(m["from"], r["text"])
         return [r]
-    return whatsapp.handle_message(m, send=send_text, fetch=download, owner_lookup=owner_for, channel="telegram")
+    stop = _typing(m["from"])  # the owner sees Billbo typing at once, not silence while the agents work
+    try:
+        return whatsapp.handle_message(m, send=send_text, fetch=download, owner_lookup=owner_for, channel="telegram")
+    finally:
+        stop()
 
 
 def poll_once(offset=None, wait=POLL_SECONDS):

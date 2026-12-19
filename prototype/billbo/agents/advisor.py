@@ -16,8 +16,10 @@ The rules that keep Billbo safe still hold:
 * If Lyzr is off or down, Billbo still answers from the same facts and passes open questions to the
   accountant, so nothing goes unanswered.
 """
+import contextvars
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 
 from .. import db, lyzr, plans, rules
 from ..util import inr
@@ -181,8 +183,9 @@ def split_mascot(text):
     return body, {"mood": mood, "gesture": gesture if gesture in GESTURES else "none", "say": plain(fields.get("say", ""))[:140]}
 
 
-def _ask(agent, owner, question, mode, lang, fact_text):
-    """The agent's answer, checked. Returns (text, mascot control or None); only Billbom (master) gets the control."""
+def _ask(agent, owner, question, mode, lang, fact_text, notes=None):
+    """The agent's answer, checked. Returns (text, mascot control or None); only Billbom (master) gets the control.
+    notes: a list to collect audit lines in instead of writing them (an early answer that may not be used)."""
     if mode == "question" and GREETING.match(question):
         mode = "greeting (reply warmly in at most two short sentences, with the one most useful fact)"
     msg = (f"MODE: {mode}\nREPLY IN: {LANGS.get(lang, 'English')}\n\nFACTS (computed by Billbo's code; the only "
@@ -192,8 +195,8 @@ def _ask(agent, owner, question, mode, lang, fact_text):
     answer = lyzr.chat(agent, msg)
     bad = unknown_numbers(answer, fact_text, question)
     if bad:  # one more try, saying exactly what went wrong
-        db.audit(owner["id"], MASTER if agent == "master" else ASSISTANT, "answer used figures not in the facts; asked again",
-                 ", ".join(bad)[:120])
+        note = (MASTER if agent == "master" else ASSISTANT, "answer used figures not in the facts; asked again", ", ".join(bad)[:120])
+        db.audit(owner["id"], *note) if notes is None else notes.append(note)
         answer = lyzr.chat(agent, msg + "\n\nYour last answer used figures that are not in FACTS (" + ", ".join(bad)
                            + "). Answer again using only figures from FACTS, or none.")
         bad = unknown_numbers(answer, fact_text, question)
@@ -270,17 +273,51 @@ def _offline(owner, question):
     return [_escalate(owner, question, "AI unavailable")]
 
 
-def answer(owner, question, lang=None):
-    """Answer any message the specialist agents did not take. Ultra owners get the AI Accountant."""
-    from .orchestrator import AI, say
+def _plan(owner, question, lang=None):
+    """Who answers, in which language, from which facts. None when the AI is off."""
     lang = question_language(question) or (lang if lang in LANGS else owner["lang"])  # the question's own language first
-    ultra = plans.is_ultra(owner)
-    agent, name = ("master", MASTER) if ultra and lyzr.has_agent("master") else ("assistant", ASSISTANT)
+    agent, name = ("master", MASTER) if plans.is_ultra(owner) and lyzr.has_agent("master") else ("assistant", ASSISTANT)
     if not lyzr.enabled() or not lyzr.has_agent(agent):
+        return None
+    return {"agent": agent, "name": name, "lang": lang, "facts": facts(owner, deep=agent == "master")}
+
+
+_EARLY = ThreadPoolExecutor(max_workers=4, thread_name_prefix="billbo-early")
+
+
+class Early:
+    """Speed: start the answer while the Router is still reading the message, instead of after it. Most free-form
+    questions end up with the Assistant (or Billbom) anyway, so the owner waits for one AI call, not two in a row.
+    If the Router sends the message elsewhere, or asks for another reply language, this answer is not used."""
+
+    def __init__(self, owner, question):
+        self.question, self.notes, self.future = question, [], None
+        self.plan = _plan(owner, question)  # facts are read here, in the caller's thread
+        if self.plan:
+            p, ctx = self.plan, contextvars.copy_context()  # the turn's timing log counts this call too
+            self.future = _EARLY.submit(ctx.run, _ask, p["agent"], owner, question, "question", p["lang"], p["facts"], self.notes)
+
+    def fits(self, plan):
+        return bool(self.future and plan and plan["agent"] == self.plan["agent"] and plan["lang"] == self.plan["lang"])
+
+
+def answer(owner, question, lang=None, early=None):
+    """Answer any message the specialist agents did not take. Ultra owners get the AI Accountant.
+    early: an Early answer already on its way for this question, used if it fits."""
+    from .orchestrator import AI, say
+    p = _plan(owner, question, lang)
+    if not p:
         return _offline(owner, question)
-    fact_text = facts(owner, deep=agent == "master")
+    agent, name, fact_text = p["agent"], p["name"], p["facts"]
     try:
-        text, control = _ask(agent, owner, question, "question", lang, fact_text)
+        if early and early.question == question and early.fits(p):
+            try:
+                text, control = early.future.result()
+            finally:
+                for note in early.notes:
+                    db.audit(owner["id"], *note)
+        else:
+            text, control = _ask(agent, owner, question, "question", p["lang"], fact_text)
     except Escalate as e:
         return [_escalate(owner, question, str(e))]
     except lyzr.LyzrError as e:

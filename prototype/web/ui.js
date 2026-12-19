@@ -265,45 +265,61 @@ function mountChat(el, { mode, ownerId, onChange, placeholder, chips = [] }) {
     <button type="button" class="quiet rec">Record</button>` : ""}
     <input type="text" maxlength="1500" autocomplete="off" aria-label="Message" placeholder="${esc(placeholder || "Type a message")}"><button type="submit">Send</button></form></div>`;
   const box = $(".msgs", el), status = $(".status", el), input = $("input[type=text]", el);
-  let last = 0, busy = false, stopped = false, rec = null, first = true;
+  let last = 0, busy = false, stopped = false, rec = null, first = true, waitLine = "";
   const q = ownerId ? `&owner_id=${ownerId}` : "";
   const who = m => m.sender === "owner" ? "You" : m.sender === "accountant" ? (m.agent || "Accountant") :
     /^Billbom/.test(m.agent || "") ? m.agent : (m.agent ? `Billbo, ${m.agent}` : "Billbo");
   const label = m => mode === "accountant" && m.sender === "owner" ? "Client" : who(m);
+  const self = mode === "owner" ? "owner" : "accountant";  // whose messages this chat sends
+  // the "working" dots always stay the last bubble: our own messages go above them, a reply replaces them
+  function place(html, mine) {
+    const typing = $(".typing", box);
+    if (typing && mine) typing.insertAdjacentHTML("beforebegin", html);
+    else { if (typing) typing.remove(); box.insertAdjacentHTML("beforeend", html); }
+  }
   async function poll() {
     if (busy || stopped) return; busy = true;
     try {
       const d = await api(`/messages?after=${last}${q}`);
       for (const m of d.messages) {
         last = Math.max(last, m.id);
-        const typing = $(".typing", box);
-        if (typing && m.sender !== "owner") typing.remove();
-        box.insertAdjacentHTML("beforeend", `<div class="msg ${esc(m.sender)}${m.kind === "billbom" ? " k-billbom" : ""}${first ? "" : " new"}"><span class="by">${esc(label(m))}</span>${esc(m.text)}<time>${ftime(m.ts)}</time></div>`);
+        const mine = m.sender === self, echo = mine && $(".msg.pending", box);
+        const msg = `<div class="msg ${esc(m.sender)}${m.kind === "billbom" ? " k-billbom" : ""}${first || echo ? "" : " new"}"><span class="by">${esc(label(m))}</span>${esc(m.text)}<time>${ftime(m.ts)}</time></div>`;
+        if (echo) echo.outerHTML = msg;  // the server's copy of a message we already showed
+        else place(msg, mine);
       }
       first = false;
+      if (waitLine) status.textContent = d.working || waitLine;  // live: "Reading the bill…", "Billbo Assistant is writing…"
       if (d.messages.length) { box.scrollTop = box.scrollHeight; onChange && onChange(); }
     } catch (e) { status.textContent = e.message; } finally { busy = false; }
   }
-  async function send(fn, waiting) {
-    // a "Billbo is typing" bubble while the agents work; the status line says what is happening
-    status.textContent = waiting; const t = setInterval(poll, 800); let done = false;
+  async function send(fn, waiting, shown) {
+    // what was sent shows at once, then a "Billbo is typing" bubble under it while the agents work
+    if (shown) place(`<div class="msg ${self} pending new"><span class="by">${mode === "owner" ? "You" : "Accountant"}</span>${esc(shown)}<time>${ftime(Date.now() / 1000)}</time></div>`, true);
+    status.textContent = waitLine = waiting; const t = setInterval(poll, 400);
     document.dispatchEvent(new CustomEvent("billbo:working"));  // Billbom (the mascot) switches to its active look
-    setTimeout(() => { if (!done && !$(".typing", box)) { box.insertAdjacentHTML("beforeend", '<div class="msg billbo typing" aria-label="Billbo is working"><i></i><i></i><i></i></div>'); box.scrollTop = box.scrollHeight; } }, 350);
-    try { await fn(); status.textContent = ""; } catch (e) { status.textContent = e.message; }
-    finally { done = true; clearInterval(t); await poll(); const ty = $(".typing", box); if (ty) ty.remove();
-      document.dispatchEvent(new CustomEvent("billbo:done")); }
+    if (!$(".typing", box)) box.insertAdjacentHTML("beforeend", `<div class="msg billbo typing" aria-label="${mode === "owner" ? "Billbo is working" : "Sending"}"><i></i><i></i><i></i></div>`);
+    box.scrollTop = box.scrollHeight;
+    let failed = false;
+    try { await fn(); waitLine = ""; status.textContent = ""; } catch (e) { waitLine = ""; status.textContent = e.message; failed = true; }
+    finally {
+      clearInterval(t); while (busy) await new Promise(r => setTimeout(r, 30)); await poll();
+      const ty = $(".typing", box); if (ty) ty.remove();
+      $$(".msg.pending", box).forEach(p => { p.classList.remove("pending"); if (failed) p.classList.add("failed"); });
+      document.dispatchEvent(new CustomEvent("billbo:done"));
+    }
   }
   $$(".chip", el).forEach(b => b.onclick = () => { const c = chips[+b.dataset.n]; if (c.run) return c.run(); input.value = c.text; $("form", el).requestSubmit(); });
   $("form", el).onsubmit = e => {
     e.preventDefault(); const text = input.value.trim(); if (!text) return; input.value = "";
-    if (mode === "owner") send(() => api("/chat", { text }), "Billbo is working on it…");
-    else send(() => api("/note", { owner_id: ownerId, text }).then(r => { if (r.sent_to && r.sent_to.length) toast("Sent. Also delivered to the client's Telegram."); }), "Sending…");
+    if (mode === "owner") send(() => api("/chat", { text }), "Billbo is working on it…", text);
+    else send(() => api("/note", { owner_id: ownerId, text }).then(r => { if (r.sent_to && r.sent_to.length) toast("Sent. Also delivered to the client's Telegram."); }), "Sending…", text);
   };
   if (mode === "owner") {
     $("input[type=file]", el).onchange = async e => {
       const f = e.target.files[0]; e.target.value = ""; if (!f) return;
       const [mime, buf] = await shrinkPhoto(f);
-      send(() => api("/chat/media", { kind: "photo", mime, data: b64(buf) }), "Reading the bill…");
+      send(() => api("/chat/media", { kind: "photo", mime, data: b64(buf) }), "Reading the bill…", f.type === "application/pdf" ? "PDF: " + f.name : "Photo");
     };
     const recBtn = $(".rec", el);
     const stopRec = async () => {
@@ -311,7 +327,7 @@ function mountChat(el, { mode, ownerId, onChange, placeholder, chips = [] }) {
       r.proc.disconnect(); r.stream.getTracks().forEach(t => t.stop());
       const rate = r.ctx.sampleRate; await r.ctx.close(); recBtn.textContent = "Record";
       if (Date.now() - r.started < 700) { status.textContent = "Too short. Hold on a little longer."; return; }
-      send(() => api("/chat/media", { kind: "audio", mime: "audio/wav", data: b64(wavFrom(r.chunks, rate)) }), "Listening…");
+      send(() => api("/chat/media", { kind: "audio", mime: "audio/wav", data: b64(wavFrom(r.chunks, rate)) }), "Listening…", "Voice note");
     };
     recBtn.onclick = async () => {
       if (rec) return stopRec();

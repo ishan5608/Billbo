@@ -242,6 +242,7 @@ dialog.palette::backdrop { background:rgba(10,12,13,.55); backdrop-filter:blur(2
 .chip { background:transparent; color:var(--ink-2); border:1px solid var(--rule); border-radius:999px; font-weight:500; font-size:13px; padding:5px 12px; }
 .chip:hover { border-color:var(--green); color:var(--green); }
 .msg.new { animation:arrive .22s ease-out; }
+.msg.pending { opacity:.7; } .msg.failed { opacity:.6; outline:1px dashed var(--muted); }
 @keyframes arrive { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
 .msg.typing { display:flex; gap:5px; align-items:center; padding:12px 14px; }
 .msg.typing i { width:7px; height:7px; border-radius:50%; background:var(--muted); animation:dot 1.1s infinite ease-in-out; }

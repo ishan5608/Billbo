@@ -9,13 +9,21 @@ still comes from the rule engine, and every AI answer is checked before Billbo u
 Switch it on by putting LYZR_API_KEY in prototype/.env (see .env.example). Agent IDs live in
 prototype/lyzr_agents.json. Check the connection with:  python -m billbo.lyzr
 """
+import contextvars
+import http.client
+import io
 import json
 import os
 import re
+import ssl
+import sys
+import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
+from collections import deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -64,15 +72,156 @@ def enabled():
     return bool(c["api_key"]) and not c["off"]
 
 
+# Speed: keep connections to Lyzr open and share them between the server's threads (every web request runs in
+# a new thread), so an AI call skips the TCP and TLS handshake. warm_up() opens one when Billbo starts. A
+# connection idle for longer than IDLE_MAX is closed rather than reused (a network may have dropped it
+# silently), and one that Lyzr closed is reopened once. A call that timed out is never repeated here.
+IDLE_MAX = 45
+_pool, _pool_lock = {}, threading.Lock()
+_SSL = ssl.create_default_context()
+
+
+def _open(scheme, host):
+    if scheme == "https":
+        return http.client.HTTPSConnection(host, timeout=TIMEOUT, context=_SSL)
+    return http.client.HTTPConnection(host, timeout=TIMEOUT)
+
+
+def _take(scheme, host):
+    """An open connection from the pool, or a new one. Returns (connection, reused)."""
+    now = time.time()
+    with _pool_lock:
+        idle = _pool.get((scheme, host), [])
+        while idle:
+            conn, since = idle.pop()
+            if now - since < IDLE_MAX and conn.sock is not None:
+                return conn, True
+            conn.close()
+    return _open(scheme, host), False
+
+
+def _give_back(scheme, host, conn):
+    with _pool_lock:
+        idle = _pool.setdefault((scheme, host), [])
+        if len(idle) < 8:
+            idle.append((conn, time.time()))
+            return
+    conn.close()
+
+
+def warm_up():
+    """Open a connection to Lyzr in the background, so the first message does not wait for the handshake."""
+    def go():
+        try:
+            u = urllib.parse.urlsplit(config()["base_url"])
+            conn = _open(u.scheme, u.netloc)
+            conn.connect()
+            _give_back(u.scheme, u.netloc, conn)
+        except Exception:  # noqa: BLE001 - only a head start; the first call connects anyway
+            pass
+    if enabled() and not (os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY")):
+        threading.Thread(target=go, name="lyzr-warm-up", daemon=True).start()
+
+
 def _http_post(url, headers, body):
-    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-        return json.loads(r.read().decode("utf-8"))
+    if os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY"):  # behind a proxy: urllib knows how
+        req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            return json.loads(r.read().decode("utf-8"))
+    u = urllib.parse.urlsplit(url)
+    path, data = (u.path or "/") + (f"?{u.query}" if u.query else ""), json.dumps(body).encode("utf-8")
+    for attempt in range(2):
+        conn, reused = _take(u.scheme, u.netloc)
+        try:
+            conn.request("POST", path, body=data, headers=headers)
+            r = conn.getresponse()
+            raw = r.read()
+        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, http.client.RemoteDisconnected,
+                http.client.CannotSendRequest, http.client.ResponseNotReady) as e:
+            conn.close()
+            if reused and attempt == 0:
+                continue  # the kept-open connection had gone stale: once more on a new one
+            raise urllib.error.URLError(e) from e
+        except http.client.HTTPException as e:
+            conn.close()
+            raise urllib.error.URLError(e) from e
+        except OSError:
+            conn.close()
+            raise
+        if r.getheader("connection", "").lower() == "close" or r.will_close:
+            conn.close()
+        else:
+            _give_back(u.scheme, u.netloc, conn)
+        if r.status >= 400:
+            raise urllib.error.HTTPError(url, r.status, r.reason, r.headers, io.BytesIO(raw))
+        return json.loads(raw.decode("utf-8"))
+    raise urllib.error.URLError("connection lost")
 
 
 # Tests replace this with a fake so they never touch the network.
 _transport = _http_post
-STATS = {"calls": 0, "failures": 0, "seconds": 0.0}
+STATS = {"calls": 0, "failures": 0, "seconds": 0.0, "agents": {}, "recent": deque(maxlen=20)}
+# Every AI call made while answering one message, so the server log shows where the time went.
+TURN = contextvars.ContextVar("lyzr_turn", default=None)
+# What Billbo is doing right now for each owner, shown in the web chat while they wait ("Reading the bill…").
+OWNER = contextvars.ContextVar("lyzr_owner", default=None)
+DOING = {"router": "Reading your message", "assistant": "Billbo Assistant is writing your answer",
+         "master": "Billbom is thinking it through", "writer": "Putting the reply in your language",
+         "intake": "Reading the bill", "reader": "Reading the photo", "notice": "Reading the notice",
+         "returns": "Preparing your summary", "reminder": "Drafting the reminder"}
+_busy, _busy_lock = {}, threading.Lock()  # owner id -> the agents working for them, latest last
+
+
+def _busy_mark(agent, on):
+    oid = OWNER.get()
+    if oid is None:
+        return
+    with _busy_lock:
+        now = _busy.setdefault(oid, [])
+        if on:
+            now.append(agent)
+        elif agent in now:
+            now.remove(agent)
+
+
+def activity(owner_id):
+    """'Billbo Assistant is writing your answer', or '' when no AI agent is working for this owner."""
+    with _busy_lock:
+        now = _busy.get(owner_id) or []
+        return DOING.get(now[-1], "Working on it") + "…" if now else ""
+
+
+def _timed(agent, seconds, ok):
+    a = STATS["agents"].setdefault(agent, {"calls": 0, "seconds": 0.0, "slowest": 0.0})
+    a["calls"] += 1
+    a["seconds"] = round(a["seconds"] + seconds, 3)
+    a["slowest"] = round(max(a["slowest"], seconds), 3)
+    turn = TURN.get()
+    if turn is not None:
+        turn.append((agent, seconds, ok))
+
+
+def begin_turn(owner_id=None):
+    """Start counting this message's AI calls. Returns a token for end_turn(), or None inside a turn already."""
+    if TURN.get() is not None:
+        return None
+    return TURN.set([]), time.time(), OWNER.set(owner_id)
+
+
+def end_turn(token, what=""):
+    """Log the message's total time and each AI call in it: '[billbo] 3.42s text, AI: router 1.10s, assistant 3.20s'."""
+    if not token:
+        return
+    calls, total = TURN.get() or [], time.time() - token[1]
+    TURN.reset(token[0])
+    OWNER.reset(token[2])
+    if not calls:
+        return
+    spent = sum(c[1] for c in calls)
+    line = (f"{total:.2f}s {what}, AI: " + ", ".join(f"{a} {sec:.2f}s{'' if ok else ' (failed)'}" for a, sec, ok in calls)
+            + (f" (overlapping, {spent:.2f}s of calls)" if spent > total + 0.05 else ""))
+    STATS["recent"].append(line)
+    print("[billbo]", line, file=sys.stderr, flush=True)
 
 
 def has_agent(agent):
@@ -97,12 +246,24 @@ def chat(agent, message, session_id=None, assets=None):
         body["assets"] = list(assets)
     headers = {"Content-Type": "application/json", "x-api-key": c["api_key"]}
     last = None
+    _busy_mark(agent, True)
+    try:
+        return _chat_tries(agent, c, headers, body)
+    finally:
+        _busy_mark(agent, False)
+
+
+def _chat_tries(agent, c, headers, body):
+    last = None
     for attempt in range(RETRIES + 1):
         t0 = time.time()
         STATS["calls"] += 1
         try:
-            data = _transport(c["base_url"].rstrip("/") + "/v3/inference/chat/", headers, body)
-            STATS["seconds"] += time.time() - t0
+            try:
+                data = _transport(c["base_url"].rstrip("/") + "/v3/inference/chat/", headers, body)
+            finally:
+                STATS["seconds"] += time.time() - t0
+            _timed(agent, time.time() - t0, True)
             text = data.get("response") if isinstance(data, dict) else None
             if isinstance(text, dict):  # some deployments wrap the answer
                 text = text.get("response") or json.dumps(text, ensure_ascii=False)
@@ -112,11 +273,14 @@ def chat(agent, message, session_id=None, assets=None):
         except urllib.error.HTTPError as e:
             last = LyzrError(f"HTTP {e.code}")
             STATS["failures"] += 1
+            _timed(agent, time.time() - t0, False)
             if e.code < 500 and e.code != 429:
                 break  # bad key or bad request: retrying will not help
         except (urllib.error.URLError, TimeoutError, OSError, ValueError, LyzrError) as e:
             last = e if isinstance(e, LyzrError) else LyzrError(type(e).__name__)
             STATS["failures"] += 1
+            if not isinstance(e, LyzrError) or str(e) != "empty answer":
+                _timed(agent, time.time() - t0, False)
         time.sleep(0.5 * (attempt + 1))
     raise last
 
@@ -272,7 +436,7 @@ def to_int(v):
 def status():
     c = config()
     return {"enabled": enabled(), "agents": {k: {"name": v["name"], "model": v["model"]}
-                                            for k, v in c["agents"].items()}, "stats": dict(STATS)}
+                                            for k, v in c["agents"].items()}, "stats": dict(STATS, recent=list(STATS["recent"]))}
 
 
 def _check_photo(path):

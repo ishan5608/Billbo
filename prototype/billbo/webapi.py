@@ -214,7 +214,8 @@ def _route(method, path, q, body, token):
         return 200, db.rows("SELECT * FROM audit WHERE owner_id=? ORDER BY id DESC LIMIT 80", (o["id"],)), {}
     if p == "/messages" and method == "GET":
         return 200, {"messages": db.rows("SELECT * FROM messages WHERE owner_id=? AND id>? ORDER BY id",
-                                         (o["id"], int(q.get("after", 0) or 0)))}, {}
+                                         (o["id"], int(q.get("after", 0) or 0))),
+                     "working": lyzr.activity(o["id"])}, {}  # what the AI agents are doing for this owner now
     if p == "/client" and method == "GET" and sess["role"] == "accountant":
         return 200, dict(overview(o), parties=workspace.parties(o["id"]), drafts=_drafts(o["id"]),
                          review=[dict(b, problems=json.loads(b["problems"] or "[]")) for b in ledger.review_queue(o["id"])]), {}
@@ -237,7 +238,8 @@ def _route(method, path, q, body, token):
             return 200, dict(now, asking=asking, ultra=plans.is_ultra(o), price=rules.value("PRICE-ULTRA"),
                              features=plans.ULTRA_FEATURES, ai=lyzr.enabled() and lyzr.has_agent("master"), name=o["name"],
                              messages=db.rows("SELECT * FROM messages WHERE owner_id=? AND kind='billbom' AND id>? "
-                                              "ORDER BY id", (o["id"], after)) if q.get("thread") else []), {}
+                                              "ORDER BY id", (o["id"], after)) if q.get("thread") else [],
+                             working=lyzr.activity(o["id"])), {}
         if p == "/billbom" and method == "POST":  # the chat window: the same as typing /Billbom in any chat
             text = str(body.get("text", "")).strip()[:2000]
             return 200, {"replies": orchestrator.handle(o["id"], "text", "/Billbom " + text)}, {}

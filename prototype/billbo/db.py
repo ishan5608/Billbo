@@ -48,6 +48,7 @@ COLUMNS = {
     "owners": {"phone": "TEXT", "city": "TEXT", "email": "TEXT", "ts": "REAL"},
     "bills": {"source": "TEXT", "note": "TEXT", "edited_ts": "REAL"},
     "customers": {"owner_id": "INTEGER"},
+    "messages": {"buttons": "TEXT"},  # JSON quick replies [{"label", "reply"}] (orchestrator.say)
 }
 # Tables a demo reset clears. Sessions, channel links, link codes, the WhatsApp seen-list and the
 # 360dialog message counter survive a reset, so nobody has to sign in or link a phone again.

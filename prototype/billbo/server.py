@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import db, dialog360, lyzr, media, plans, rules, telegram, twilio_wa, webapi, whatsapp
+from . import db, dialog360, lyzr, media, plans, rules, scheduler, telegram, twilio_wa, webapi, whatsapp
 from .agents import intake, itc_guard, ledger, orchestrator, returns
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -313,6 +313,8 @@ def serve(port=8000, host="127.0.0.1"):
     print("  Voice notes heard by:  " + (", then ".join(media.voice_readers()) or
                                          "nobody (double-click setup_voice.bat to install free offline Whisper)"))
     media.warm_up()
+    lyzr.warm_up()  # open the connection to Lyzr now, not on the first message
+    scheduler.start()  # Billbo's clock: due-date nudges, the weekly digest (jobs register in their modules)
     w = whatsapp.status()
     print("  WhatsApp:              " + (f"on, webhook at /webhook/whatsapp, {w['numbers']} linked number(s)"
                                          if w["enabled"] else "off (missing " + ", ".join(w["missing"]) + ")"))
