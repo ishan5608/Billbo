@@ -196,7 +196,7 @@ const Billbom = (() => {
         ["Is my credit safe?", "Is my credit safe, and what should I do about anything held back?"], ["Cash for GST", "How much cash should I keep aside for GST this month?"],
         ["This week's digest", "Send me this week's digest"]]
         .map(([l, t]) => `<button type="button" class="chip" data-t="${esc(t)}">${esc(l)}</button>`).join("")}</div>
-      <label class="small muted bb-digest" style="display:flex;gap:6px;align-items:center;padding:0 12px 6px"><input type="checkbox" ${info.digest ? "checked" : ""}> Weekly digest from Billbom, Mondays at 9:00</label>
+      <label class="small muted bb-digest"><input type="checkbox" ${info.digest ? "checked" : ""}> Weekly digest from Billbom, Mondays at 9:00</label>
       <form class="bar"><input type="text" maxlength="1500" autocomplete="off" aria-label="Message to Billbom" placeholder="Ask Billbom anything about your GST"><button type="submit">Send</button></form></div>`;
     last = 0;
     const box = $(".msgs", body);
