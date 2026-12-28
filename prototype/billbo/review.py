@@ -141,33 +141,68 @@ def next_deadline(owner_id, deadlines):
     return min(ahead, key=lambda d: d["days_left"]) if ahead else None
 
 
+def _plural(n):
+    return "s" if n != 1 else ""
+
+
+def _notice_term(c):
+    n = c["notices"]
+    if n:
+        return 40 * n, "notice", "notice" if n == 1 else f"{n} notices", "bad"
+    return None
+
+
+def _question_term(c):
+    n = c["questions"]
+    if n:
+        return 15 * n, "question", f"{n} question{_plural(n)} for you", "warn"
+    return None
+
+
+def _review_term(c):
+    if c["review"]:
+        return 10 * min(c["review"], 10), "review", f"{c['review']} to review", "warn"
+    return None
+
+
+def _credit_term(c):
+    if c["at_risk"] >= 1:
+        return min(40, int(c["at_risk"] // 1000) + 5), "credit", f"{inr(c['at_risk'])} at risk", "bad"
+    return None
+
+
+def _drafts_term(c):
+    n = c["drafts"]
+    if n:
+        return 5 * n, "drafts", f"{n} draft{_plural(n)} waiting", "warn"
+    return None
+
+
+def _has_open_work(c):
+    return c["review"] or c["notices"] or c["questions"] or (c["bills"] and not c["ready"])
+
+
+def _deadline_term(c, deadline):
+    if not (deadline and _has_open_work(c) and deadline["days_left"] <= 7):
+        return None
+    days = deadline["days_left"]
+    when = "today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days"
+    return 5 * (8 - days), "deadline", f"{DEADLINE_RETURNS[deadline['id']]} due {when}", "bad" if days <= 2 else "warn"
+
+
 def attention(c, deadline=None):
     """(score, reasons) for one client row. Plain arithmetic, so the order is explainable: each reason
     shown is a term in the sum. Notices weigh most (they carry legal reply dates), then unanswered
     questions, bills in review, credit at risk, other drafts; a near deadline raises a client with open work."""
+    terms = [_notice_term(c), _question_term(c), _review_term(c), _credit_term(c), _drafts_term(c),
+             _deadline_term(c, deadline)]
     why, score = [], 0
-
-    def add(points, kind, text, level):
-        nonlocal score
+    for term in terms:
+        if term is None:
+            continue
+        points, kind, text, level = term
         score += points
         why.append({"kind": kind, "text": text, "level": level})
-
-    if c["notices"]:
-        add(40 * c["notices"], "notice", "notice" if c["notices"] == 1 else f"{c['notices']} notices", "bad")
-    if c["questions"]:
-        add(15 * c["questions"], "question",
-            f"{c['questions']} question{'s' if c['questions'] != 1 else ''} for you", "warn")
-    if c["review"]:
-        add(10 * min(c["review"], 10), "review", f"{c['review']} to review", "warn")
-    if c["at_risk"] >= 1:
-        add(min(40, int(c["at_risk"] // 1000) + 5), "credit", f"{inr(c['at_risk'])} at risk", "bad")
-    if c["drafts"]:
-        add(5 * c["drafts"], "drafts", f"{c['drafts']} draft{'s' if c['drafts'] != 1 else ''} waiting", "warn")
-    open_work = c["review"] or c["notices"] or c["questions"] or (c["bills"] and not c["ready"])
-    if deadline and open_work and deadline["days_left"] <= 7:
-        days = deadline["days_left"]
-        when = "today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days"
-        add(5 * (8 - days), "deadline", f"{DEADLINE_RETURNS[deadline['id']]} due {when}", "bad" if days <= 2 else "warn")
     return score, why
 
 
