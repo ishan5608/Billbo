@@ -268,34 +268,47 @@ def chat(agent, message, session_id=None, assets=None):
         _busy_mark(agent, False)
 
 
+def _answer_text(data):
+    """The answer text in a chat reply. Raises LyzrError when it is empty."""
+    text = data.get("response") if isinstance(data, dict) else None
+    if isinstance(text, dict):  # some deployments wrap the answer
+        text = text.get("response") or json.dumps(text, ensure_ascii=False)
+    if not isinstance(text, str) or not text.strip():
+        raise LyzrError("empty answer")
+    return text.strip()
+
+
+def _chat_attempt(agent, c, headers, body, t0):
+    try:
+        data = _transport(c["base_url"].rstrip("/") + "/v3/inference/chat/", headers, body)
+    finally:
+        STATS["seconds"] += time.time() - t0
+    _timed(agent, time.time() - t0, True)
+    return _answer_text(data)
+
+
+def _chat_failure(agent, e, t0):
+    """Count one failed attempt. Returns (the LyzrError to raise, whether retrying can help)."""
+    STATS["failures"] += 1
+    if isinstance(e, urllib.error.HTTPError):
+        _timed(agent, time.time() - t0, False)
+        return LyzrError(f"HTTP {e.code}"), e.code >= 500 or e.code == 429  # bad key or bad request: no retry
+    if not isinstance(e, LyzrError) or str(e) != "empty answer":
+        _timed(agent, time.time() - t0, False)
+    return (e if isinstance(e, LyzrError) else LyzrError(type(e).__name__)), True
+
+
 def _chat_tries(agent, c, headers, body):
     last = None
     for attempt in range(RETRIES + 1):
         t0 = time.time()
         STATS["calls"] += 1
         try:
-            try:
-                data = _transport(c["base_url"].rstrip("/") + "/v3/inference/chat/", headers, body)
-            finally:
-                STATS["seconds"] += time.time() - t0
-            _timed(agent, time.time() - t0, True)
-            text = data.get("response") if isinstance(data, dict) else None
-            if isinstance(text, dict):  # some deployments wrap the answer
-                text = text.get("response") or json.dumps(text, ensure_ascii=False)
-            if not isinstance(text, str) or not text.strip():
-                raise LyzrError("empty answer")
-            return text.strip()
-        except urllib.error.HTTPError as e:
-            last = LyzrError(f"HTTP {e.code}")
-            STATS["failures"] += 1
-            _timed(agent, time.time() - t0, False)
-            if e.code < 500 and e.code != 429:
-                break  # bad key or bad request: retrying will not help
+            return _chat_attempt(agent, c, headers, body, t0)
         except (urllib.error.URLError, TimeoutError, OSError, ValueError, LyzrError) as e:
-            last = e if isinstance(e, LyzrError) else LyzrError(type(e).__name__)
-            STATS["failures"] += 1
-            if not isinstance(e, LyzrError) or str(e) != "empty answer":
-                _timed(agent, time.time() - t0, False)
+            last, retry = _chat_failure(agent, e, t0)
+            if not retry:
+                break
         time.sleep(0.5 * (attempt + 1))
     raise last
 
