@@ -138,37 +138,43 @@ class Handler(BaseHTTPRequestHandler):
             if u.path in PAGES:
                 f = WEB / PAGES[u.path]
                 return self._send(200, f.read_bytes(), TYPES[f.suffix])
-            oid = int(q.get("owner_id", 0) or 0)
-            if u.path == "/api/version":
-                return self._json({"code": CODE, "started": STARTED, "pid": os.getpid()})
-            if u.path == "/api/owners":
-                return self._json(db.rows("SELECT id,name,business,plan,lang FROM owners ORDER BY id"))
-            if u.path == "/api/samples":
-                return self._json(intake.samples())
-            if u.path == "/api/messages":
-                return self._json({"owner": orchestrator.owner_row(oid), "messages": db.rows(
-                    "SELECT * FROM messages WHERE owner_id=? AND id>? ORDER BY id", (oid, int(q.get("after", 0))))})
-            if u.path == "/api/dashboard":
-                return self._json(dashboard())
-            if u.path == "/api/client":
-                d = client_detail(oid)
-                return self._json(d) if d else self._json({"error": "unknown client"}, 404)
-            if u.path == "/api/ai":
-                return self._json(dict(lyzr.status(), media=media.status(), whatsapp=whatsapp.status(), twilio=twilio_wa.status(),
-                                       dialog360=dialog360.status(), telegram=telegram.status()))
-            if u.path == "/webhook/whatsapp":
-                challenge = whatsapp.verify(q)
-                if challenge is None:
-                    return self._send(403, "verification failed", "text/plain")
-                return self._send(200, challenge, "text/plain")
-            if u.path == "/api/rules":
-                return self._json(rules.all_cards())
-            if u.path == "/api/pack.csv":
-                return self._send(200, pack_csv(oid), "text/csv",
-                                  {"Content-Disposition": f'attachment; filename="billbo_pack_{oid}.csv"'})
-            self._json({"error": "not found"}, 404)
+            return self._get_legacy(u, q)
         except Exception as e:  # keep the demo server alive and show the reason
             self._json({"error": str(e)}, 500)
+
+    def _get_legacy(self, u, q):
+        oid = int(q.get("owner_id", 0) or 0)
+        if u.path == "/api/version":
+            return self._json({"code": CODE, "started": STARTED, "pid": os.getpid()})
+        if u.path == "/api/owners":
+            return self._json(db.rows("SELECT id,name,business,plan,lang FROM owners ORDER BY id"))
+        if u.path == "/api/samples":
+            return self._json(intake.samples())
+        if u.path == "/api/messages":
+            return self._json({"owner": orchestrator.owner_row(oid), "messages": db.rows(
+                "SELECT * FROM messages WHERE owner_id=? AND id>? ORDER BY id", (oid, int(q.get("after", 0))))})
+        if u.path == "/api/dashboard":
+            return self._json(dashboard())
+        if u.path == "/api/client":
+            d = client_detail(oid)
+            return self._json(d) if d else self._json({"error": "unknown client"}, 404)
+        return self._get_misc(u, q, oid)
+
+    def _get_misc(self, u, q, oid):
+        if u.path == "/api/ai":
+            return self._json(dict(lyzr.status(), media=media.status(), whatsapp=whatsapp.status(), twilio=twilio_wa.status(),
+                                   dialog360=dialog360.status(), telegram=telegram.status()))
+        if u.path == "/webhook/whatsapp":
+            challenge = whatsapp.verify(q)
+            if challenge is None:
+                return self._send(403, "verification failed", "text/plain")
+            return self._send(200, challenge, "text/plain")
+        if u.path == "/api/rules":
+            return self._json(rules.all_cards())
+        if u.path == "/api/pack.csv":
+            return self._send(200, pack_csv(oid), "text/csv",
+                              {"Content-Disposition": f'attachment; filename="billbo_pack_{oid}.csv"'})
+        return self._json({"error": "not found"}, 404)
 
     def do_POST(self):
         u = urlparse(self.path)
