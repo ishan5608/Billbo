@@ -120,7 +120,9 @@ def upcoming(today):
 
 
 def _when(n):
-    return "today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days"
+    if n == 0:
+        return "today"
+    return "tomorrow" if n == 1 else f"in {n} days"
 
 
 def first_thing(f):
