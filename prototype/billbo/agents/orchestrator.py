@@ -762,21 +762,31 @@ def handle_photo(owner_id, data, mime, caption=""):
         _log_owner(owner_id, "notice", "Notice photo (text read from the photo):\n" + r["text"][:600])
         return [_notice_text(owner, text)]
     _log_owner(owner_id, "bill", "Bill photo (text read from the photo):\n" + r["text"][:600])
+    return _on_photo_bill(owner, owner_id, text)
+
+
+def _on_photo_bill(owner, owner_id, text):
+    """The text read from a bill photo: the Lyzr agents first when set up, else the rule parser,
+    else it goes to the accountant to enter."""
     if db.get_pending(owner_id) and db.get_pending(owner_id).get("type") == "clarify":
         db.set_pending(owner_id, None)  # a new bill replaces an unanswered question about the last one
     out = None
     if lyzr.enabled():
         out = _on_ai_bill(owner, "Bill photo. Text copied from the photo by OCR:\n" + text)
-    if out is None:
-        parsed = intake.parse_text(text)
-        if parsed:
-            return _post_bill(owner, parsed)
-        db.run("INSERT INTO drafts(owner_id,kind,payload,status,ts) VALUES(?,?,?,?,?)",
-               (owner_id, "bill_photo", json.dumps({"text": text[:3000]}), "sent_to_accountant", db.now()))
-        db.audit(owner_id, intake.AGENT, "bill photo text sent to accountant to enter", text[:80])
-        return [say(owner_id, "I read the text on this bill but could not fill in the fields myself just now. I "
-                    "have sent it to your accountant to enter. It is not counted yet.", intake.AGENT)]
-    return out
+    if out is not None:
+        return out
+    parsed = intake.parse_text(text)
+    if parsed:
+        return _post_bill(owner, parsed)
+    return _photo_bill_to_accountant(owner_id, text)
+
+
+def _photo_bill_to_accountant(owner_id, text):
+    db.run("INSERT INTO drafts(owner_id,kind,payload,status,ts) VALUES(?,?,?,?,?)",
+           (owner_id, "bill_photo", json.dumps({"text": text[:3000]}), "sent_to_accountant", db.now()))
+    db.audit(owner_id, intake.AGENT, "bill photo text sent to accountant to enter", text[:80])
+    return [say(owner_id, "I read the text on this bill but could not fill in the fields myself just now. I "
+                "have sent it to your accountant to enter. It is not counted yet.", intake.AGENT)]
 
 
 @_timed("voice note")
