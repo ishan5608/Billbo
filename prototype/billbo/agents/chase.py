@@ -367,37 +367,56 @@ def on_pending(owner, state, text):
     if not d:
         db.set_pending(oid, None)
         return None
-    if state["type"] == "reminder_send":
-        if low in YES:
-            return _send_reply(owner, d["id"])
-        if low in NO:
-            db.set_pending(oid, None)
-            dismiss(oid, d["id"])
-            return [_say(oid, "Okay, not sending it. Type 'chase' any time to see the suppliers to remind.")]
-        if low == "edit":
-            return command(owner, f"edit reminder {d['id']}")
+    handler = _PENDING_HANDLERS.get(state["type"])
+    if handler is None:
         return None
-    if state["type"] == "supplier_phone":
-        phone = clean_phone(text)
-        if phone:
-            return _send_reply(owner, d["id"], phone=phone)
-        if low in NO:
-            db.set_pending(oid, None)
-            return [_say(oid, "Okay. The reminder is saved; type 'chase' when you have their number.")]
-        if re.search(r"\d{5}", text):  # looks like a number, but not a phone number
-            return [_say(oid, "That does not look like a mobile number. Please send it with 10 digits, for "
-                         "example 98450 12345.")]
-        return None
-    if state["type"] == "reminder_edit":
-        if low in NO:
-            db.set_pending(oid, None)
-            return _offer(owner, d, "Okay, here it is unchanged.")
-        if len(text.strip()) < 15:
-            return None
-        d = edit(oid, d["id"], text)
-        missing = [i for i in d["payload"]["invoices"] if i not in d["payload"]["text"]]
-        lead = "Here is your reminder. Tap Send when it looks right."
-        if missing:
-            lead += f" Note: it does not mention {', '.join(missing)}."
-        return _offer(owner, d, lead)
+    return handler(owner, d, text, low)
+
+
+def _on_reminder_send(owner, d, text, low):
+    oid = owner["id"]
+    if low in YES:
+        return _send_reply(owner, d["id"])
+    if low in NO:
+        db.set_pending(oid, None)
+        dismiss(oid, d["id"])
+        return [_say(oid, "Okay, not sending it. Type 'chase' any time to see the suppliers to remind.")]
+    if low == "edit":
+        return command(owner, f"edit reminder {d['id']}")
     return None
+
+
+def _on_supplier_phone(owner, d, text, low):
+    oid = owner["id"]
+    phone = clean_phone(text)
+    if phone:
+        return _send_reply(owner, d["id"], phone=phone)
+    if low in NO:
+        db.set_pending(oid, None)
+        return [_say(oid, "Okay. The reminder is saved; type 'chase' when you have their number.")]
+    if re.search(r"\d{5}", text):  # looks like a number, but not a phone number
+        return [_say(oid, "That does not look like a mobile number. Please send it with 10 digits, for "
+                     "example 98450 12345.")]
+    return None
+
+
+def _on_reminder_edit(owner, d, text, low):
+    oid = owner["id"]
+    if low in NO:
+        db.set_pending(oid, None)
+        return _offer(owner, d, "Okay, here it is unchanged.")
+    if len(text.strip()) < 15:
+        return None
+    d = edit(oid, d["id"], text)
+    missing = [i for i in d["payload"]["invoices"] if i not in d["payload"]["text"]]
+    lead = "Here is your reminder. Tap Send when it looks right."
+    if missing:
+        lead += f" Note: it does not mention {', '.join(missing)}."
+    return _offer(owner, d, lead)
+
+
+_PENDING_HANDLERS = {
+    "reminder_send": _on_reminder_send,
+    "supplier_phone": _on_supplier_phone,
+    "reminder_edit": _on_reminder_edit,
+}
