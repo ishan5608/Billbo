@@ -105,6 +105,8 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "Billbo/0.1"
 
     def log_message(self, *a):
+        # Intentionally empty: silences BaseHTTPRequestHandler's per-request
+        # stderr logging so the prototype server's console stays quiet.
         pass
 
     def _send(self, code, body, ctype="application/json", extra=None):
