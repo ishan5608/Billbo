@@ -186,7 +186,12 @@ def _deadline_term(c, deadline):
     if not (deadline and _has_open_work(c) and deadline["days_left"] <= 7):
         return None
     days = deadline["days_left"]
-    when = "today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days"
+    if days == 0:
+        when = "today"
+    elif days == 1:
+        when = "tomorrow"
+    else:
+        when = f"in {days} days"
     return 5 * (8 - days), "deadline", f"{DEADLINE_RETURNS[deadline['id']]} due {when}", "bad" if days <= 2 else "warn"
 
 
