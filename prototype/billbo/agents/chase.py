@@ -274,7 +274,7 @@ def _send_reply(owner, d_id, phone=None):
     if s != "no_phone":
         db.set_pending(oid, None)
     if s == "missing":
-        return [_say(oid, "I could not find that reminder. Type 'chase' to see who to remind.")]
+        return _missing(oid)
     if s == "already_sent":
         return [_say(oid, f"Already sent to {who} ({_when(r['sent_ts'])}). I do not send the same reminder twice. "
                      "I will tell you when they report the invoice(s).")]
@@ -294,35 +294,49 @@ def _send_reply(owner, d_id, phone=None):
     return [_say(oid, f"Sent to {who} on WhatsApp (+{r['phone']}). I will tell you when they report the invoice(s).")]
 
 
+def _missing(oid):
+    return [_say(oid, "I could not find that reminder. Type 'chase' to see who to remind.")]
+
+
+def _reminder_command(owner, verb, d_id):
+    """A send / edit / skip button reply for one draft."""
+    oid = owner["id"]
+    d = get(oid, d_id)
+    if not d:
+        return _missing(oid)
+    if verb == "send":
+        return _send_reply(owner, d_id)
+    state = db.get_pending(oid) or {}
+    if state.get("type") in PENDING:
+        db.set_pending(oid, None)
+    if d["status"] == "sent":
+        return [_say(oid, f"That reminder was already sent to {d['payload']['supplier']}.")]
+    if verb == "skip":
+        dismiss(oid, d_id)
+        return [_say(oid, "Okay, not sending it. Type 'chase' any time to see the suppliers to remind.")]
+    db.set_pending(oid, {"type": "reminder_edit", "draft_id": d_id})
+    return [_say(oid, "Type the reminder the way you want it. I will show it to you again before anything is "
+                 "sent.", buttons=[{"label": "Keep it as it was", "reply": f"skip edit {d_id}"}])]
+
+
+def _skip_edit(owner, d_id):
+    """'Keep it as it was': show the unchanged draft again."""
+    d = get(owner["id"], d_id)
+    if not d:
+        return _missing(owner["id"])
+    return _offer(owner, d, "Okay, here it is unchanged.")
+
+
 def command(owner, text):
     """Button replies and typed 'chase' commands. Returns the replies, or None if it is not one of ours."""
     low = re.sub(r"\s+", " ", (text or "").strip().lower()).strip(" .!")
     oid = owner["id"]
     m = COMMAND.match(low)
     if m:
-        verb, d_id = m.group(1), int(m.group(2))
-        d = get(oid, d_id)
-        if not d:
-            return [_say(oid, "I could not find that reminder. Type 'chase' to see who to remind.")]
-        if verb == "send":
-            return _send_reply(owner, d_id)
-        state = db.get_pending(oid) or {}
-        if state.get("type") in PENDING:
-            db.set_pending(oid, None)
-        if d["status"] == "sent":
-            return [_say(oid, f"That reminder was already sent to {d['payload']['supplier']}.")]
-        if verb == "skip":
-            dismiss(oid, d_id)
-            return [_say(oid, "Okay, not sending it. Type 'chase' any time to see the suppliers to remind.")]
-        db.set_pending(oid, {"type": "reminder_edit", "draft_id": d_id})
-        return [_say(oid, "Type the reminder the way you want it. I will show it to you again before anything is "
-                     "sent.", buttons=[{"label": "Keep it as it was", "reply": f"skip edit {d_id}"}])]
+        return _reminder_command(owner, m.group(1), int(m.group(2)))
     m = re.match(r"^skip edit (\d+)$", low)
     if m:
-        d = get(oid, int(m.group(1)))
-        if not d:
-            return [_say(oid, "I could not find that reminder. Type 'chase' to see who to remind.")]
-        return _offer(owner, d, "Okay, here it is unchanged.")
+        return _skip_edit(owner, int(m.group(1)))
     m = CHASE.match(low)
     if not m:
         return None
