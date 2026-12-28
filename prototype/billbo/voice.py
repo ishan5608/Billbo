@@ -282,7 +282,7 @@ def _sarvam(text, lang):
 def _google(text, lang):
     body = {"input": {"text": text}, "voice": {"languageCode": LOCALE[lang]},
             "audioConfig": {"audioEncoding": "OGG_OPUS"}}  # the voice-note format itself: no converting
-    name = _setting(f"GOOGLE_TTS_VOICE_{lang.upper()}")  # optional, e.g. GOOGLE_TTS_VOICE_HI=hi-IN-Wavenet-A
+    name = _setting(f"GOOGLE_TTS_VOICE_{lang.upper()}")
     if name:
         body["voice"]["name"] = name
     out = _call(_transport, GOOGLE_URL, {"x-goog-api-key": _setting("GOOGLE_TTS_API_KEY")}, body)
