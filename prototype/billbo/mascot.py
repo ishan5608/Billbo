@@ -23,31 +23,55 @@ OWNER_DUE = ("DUE-TDS", "DUE-GSTR1", "DUE-GSTR3B")  # dates the owner (or the ac
 SOON = 3  # days
 
 
-def mood(owner):
-    """{"mood": ready|thinking|happy|alert, "line": what Billbom says, "points": [every reason]}."""
-    oid = owner["id"]
-    alert, waiting = [], []
+def _are(n):
+    """The plural ending for a count: 's are' for many, ' is' for one."""
+    return 's are' if n > 1 else ' is'
+
+
+def _when(days_left):
+    """'today', 'in 1 day' or 'in N days'."""
+    if days_left == 0:
+        return "today"
+    return f"in {days_left} day" + ("" if days_left == 1 else "s")
+
+
+def _alerts(oid):
+    """Reasons for the alert mood: credit at risk, owner deadlines due soon, GST notices with the accountant."""
+    alert = []
     at_risk = itc_guard.reconcile(oid)["at_risk"]
     if at_risk:
         alert.append(f"{inr(at_risk)} of your credit is held back until suppliers report it.")
     for d in rules.deadlines():
         if d["id"] in OWNER_DUE and 0 <= d["days_left"] <= SOON:
-            when = "today" if d["days_left"] == 0 else f"in {d['days_left']} day" + ("" if d["days_left"] == 1 else "s")
-            alert.append(f"{d['title']} {when}.")
+            alert.append(f"{d['title']} {_when(d['days_left'])}.")
     notices = db.one("SELECT COUNT(*) AS n FROM drafts WHERE owner_id=? AND kind='notice_pack' AND status='sent_to_accountant'",
                      (oid,))["n"]
     if notices:
-        alert.append(f"{notices} GST notice{'s are' if notices > 1 else ' is'} with your accountant.")
+        alert.append(f"{notices} GST notice{_are(notices)} with your accountant.")
+    return alert
+
+
+def _waiting(oid):
+    """Reasons for the thinking mood: bills, questions and e-way drafts waiting on someone."""
+    waiting = []
     review = db.one("SELECT COUNT(*) AS n FROM bills WHERE owner_id=? AND status='needs_review'", (oid,))["n"]
     if review:
-        waiting.append(f"{review} bill{'s are' if review > 1 else ' is'} waiting for your accountant's check.")
+        waiting.append(f"{review} bill{_are(review)} waiting for your accountant's check.")
     questions = db.one("SELECT COUNT(*) AS n FROM drafts WHERE owner_id=? AND kind='question' AND status='sent_to_accountant'",
                        (oid,))["n"]
     if questions:
-        waiting.append(f"{questions} question{'s are' if questions > 1 else ' is'} with your accountant.")
+        waiting.append(f"{questions} question{_are(questions)} with your accountant.")
     eway = db.one("SELECT COUNT(*) AS n FROM drafts WHERE owner_id=? AND kind='eway' AND status='needs_vehicle'", (oid,))["n"]
     if eway:
         waiting.append("An e-way bill draft needs the vehicle number.")
+    return waiting
+
+
+def mood(owner):
+    """{"mood": ready|thinking|happy|alert, "line": what Billbom says, "points": [every reason]}."""
+    oid = owner["id"]
+    alert = _alerts(oid)
+    waiting = _waiting(oid)
     if alert:
         return {"mood": "alert", "line": alert[0] + (" And one more thing." if len(alert) + len(waiting) > 1 else ""),
                 "points": alert + waiting}
