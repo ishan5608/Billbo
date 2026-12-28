@@ -278,6 +278,31 @@ def _quietly(name, body):
         return False
 
 
+def _tap_note(owner_id, answered, reply):
+    """The short note shown on the button's spinner, or None when the tap will be handled."""
+    if owner_id is None:
+        return "This chat is not linked to a Billbo business yet."
+    if answered:
+        return "Already answered."
+    return None if reply else "This button has expired. Please type your answer instead."
+
+
+def _tap_label(msg, data, reply):
+    """The text of the tapped button, falling back to its reply word."""
+    rows = (msg.get("reply_markup") or {}).get("inline_keyboard") or []
+    return next((k.get("text") for row in rows for k in row if k.get("callback_data") == data), None) or reply
+
+
+def _show_choice(chat, msg, label):
+    """Show the owner's choice in place of the buttons, or at least remove the buttons."""
+    shown = msg.get("text")
+    if not (shown and _quietly("editMessageText", {"chat_id": int(chat), "message_id": msg["message_id"],
+                                                    "text": f"{shown}\n\nYou chose: {label}"[:4096],
+                                                    "disable_web_page_preview": True})):
+        _quietly("editMessageReplyMarkup", {"chat_id": int(chat), "message_id": msg["message_id"],
+                                            "reply_markup": {"inline_keyboard": []}})
+
+
 def handle_tap(update):
     """The owner tapped one of Billbo's buttons: stop the button's spinner, show the choice in place of the
     buttons, then handle the button's reply word exactly as if the owner had typed it."""
@@ -290,21 +315,12 @@ def handle_tap(update):
     reply, owner_id = _reply_for(data), owner_for(chat)
     mid = f"tg:{chat}:tap:{msg['message_id']}"  # one answer per question, however often it is tapped
     answered = db.one("SELECT 1 FROM wa_seen WHERE msg_id=?", (mid,))
-    note = ("This chat is not linked to a Billbo business yet." if owner_id is None else
-            "Already answered." if answered else
-            None if reply else "This button has expired. Please type your answer instead.")
+    note = _tap_note(owner_id, answered, reply)
     _quietly("answerCallbackQuery", dict({"callback_query_id": cq["id"]}, **({"text": note} if note else {})))
     if owner_id is None or answered or not reply:
         db.audit(owner_id, AGENT, "button tap not handled", (note or "")[:80])
         return []
-    label = next((k.get("text") for row in (msg.get("reply_markup") or {}).get("inline_keyboard") or []
-                  for k in row if k.get("callback_data") == data), None) or reply
-    shown = msg.get("text")
-    if not (shown and _quietly("editMessageText", {"chat_id": int(chat), "message_id": msg["message_id"],
-                                                    "text": f"{shown}\n\nYou chose: {label}"[:4096],
-                                                    "disable_web_page_preview": True})):
-        _quietly("editMessageReplyMarkup", {"chat_id": int(chat), "message_id": msg["message_id"],
-                                            "reply_markup": {"inline_keyboard": []}})
+    _show_choice(chat, msg, _tap_label(msg, data, reply))
     stop = _typing(chat)
     try:
         return _route({"from": chat, "id": mid, "timestamp": str(msg.get("date", "")), "type": "text",
