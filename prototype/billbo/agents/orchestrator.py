@@ -172,7 +172,9 @@ def _intake_label(kind, text, sample_id):
         return "Photo: " + (b["label"] if b else "unknown bill")
     if kind == "notice":
         n = _sample_notice(sample_id)
-        return n["label"] if n and n.get("form") else ("Notice (text): " + text if text.strip() else "Notice photo")
+        if n and n.get("form"):
+            return n["label"]
+        return "Notice (text): " + text if text.strip() else "Notice photo"
     if kind == "voice":
         return "Voice note (transcript): " + text
     return text
