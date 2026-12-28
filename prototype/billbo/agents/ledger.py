@@ -5,6 +5,7 @@ from .. import db
 from ..util import route_for
 
 AGENT = "Ledger"
+SELECT_BILL_BY_ID = "SELECT * FROM bills WHERE id=?"
 
 
 def find(owner_id, bill):
@@ -24,7 +25,7 @@ def post(owner, bill, problems):
     db.audit(owner["id"], AGENT, f"{bill['direction']} bill {status}", f"{bill['party']} {bill['invoice']}")
     from .. import workspace
     workspace.remember_party(owner["id"], bill["direction"], bill["party"], bill["party_gstin"])
-    return db.one("SELECT * FROM bills WHERE id=?", (bill_id,))
+    return db.one(SELECT_BILL_BY_ID, (bill_id,))
 
 
 def register(owner_id, direction):
@@ -38,11 +39,11 @@ def review_queue(owner_id):
 
 def approve(bill_id, gst=None):
     """Called from the accountant dashboard: a human corrects and accepts a bill."""
-    b = db.one("SELECT * FROM bills WHERE id=?", (bill_id,))
+    b = db.one(SELECT_BILL_BY_ID, (bill_id,))
     if not b:
         return None
     if gst is not None:
         db.run("UPDATE bills SET gst=? WHERE id=?", (gst, bill_id))
     db.run("UPDATE bills SET status='posted', problems='[]' WHERE id=?", (bill_id,))
     db.audit(b["owner_id"], "Accountant", "bill reviewed and accepted", f"{b['party']} {b['invoice']}")
-    return db.one("SELECT * FROM bills WHERE id=?", (bill_id,))
+    return db.one(SELECT_BILL_BY_ID, (bill_id,))
