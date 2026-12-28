@@ -44,7 +44,12 @@ def deadline_text(today=None):
     for d in rules.deadlines(today):
         n = abs(d["days_left"])
         days = f"{n} day" + ("" if n == 1 else "s")
-        when = "today" if n == 0 else f"in {days}" if d["days_left"] > 0 else f"date passed {days} ago"
+        if n == 0:
+            when = "today"
+        elif d["days_left"] > 0:
+            when = f"in {days}"
+        else:
+            when = f"date passed {days} ago"
         lines.append(f"{d['label']}: {d['title']} ({when})")
     lines.append(f"A late GSTR-3B costs {inr(fee)} a day in late fee, plus interest.")
     return "\n".join(lines)
