@@ -1,6 +1,5 @@
 """HTTP server: owner chat, accountant dashboard and mock GST portal. Standard library only."""
 import base64
-import binascii
 import csv
 import io
 import json
@@ -309,7 +308,7 @@ class Handler(BaseHTTPRequestHandler):
         kind = body.get("kind")
         try:
             data = base64.b64decode(str(body.get("data", "")), validate=True)
-        except (binascii.Error, ValueError):
+        except ValueError:  # binascii.Error is a ValueError
             return self._json({"error": "bad file"}, 400)
         if kind == "photo":
             return self._json({"replies": orchestrator.handle_photo(oid, data, str(body.get("mime", "")),
