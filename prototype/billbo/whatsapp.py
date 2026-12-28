@@ -232,6 +232,78 @@ def linked_text(owner):
             "note, or type 'due'. Everything also shows in your Billbo workspace.")
 
 
+def _redeem_link_code(m, send, channel, phone, workspace, orchestrator):
+    """A text that is a one-time workspace code links this chat. Returns the replies sent, or None
+    when the message is not a link code."""
+    if m.get("type") != "text":
+        return None
+    linked = workspace.redeem(str((m.get("text") or {}).get("body", "")), channel, phone)
+    if not linked:
+        return None
+    if not _first_time(m["id"]):
+        return []
+    r = orchestrator.say(linked["id"], linked_text(linked), "Workspace")
+    send(phone, r["text"])
+    return [r]
+
+
+def _button_text(m):
+    """The words a tapped button or list item stands for."""
+    it = m.get("interactive") or {}
+    choice = (it.get("button_reply") or it.get("list_reply") or m.get("button") or {})
+    cid = str(choice.get("id") or "")  # our own buttons carry the exact reply word; others, their title
+    said = cid[len(BUTTON_ID):] if cid.startswith(BUTTON_ID) else choice.get("title") or choice.get("text")
+    return str(said or "")[:4000]
+
+
+def _handle_media(owner_id, m, kind, fetch, orchestrator):
+    item = m.get(kind) or {}
+    mime = item.get("mime_type", "")
+    if kind == "document" and not (mime.startswith("image/") or mime == "application/pdf"):
+        return [orchestrator.say(owner_id, UNSUPPORTED, AGENT)]
+    data, got_mime = fetch(item["id"])
+    return orchestrator.handle_photo(owner_id, data, mime or got_mime, item.get("caption", ""))
+
+
+def _dispatch(owner_id, m, kind, fetch, orchestrator):
+    """Hand the message to the orchestrator by its type."""
+    if kind == "text":
+        return orchestrator.handle(owner_id, "text", str(m.get("text", {}).get("body", ""))[:4000])
+    if kind in ("interactive", "button"):
+        return orchestrator.handle(owner_id, "text", _button_text(m))
+    if kind in ("image", "document"):
+        return _handle_media(owner_id, m, kind, fetch, orchestrator)
+    if kind == "audio":
+        item = m.get("audio") or {}
+        data, got_mime = fetch(item["id"])
+        return orchestrator.handle_voice_note(owner_id, data, item.get("mime_type") or got_mime)
+    db.audit(owner_id, AGENT, f"unsupported message type {kind}", "")
+    return [orchestrator.say(owner_id, UNSUPPORTED, AGENT)]
+
+
+def _replies_for(owner_id, m, kind, fetch, orchestrator):
+    """Billbo's replies to one message, with media that cannot be fetched answered politely."""
+    try:
+        return _dispatch(owner_id, m, kind, fetch, orchestrator)
+    except MediaUnavailable as e:
+        db.audit(owner_id, AGENT, "photo or voice note not available on this route", kind or "")
+        return [orchestrator.say(owner_id, str(e), AGENT)]
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError) as e:
+        db.audit(owner_id, AGENT, "could not fetch the photo or voice note", f"{type(e).__name__}: {e}"[:200])
+        return [orchestrator.say(owner_id, "That did not come through. Please send it again.", AGENT)]
+
+
+def _send_replies(replies, phone, send, send_buttons, combine):
+    if combine and len(replies) > 1:
+        send(phone, "\n\n".join(r["text"] + options_line(r["text"], r.get("buttons")) for r in replies))
+        return
+    for r in replies:
+        if r.get("buttons") and send_buttons:
+            send_buttons(phone, r["text"], r["buttons"])
+        else:
+            send(phone, r["text"] + options_line(r["text"], r.get("buttons")))
+
+
 def handle_message(m, send=None, fetch=None, owner_lookup=None, combine=False, channel="whatsapp", send_buttons=None,
                    send_voice=None):
     """Handle one incoming message and send Billbo's replies. Returns the replies sent.
@@ -253,14 +325,9 @@ def handle_message(m, send=None, fetch=None, owner_lookup=None, combine=False, c
     from . import workspace
     from .agents import orchestrator  # imported here: the orchestrator imports half of Billbo
     phone = str(m.get("from", "")) if owner_lookup else re.sub(r"\D", "", str(m.get("from", "")))
-    if m.get("type") == "text":
-        linked = workspace.redeem(str((m.get("text") or {}).get("body", "")), channel, phone)
-        if linked:
-            if _first_time(m["id"]):
-                r = orchestrator.say(linked["id"], linked_text(linked), "Workspace")
-                send(phone, r["text"])
-                return [r]
-            return []
+    linked_replies = _redeem_link_code(m, send, channel, phone, workspace, orchestrator)
+    if linked_replies is not None:
+        return linked_replies
     owner_id = workspace.linked_owner(channel, phone) or (owner_lookup or config()["numbers"].get)(phone)
     if owner_id is None or not orchestrator.owner_row(owner_id):
         db.audit(None, AGENT, "ignored message from a number that is not linked", phone[-4:].rjust(10, "*"))
@@ -268,44 +335,8 @@ def handle_message(m, send=None, fetch=None, owner_lookup=None, combine=False, c
     if not _first_time(m["id"]):
         return []
     kind = m.get("type")
-    try:
-        if kind == "text":
-            replies = orchestrator.handle(owner_id, "text", str(m.get("text", {}).get("body", ""))[:4000])
-        elif kind in ("interactive", "button"):
-            it = m.get("interactive") or {}
-            choice = (it.get("button_reply") or it.get("list_reply") or m.get("button") or {})
-            cid = str(choice.get("id") or "")  # our own buttons carry the exact reply word; others, their title
-            said = cid[len(BUTTON_ID):] if cid.startswith(BUTTON_ID) else choice.get("title") or choice.get("text")
-            replies = orchestrator.handle(owner_id, "text", str(said or "")[:4000])
-        elif kind in ("image", "document"):
-            item = m.get(kind) or {}
-            mime = item.get("mime_type", "")
-            if kind == "document" and not (mime.startswith("image/") or mime == "application/pdf"):
-                replies = [orchestrator.say(owner_id, UNSUPPORTED, AGENT)]
-            else:
-                data, got_mime = fetch(item["id"])
-                replies = orchestrator.handle_photo(owner_id, data, mime or got_mime, item.get("caption", ""))
-        elif kind == "audio":
-            item = m.get("audio") or {}
-            data, got_mime = fetch(item["id"])
-            replies = orchestrator.handle_voice_note(owner_id, data, item.get("mime_type") or got_mime)
-        else:
-            db.audit(owner_id, AGENT, f"unsupported message type {kind}", "")
-            replies = [orchestrator.say(owner_id, UNSUPPORTED, AGENT)]
-    except MediaUnavailable as e:
-        db.audit(owner_id, AGENT, "photo or voice note not available on this route", kind or "")
-        replies = [orchestrator.say(owner_id, str(e), AGENT)]
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError) as e:
-        db.audit(owner_id, AGENT, "could not fetch the photo or voice note", f"{type(e).__name__}: {e}"[:200])
-        replies = [orchestrator.say(owner_id, "That did not come through. Please send it again.", AGENT)]
-    if combine and len(replies) > 1:
-        send(phone, "\n\n".join(r["text"] + options_line(r["text"], r.get("buttons")) for r in replies))
-    else:
-        for r in replies:
-            if r.get("buttons") and send_buttons:
-                send_buttons(phone, r["text"], r["buttons"])
-            else:
-                send(phone, r["text"] + options_line(r["text"], r.get("buttons")))
+    replies = _replies_for(owner_id, m, kind, fetch, orchestrator)
+    _send_replies(replies, phone, send, send_buttons, combine)
     if send_voice:  # after the text, so the owner is never kept waiting for the voice
         voice.reply_by_voice(owner_id, replies, kind == "audio", lambda data, mime: send_voice(phone, data, mime))
     return replies
