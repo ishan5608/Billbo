@@ -130,38 +130,61 @@ def handle(owner_id, kind, text="", sample_id=None, log=True):
     owner = owner_row(owner_id)
     if not owner:
         raise ValueError("unknown owner")
-    label = text
     ask_billbom = advisor.BILLBOM.match(text) if kind in ("text", "voice") else None
     if ask_billbom:  # the whole exchange is Billbom's thread (the mascot's chat window shows it)
-        token = _THREAD.set("billbom")
-        try:
-            if log:
-                db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
-                       (owner_id, "owner", "billbom", text.strip(), None, db.now()))
-                db.audit(owner_id, AGENT, "received /Billbom", text[:120])
-            return advisor.billbom(owner, ask_billbom.group(1))
-        finally:
-            _THREAD.reset(token)
-    if kind == "bill":
-        b = intake.read_photo(sample_id)
-        label = "Photo: " + (b["label"] if b else "unknown bill")
-    elif kind == "notice":
-        n = next((x for x in intake.samples()["notices"] if x["id"] == sample_id), None)
-        label = n["label"] if n and n.get("form") else ("Notice (text): " + text if text.strip() else "Notice photo")
-    elif kind == "voice":
-        label = "Voice note (transcript): " + text
+        return _on_billbom(owner, owner_id, text, ask_billbom, log)
+    label = _intake_label(kind, text, sample_id)
     if log:
-        db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
-               (owner_id, "owner", kind, label, None, db.now()))
-        db.audit(owner_id, AGENT, f"received {kind}", label[:120])
+        _log_owner_message(owner_id, kind, label, f"received {kind}", label[:120])
 
     if kind == "bill":
         return _on_bill_photo(owner, sample_id)
     if kind == "notice":
-        n = next((x for x in intake.samples()["notices"] if x["id"] == sample_id), None)
-        if text.strip() and not (n and n.get("form")):  # the notice's text (OCR or typed)
-            return [_notice_text(owner, text)]
-        return [say(owner_id, notice.handle(owner, n["form"] if n else "?", plans.is_plus(owner)), notice.AGENT)]
+        return _on_notice(owner, owner_id, text, sample_id)
+    return _on_message_text(owner, owner_id, kind, text)
+
+
+def _log_owner_message(owner_id, kind, label, action, detail):
+    db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
+           (owner_id, "owner", kind, label, None, db.now()))
+    db.audit(owner_id, AGENT, action, detail)
+
+
+def _on_billbom(owner, owner_id, text, ask_billbom, log):
+    token = _THREAD.set("billbom")
+    try:
+        if log:
+            _log_owner_message(owner_id, "billbom", text.strip(), "received /Billbom", text[:120])
+        return advisor.billbom(owner, ask_billbom.group(1))
+    finally:
+        _THREAD.reset(token)
+
+
+def _sample_notice(sample_id):
+    return next((x for x in intake.samples()["notices"] if x["id"] == sample_id), None)
+
+
+def _intake_label(kind, text, sample_id):
+    """How the owner's message is shown in the chat log."""
+    if kind == "bill":
+        b = intake.read_photo(sample_id)
+        return "Photo: " + (b["label"] if b else "unknown bill")
+    if kind == "notice":
+        n = _sample_notice(sample_id)
+        return n["label"] if n and n.get("form") else ("Notice (text): " + text if text.strip() else "Notice photo")
+    if kind == "voice":
+        return "Voice note (transcript): " + text
+    return text
+
+
+def _on_notice(owner, owner_id, text, sample_id):
+    n = _sample_notice(sample_id)
+    if text.strip() and not (n and n.get("form")):  # the notice's text (OCR or typed)
+        return [_notice_text(owner, text)]
+    return [say(owner_id, notice.handle(owner, n["form"] if n else "?", plans.is_plus(owner)), notice.AGENT)]
+
+
+def _on_message_text(owner, owner_id, kind, text):
     # Button taps ("send reminder 12") and 'chase' are exact commands: no AI, whatever Billbo was waiting for.
     replies = chase.command(owner, text) if kind in ("text", "voice") else None
     if replies is None:
