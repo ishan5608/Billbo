@@ -22,6 +22,8 @@ SESSION_DAYS = 30
 CODE_MINUTES = 30
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I to misread
 LINK_WORD = re.compile(r"^\s*(?:/start\s+|link\s+)?([A-Z2-9]{6})\s*$", re.I)
+OWNER_BY_ID = "SELECT * FROM owners WHERE id=?"
+BILL_BY_ID = "SELECT * FROM bills WHERE id=?"
 
 
 class Denied(Exception):
@@ -70,7 +72,7 @@ def create_owner(data, accountant_id=None, by="Owner"):
     db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
            (oid, "billbo", "text", db.welcome(name), "Orchestrator", db.now()))
     db.audit(oid, by, "account created", business)
-    return db.one("SELECT * FROM owners WHERE id=?", (oid,))
+    return db.one(OWNER_BY_ID, (oid,))
 
 
 def create_accountant(data):
@@ -127,7 +129,7 @@ def _owner_reminders(owner_id, o, data, by):
 
 
 def update_owner(owner_id, data, by="Owner"):
-    o = db.one("SELECT * FROM owners WHERE id=?", (owner_id,))
+    o = db.one(OWNER_BY_ID, (owner_id,))
     fields = _owner_text_fields(data)
     _owner_gstin_field(owner_id, o, data, fields)
     if data.get("lang") in ("en", "hi", "kn"):
@@ -142,7 +144,7 @@ def update_owner(owner_id, data, by="Owner"):
     _owner_reminders(owner_id, o, data, by)
     if fields:
         db.audit(owner_id, by, "business details updated", ", ".join(sorted(fields)))
-    return db.one("SELECT * FROM owners WHERE id=?", (owner_id,))
+    return db.one(OWNER_BY_ID, (owner_id,))
 
 
 def update_accountant(acc_id, data):
@@ -186,7 +188,7 @@ def owner_in_reach(sess, owner_id):
     """The owner row if the signed-in account may work on it: the owner themself, or their accountant."""
     if not sess:
         raise Denied("Please sign in.")
-    o = db.one("SELECT * FROM owners WHERE id=?", (int(owner_id or 0),))
+    o = db.one(OWNER_BY_ID, (int(owner_id or 0),))
     if not o:
         raise Denied("No such business.")
     if sess["role"] == "owner" and o["id"] == sess["id"]:
@@ -247,7 +249,7 @@ def add_bill(owner, data, by="Owner"):
     row = ledger.post(owner, bill, problems)
     db.run("UPDATE bills SET source='manual', note=? WHERE id=?", (bill["note"], row["id"]))
     db.audit(owner["id"], by, "bill typed in", f"{bill['party']} {bill['invoice']}")
-    return db.one("SELECT * FROM bills WHERE id=?", (row["id"],))
+    return db.one(BILL_BY_ID, (row["id"],))
 
 
 def update_bill(owner, bill_id, data, by="Owner"):
@@ -277,7 +279,7 @@ def update_bill(owner, bill_id, data, by="Owner"):
             db.now(), b["id"]))
     db.audit(owner["id"], by, "bill corrected" + (" (back to review)" if problems else ""),
              f"{bill['party']} {bill['invoice']}: " + (", ".join(changed) or "no change"))
-    return db.one("SELECT * FROM bills WHERE id=?", (b["id"],))
+    return db.one(BILL_BY_ID, (b["id"],))
 
 
 def void_bill(owner, bill_id, by="Owner", reason=""):
@@ -286,7 +288,7 @@ def void_bill(owner, bill_id, by="Owner", reason=""):
         raise Denied("No such bill in this business.")
     db.run("UPDATE bills SET status='void', edited_ts=? WHERE id=?", (db.now(), b["id"]))
     db.audit(owner["id"], by, "bill removed", f"{b['party']} {b['invoice']}" + (f" ({reason})" if reason else ""))
-    return db.one("SELECT * FROM bills WHERE id=?", (b["id"],))
+    return db.one(BILL_BY_ID, (b["id"],))
 
 
 def bills(owner_id, direction=None):
@@ -376,7 +378,7 @@ def redeem(text, channel, address):
     c = db.one("SELECT * FROM link_codes WHERE code=? AND channel=?", (m.group(1).upper(), channel))
     if not c or db.now() - c["ts"] > CODE_MINUTES * 60:
         return None
-    owner = db.one("SELECT * FROM owners WHERE id=?", (c["owner_id"],))
+    owner = db.one(OWNER_BY_ID, (c["owner_id"],))
     if not owner:
         return None
     db.run("DELETE FROM link_codes WHERE code=?", (c["code"],))
