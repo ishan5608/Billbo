@@ -98,6 +98,20 @@ def _header_value(value):
     return str(value).replace("\r", "").replace("\n", "").replace("\0", "")
 
 
+# Every Content-Type the server sends. The header always carries one of these constants, never the caller's text.
+CONTENT_TYPES = tuple(sorted(set(TYPES.values()) | set(media.AUDIO_TYPES) | {
+    "application/json", "application/xml", "application/octet-stream", "text/plain", "text/csv", "text/xml"}))
+
+
+def _content_type(ctype):
+    """The full Content-Type header for ctype, picked from CONTENT_TYPES (unknown types become octet-stream)."""
+    wanted = str(ctype).strip().lower()
+    for known in CONTENT_TYPES:
+        if known == wanted:
+            return known if known.startswith("audio/") else known + "; charset=utf-8"
+    return "application/octet-stream"
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Billbo/0.1"
 
@@ -107,9 +121,7 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, code, body, ctype="application/json", extra=None):
         data = body if isinstance(body, bytes) else body.encode("utf-8")
         self.send_response(code)
-        ctype = _header_value(ctype)
-        content_type = ctype if ctype.startswith("audio/") else ctype + "; charset=utf-8"
-        self.send_header("Content-Type", _header_value(content_type))
+        self.send_header("Content-Type", _content_type(ctype))
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         for k, v in (extra or {}).items():
