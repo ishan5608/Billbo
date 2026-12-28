@@ -285,7 +285,7 @@ scheduler.every("weekly_digest", CHECK_EVERY, job)
 # ---------- the owner's words: /Billbom digest, stop digest, start digest ----------
 
 STOP = re.compile(r"^\W*(stop|pause|turn off|switch off|no more|unsubscribe)\b.*\bdigests?\b|\bdigests?\s+off\W*$", re.I)
-START = re.compile(r"(?:^\W*(start|resume|turn on|switch on|subscribe)\b.*\bdigests?\b)|(?:\bdigests?\s+on\W*$)", re.I)
+START = re.compile(r"^(?:\W*(start|resume|turn on|switch on|subscribe)\b.*\bdigests?\b|[\s\S]*\bdigests?\s+on\W*$)", re.I)
 SHOW = re.compile(r"\bdigests?\b", re.I)
 
 
