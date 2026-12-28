@@ -23,7 +23,6 @@ import json
 import re
 import threading
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -431,7 +430,7 @@ if __name__ == "__main__":
         raise SystemExit("TELEGRAM_BOT_TOKEN is empty in prototype/.env. See docs/TELEGRAM_SETUP.md.")
     try:
         me = _call("getMe", {}, 30)
-    except (urllib.error.URLError, OSError, ValueError) as e:
+    except (OSError, ValueError) as e:
         raise SystemExit("Could not reach Telegram: " + _hide(str(e)))
     print(f"Bot @{me.get('username')} is ready. Linked chats: {len(c['chats'])}.")
     print("Message the bot from Telegram. An unlinked chat is told its chat id; put it in TELEGRAM_CHATS.")
