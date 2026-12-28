@@ -63,16 +63,26 @@ REVIEW = re.compile(r"^\s*(review|monthly review|month review|master|master acco
 
 # ---------- facts: computed by code, the only numbers an agent may use ----------
 
-def facts(owner, deep=False):
-    oid = owner["id"]
-    firm = db.one("SELECT * FROM accountants WHERE id=?", (owner["accountant_id"],)) if owner["accountant_id"] else None
-    s, rec = returns.summary(oid), itc_guard.reconcile(oid)
-    purchases = db.rows("SELECT * FROM bills WHERE owner_id=? AND direction='purchase' AND status='posted'", (oid,))
+def _accountant_text(firm):
+    """The ACCOUNTANT line's value: firm name, person and phone, or that none is chosen."""
+    if not firm:
+        return "none chosen yet"
+    text = firm["name"]
+    if firm["person"]:
+        text += ", " + firm["person"]
+    if firm["phone"]:
+        text += ", phone " + firm["phone"]
+    return text
+
+
+def _summary_lines(owner, firm, s, rec):
+    """Business, accountant, period, sales, purchases, input credit and GST to pay."""
+    purchases = db.rows("SELECT * FROM bills WHERE owner_id=? AND direction='purchase' AND status='posted'", (owner["id"],))
     p_tax, p_gst = sum(b["taxable"] for b in purchases), sum(b["gst"] for b in purchases)
     lines = [
         f"BUSINESS: {owner['business']} (owner {owner['name']}), GSTIN {owner['gstin']}, "
         f"{owner['city'] or 'city not given'}. Plan: {plans.NAMES.get(owner['plan'], owner['plan'])}.",
-        f"ACCOUNTANT: {firm['name'] + (', ' + firm['person'] if firm['person'] else '') + (', phone ' + firm['phone'] if firm['phone'] else '') if firm else 'none chosen yet'}.",
+        f"ACCOUNTANT: {_accountant_text(firm)}.",
         f"PERIOD: {s['period']}. Everything below is a draft prepared by Billbo's code; nothing is filed.",
         f"SALES: {s['sales_invoices']} invoice(s), {inr(s['sales_taxable'])} before tax, GST collected {inr(s['output_tax'])}.",
         f"PURCHASES: {len(purchases)} bill(s) counted, {inr(p_tax)} before tax, GST on them {inr(p_gst)}.",
@@ -82,53 +92,113 @@ def facts(owner, deep=False):
         lines.append(f"  HELD BACK: {inr(i['at_risk'])} on {i['supplier']} invoice {i['invoice']}: {i['reason']}.")
     lines.append(f"GST TO PAY (draft): {inr(s['net_payable'])}." + (
         f" Extra credit carried forward: {inr(s['itc_safe'] - s['output_tax'])}." if s["itc_safe"] > s["output_tax"] else ""))
+    return lines
+
+
+def _waiting_lines(oid):
+    """Bills waiting for the accountant's check, with their problems."""
     waiting = db.rows("SELECT * FROM bills WHERE owner_id=? AND status='needs_review' ORDER BY id", (oid,))
-    lines.append(f"BILLS WAITING FOR THE ACCOUNTANT'S CHECK (not counted): {len(waiting)}.")
+    lines = [f"BILLS WAITING FOR THE ACCOUNTANT'S CHECK (not counted): {len(waiting)}."]
     for b in waiting:
         lines.append(f"  REVIEW: {b['party']} {b['invoice']} {inr(b['taxable'] + b['gst'])}: "
                      + "; ".join(json.loads(b["problems"] or "[]")))
-    lines.append(f"DUE DATES THIS MONTH (for the {s['period']} returns):")
+    return lines
+
+
+def _when(days_left):
+    """'in 3 days', 'today' or 'date passed 1 day ago'."""
+    n = abs(days_left)
+    days = f"{n} day" + ("" if n == 1 else "s")
+    if days_left > 0:
+        return f"in {days}"
+    if days_left == 0:
+        return "today"
+    return f"date passed {days} ago"
+
+
+def _deadline_lines(period):
+    lines = [f"DUE DATES THIS MONTH (for the {period} returns):"]
     for d in rules.deadlines():
-        n = abs(d["days_left"])
-        days = f"{n} day" + ("" if n == 1 else "s")
-        when = f"in {days}" if d["days_left"] > 0 else "today" if d["days_left"] == 0 else f"date passed {days} ago"
-        lines.append(f"  {d['label']}: {d['title']} ({when}).")
+        lines.append(f"  {d['label']}: {d['title']} ({_when(d['days_left'])}).")
+    return lines
+
+
+def _draft_text(d):
+    """What one prepared document is, in a few words."""
+    p = json.loads(d["payload"])
+    kind = d["kind"]
+    if kind == "eway":
+        return (f"e-way bill draft for {p.get('buyer', '')} {inr(p.get('value') or 0)}"
+                + (f", vehicle {p['vehicle']}" if p.get("vehicle") else ""))
+    if kind == "notice_pack":
+        return f"GST notice {p.get('form', '')}" + (f", reply by {p['reply_by']}" if p.get("reply_by") else "")
+    if kind == "supplier_reminder":
+        return f"reminder to {p.get('supplier', '')}"
+    if kind == "question":
+        return f"question for the accountant: {str(p.get('question', ''))[:80]}"
+    return kind
+
+
+def _draft_lines(oid):
+    """The latest documents Billbo prepared, and what was filed."""
+    lines = []
     drafts = db.rows("SELECT * FROM drafts WHERE owner_id=? ORDER BY id DESC LIMIT 8", (oid,))
     if drafts:
         lines.append("DOCUMENTS BILLBO PREPARED:")
         for d in drafts:
-            p = json.loads(d["payload"])
-            what = {"eway": f"e-way bill draft for {p.get('buyer', '')} {inr(p.get('value') or 0)}"
-                            + (f", vehicle {p['vehicle']}" if p.get("vehicle") else ""),
-                    "notice_pack": f"GST notice {p.get('form', '')}" + (f", reply by {p['reply_by']}" if p.get("reply_by") else ""),
-                    "supplier_reminder": f"reminder to {p.get('supplier', '')}",
-                    "question": f"question for the accountant: {str(p.get('question', ''))[:80]}"}.get(d["kind"], d["kind"])
-            lines.append(f"  {what} ({d['status'].replace('_', ' ')}).")
+            lines.append(f"  {_draft_text(d)} ({d['status'].replace('_', ' ')}).")
     filings = db.rows("SELECT * FROM filings WHERE owner_id=? ORDER BY id DESC LIMIT 4", (oid,))
     lines.append("FILED: " + ("; ".join(f"{f['return_type']} for {f['period']} by {f['filed_by']}" for f in filings)
                               if filings else "nothing filed yet for this period."))
-    limit = 30 if deep else 12
+    return lines
+
+
+def _bill_lines(oid, limit):
     bills = db.rows("SELECT * FROM bills WHERE owner_id=? AND status<>'void' ORDER BY id DESC LIMIT ?", (oid, limit))
-    if bills:
-        lines.append(f"LATEST BILLS (up to {limit}):")
-        for b in bills:
-            lines.append(f"  {b['date'] or 'no date'} {b['direction']} {b['party']} ({b['party_gstin']}) {b['invoice']}: "
-                         f"{inr(b['taxable'])} + GST {inr(b['gst'])} = {inr(b['taxable'] + b['gst'])}, {b['status'].replace('_', ' ')}.")
+    if not bills:
+        return []
+    lines = [f"LATEST BILLS (up to {limit}):"]
+    for b in bills:
+        lines.append(f"  {b['date'] or 'no date'} {b['direction']} {b['party']} ({b['party_gstin']}) {b['invoice']}: "
+                     f"{inr(b['taxable'])} + GST {inr(b['gst'])} = {inr(b['taxable'] + b['gst'])}, {b['status'].replace('_', ' ')}.")
+    return lines
+
+
+def _deep_lines(oid):
+    """Billbom's extra facts: the supplier scorecard and parties by business."""
+    lines = []
+    sc = itc_guard.scorecard(oid)
+    if sc:
+        lines.append("SUPPLIER SCORECARD: " + "; ".join(
+            f"{x['supplier']} reported {x['reported_ok']} of {x['invoices']} correctly" for x in sc) + ".")
+    parties = db.rows("SELECT p.name, p.kind, SUM(b.taxable) AS total FROM parties p LEFT JOIN bills b ON "
+                      "b.owner_id=p.owner_id AND b.party_gstin=p.gstin AND b.status='posted' WHERE p.owner_id=? "
+                      "GROUP BY p.id ORDER BY total DESC LIMIT 10", (oid,))
+    if parties:
+        lines.append("PARTIES BY BUSINESS THIS PERIOD: " + "; ".join(
+            f"{p['name']} ({p['kind']}) {inr(p['total'] or 0)}" for p in parties) + ".")
+    return lines
+
+
+def _card_text(c):
+    value = ", ".join(str(v) for v in c["value"]) if isinstance(c["value"], list) else c["value"]
+    unit = " " + c["unit"] if c.get("unit") and c["unit"] not in ("day", "list") else ""
+    return f"{c['title']}: {value}{unit}"
+
+
+def facts(owner, deep=False):
+    oid = owner["id"]
+    firm = db.one("SELECT * FROM accountants WHERE id=?", (owner["accountant_id"],)) if owner["accountant_id"] else None
+    s, rec = returns.summary(oid), itc_guard.reconcile(oid)
+    lines = _summary_lines(owner, firm, s, rec)
+    lines += _waiting_lines(oid)
+    lines += _deadline_lines(s["period"])
+    lines += _draft_lines(oid)
+    lines += _bill_lines(oid, 30 if deep else 12)
     if deep:
-        sc = itc_guard.scorecard(oid)
-        if sc:
-            lines.append("SUPPLIER SCORECARD: " + "; ".join(
-                f"{x['supplier']} reported {x['reported_ok']} of {x['invoices']} correctly" for x in sc) + ".")
-        parties = db.rows("SELECT p.name, p.kind, SUM(b.taxable) AS total FROM parties p LEFT JOIN bills b ON "
-                          "b.owner_id=p.owner_id AND b.party_gstin=p.gstin AND b.status='posted' WHERE p.owner_id=? "
-                          "GROUP BY p.id ORDER BY total DESC LIMIT 10", (oid,))
-        if parties:
-            lines.append("PARTIES BY BUSINESS THIS PERIOD: " + "; ".join(
-                f"{p['name']} ({p['kind']}) {inr(p['total'] or 0)}" for p in parties) + ".")
-    lines.append("RULES BILLBO USES (rule cards, illustrative, an accountant must confirm): " + "; ".join(
-        f"{c['title']}: {', '.join(str(v) for v in c['value']) if isinstance(c['value'], list) else c['value']}"
-        f"{' ' + c['unit'] if c.get('unit') and c['unit'] not in ('day', 'list') else ''}"
-        for c in rules.all_cards()) + ".")
+        lines += _deep_lines(oid)
+    lines.append("RULES BILLBO USES (rule cards, illustrative, an accountant must confirm): "
+                 + "; ".join(_card_text(c) for c in rules.all_cards()) + ".")
     return "\n".join(lines)
 
 
