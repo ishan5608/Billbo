@@ -520,7 +520,8 @@ def for_web(owner_id, replies, heard_voice):
                "(SELECT message_id FROM voice_clips ORDER BY message_id DESC LIMIT 100)")
         db.audit(owner_id, "Voice", f"voice reply ready in the web chat ({who}, {speech[1]})", speech[0][:80])
         return last["id"]
-    except Exception as e:  # noqa: BLE001 - same as reply_by_voice: text is the answer, voice the extra
+    # same as reply_by_voice: text is the answer, voice the extra
+    except Exception as e:  # noqa: BLE001
         db.audit(owner_id, "Voice", NO_VOICE_REPLY, f"{type(e).__name__}: {e}"[:200])
         return None
 
