@@ -306,68 +306,93 @@ def _on_dispatch_text(owner, text, amount, buyer=None, buyer_state=None):
 
 # ---------- waiting for an answer ----------
 
+_YES_WORDS = ("yes", "y", "ok", "haan", "ha", "houdu", "correct", "right")
+_NO_WORDS = ("no", "n", "nahi", "beda")
+
+
+def _pending_clarify(owner, state, text):
+    oid, bill = owner["id"], state["bill"]
+    yes = text.strip().lower() in _YES_WORDS
+    amount = re.fullmatch(r"[₹\s]*([\d,]+)", text.strip())
+    if yes and not amount and bill.get(state["field"]) is None:
+        return [say(oid, "Please send the amount as a number, for example 1800.", intake.AGENT)]
+    if not (yes or amount):
+        return None
+    if amount:
+        bill[state["field"]] = int(amount.group(1).replace(",", ""))
+    bill["confidence"] = 1.0
+    db.set_pending(oid, None)
+    db.audit(oid, intake.AGENT, "owner confirmed unclear field", bill["invoice"])
+    return _post_bill(owner, bill)
+
+
+def _pending_direction(owner, state, text):
+    oid, low = owner["id"], text.strip().lower()
+    bought = re.search(r"\b(bought|buy|purchased?|kharid\w*|liya|lia|maal aaya)\b", low)
+    sold = re.search(r"\b(sold|sell|sale|bech\w*|diya)\b", low)
+    if bool(bought) == bool(sold):
+        return None
+    db.set_pending(oid, None)
+    return _on_ai_bill(owner, state["text"], "purchase" if bought else "sale") or [
+        say(oid, "I could not read that bill again. Please send the photo once more.", intake.AGENT)]
+
+
+def _pending_vehicle(owner, state, text):
+    vehicle = find_vehicle(text)
+    if not vehicle:
+        return None
+    dispatch.set_vehicle(state["draft_id"], vehicle)
+    db.set_pending(owner["id"], None)
+    return [say(owner["id"], t(owner["lang"], "eway_ready", vehicle=vehicle), dispatch.AGENT)]
+
+
+def _pending_reminder(owner, state, text):
+    oid, low = owner["id"], text.strip().lower()
+    if low in _YES_WORDS:
+        db.set_pending(oid, None)
+        return chase.start(owner, state["gstin"])  # drafts it and shows Send / Edit / Not now
+    if low in _NO_WORDS:
+        db.set_pending(oid, None)
+        return [say(oid, "Okay, no reminder. Type 'credit' any time to see the list.", itc_guard.AGENT,
+                    buttons=[{"label": "See the list", "reply": "credit"}])]
+    return None
+
+
+def _pending_buyer_state(owner, state, text):
+    oid, low = owner["id"], text.strip().lower()
+    if any(w in low for w in ("karnataka", "same", "inside", "local")):
+        route = "intra"
+    elif any(w in low for w in ("other", "outside", "another")):
+        route = "inter"
+    else:
+        return None
+    db.set_pending(oid, None)
+    out = _dispatch_check(owner, "Buyer (name to confirm)", "", state["value"], route)
+    return out or [say(oid, f"An order of {inr(state['value'])} is below the e-way bill limit. No e-way "
+                       "bill needed.", dispatch.AGENT)]
+
+
+_PENDING_HANDLERS = {
+    "clarify": _pending_clarify,
+    "direction": _pending_direction,
+    "vehicle": _pending_vehicle,
+    "reminder": _pending_reminder,
+    "buyer_state": _pending_buyer_state,
+}
+
+
 def _resolve_pending(owner, text):
-    oid, state = owner["id"], db.get_pending(owner["id"])
+    state = db.get_pending(owner["id"])
     if not state:
         return None
-    low = text.strip().lower()
-    yes = low in ("yes", "y", "ok", "haan", "ha", "houdu", "correct", "right")
-    no = low in ("no", "n", "nahi", "beda")
-    if state["type"] == "clarify":
-        bill = state["bill"]
-        amount = re.fullmatch(r"[₹\s]*([\d,]+)", text.strip())
-        if yes and not amount and bill.get(state["field"]) is None:
-            return [say(oid, "Please send the amount as a number, for example 1800.", intake.AGENT)]
-        if yes or amount:
-            if amount:
-                bill[state["field"]] = int(amount.group(1).replace(",", ""))
-            bill["confidence"] = 1.0
-            db.set_pending(oid, None)
-            db.audit(oid, intake.AGENT, "owner confirmed unclear field", bill["invoice"])
-            return _post_bill(owner, bill)
-        return None
-    if state["type"] == "direction":
-        bought = re.search(r"\b(bought|buy|purchased?|kharid\w*|liya|lia|maal aaya)\b", low)
-        sold = re.search(r"\b(sold|sell|sale|bech\w*|diya)\b", low)
-        if bool(bought) != bool(sold):
-            db.set_pending(oid, None)
-            return _on_ai_bill(owner, state["text"], "purchase" if bought else "sale") or [
-                say(oid, "I could not read that bill again. Please send the photo once more.", intake.AGENT)]
-        return None
     if state["type"] == "notice_text":
-        db.set_pending(oid, None)  # asked once; anything short is routed as usual
-        if len(text.strip()) >= 20:
-            return [_notice_text(owner, text)]
-        return None
-    if state["type"] == "vehicle":
-        vehicle = find_vehicle(text)
-        if vehicle:
-            dispatch.set_vehicle(state["draft_id"], vehicle)
-            db.set_pending(oid, None)
-            return [say(oid, t(owner["lang"], "eway_ready", vehicle=vehicle), dispatch.AGENT)]
-        return None
-    if state["type"] == "reminder":
-        if yes:
-            db.set_pending(oid, None)
-            return chase.start(owner, state["gstin"])  # drafts it and shows Send / Edit / Not now
-        if no:
-            db.set_pending(oid, None)
-            return [say(oid, "Okay, no reminder. Type 'credit' any time to see the list.", itc_guard.AGENT,
-                        buttons=[{"label": "See the list", "reply": "credit"}])]
-        return None
+        db.set_pending(owner["id"], None)  # asked once; anything short is routed as usual
+        return [_notice_text(owner, text)] if len(text.strip()) >= 20 else None
+    handler = _PENDING_HANDLERS.get(state["type"])
+    if handler is not None:
+        return handler(owner, state, text)
     if state["type"] in chase.PENDING:
         return chase.on_pending(owner, state, text)
-    if state["type"] == "buyer_state":
-        if any(w in low for w in ("karnataka", "same", "inside", "local")):
-            route = "intra"
-        elif any(w in low for w in ("other", "outside", "another")):
-            route = "inter"
-        else:
-            return None
-        db.set_pending(oid, None)
-        out = _dispatch_check(owner, "Buyer (name to confirm)", "", state["value"], route)
-        return out or [say(oid, f"An order of {inr(state['value'])} is below the e-way bill limit. No e-way "
-                           "bill needed.", dispatch.AGENT)]
     return None
 
 
