@@ -91,6 +91,15 @@ def secret_ok(given):
     return bool(s) and hmac.compare_digest(given or "", s)
 
 
+def _extract_message(m):
+    """A copy of message m with "from" filled in, or None when it is not an owner message."""
+    if not (isinstance(m, dict) and m.get("id") and (m.get("from") or m.get("from_user_id"))):
+        return None
+    m = dict(m)
+    m["from"] = m.get("from") or m.get("from_user_id")
+    return m
+
+
 def incoming(payload):
     """Owner messages in a Cloud-API-style payload. Sandbox accounts with a business-scoped user ID
     send from_user_id instead of from."""
@@ -98,10 +107,9 @@ def incoming(payload):
     for entry in payload.get("entry") or []:
         for change in entry.get("changes") or []:
             for m in (change.get("value") or {}).get("messages") or []:
-                if isinstance(m, dict) and m.get("id") and (m.get("from") or m.get("from_user_id")):
-                    m = dict(m)
-                    m["from"] = m.get("from") or m.get("from_user_id")
-                    out.append(m)
+                msg = _extract_message(m)
+                if msg is not None:
+                    out.append(msg)
     return out
 
 
