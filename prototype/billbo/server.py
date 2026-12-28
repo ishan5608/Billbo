@@ -184,63 +184,81 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": "too large"}, 413)
             raw = self.rfile.read(n)
             if u.path.startswith("/api/v2/"):
-                try:
-                    body = json.loads(raw or b"{}")
-                except ValueError:
-                    return self._json({"error": "bad json"}, 400)
-                return self._v2("POST", u, {k: v[0] for k, v in parse_qs(u.query).items()},
-                                body if isinstance(body, dict) else {})
-            if u.path == "/webhook/whatsapp":
-                return self._whatsapp(raw)
-            if u.path == "/webhook/twilio":
-                return self._twilio(raw)
-            if u.path.startswith("/webhook/360dialog"):
-                return self._dialog360(u.path, raw)
-            body = json.loads(raw or b"{}")
-            oid = int(body.get("owner_id", 0) or 0)
-            if u.path == "/api/media":
-                return self._media(oid, body)
-            if u.path == "/api/send":
-                kind = body.get("kind", "text")
-                if kind not in ("text", "voice", "bill", "notice"):
-                    return self._json({"error": "bad kind"}, 400)
-                return self._json({"replies": orchestrator.handle(oid, kind, str(body.get("text", ""))[:4000],
-                                                                 body.get("sample_id"))})
-            if u.path == "/api/owner":
-                if body.get("plan") in ("free", "plus", "ultra"):
-                    plans.set_plan(oid, body["plan"])
-                if body.get("lang") in ("en", "hi", "kn"):
-                    db.run("UPDATE owners SET lang=? WHERE id=?", (body["lang"], oid))
-                return self._json(orchestrator.owner_row(oid))
-            if u.path == "/api/review":
-                gst = body.get("gst")
-                return self._json(ledger.approve(int(body["bill_id"]), float(gst) if gst not in (None, "") else None))
-            if u.path == "/api/portal/supplier_report":
-                r = orchestrator.supplier_reported(oid, int(body["bill_id"]))
-                return self._json({"ok": True, "message": r})
-            if u.path == "/api/portal/eway":
-                d = db.one("SELECT * FROM drafts WHERE id=? AND kind='eway' AND status='ready'", (int(body["draft_id"]),))
-                if not d:
-                    return self._json({"error": "draft is not ready"}, 400)
-                p = json.loads(d["payload"])
-                p["simulated_number"] = "SIM-" + str(random.randint(10**11, 10**12 - 1))
-                db.run("UPDATE drafts SET payload=?, status='generated_simulated' WHERE id=?", (json.dumps(p), d["id"]))
-                db.audit(d["owner_id"], "Human on mock portal", "e-way bill generated (simulated)", p["simulated_number"])
-                return self._json(p)
-            if u.path == "/api/portal/file":
-                who = str(body.get("filed_by", "")).strip()[:60]
-                if not who or body.get("return_type") not in ("GSTR-1", "GSTR-3B"):
-                    return self._json({"error": "a person's name and a return type are required"}, 400)
-                db.run("INSERT INTO filings(owner_id,period,return_type,filed_by,ts) VALUES(?,?,?,?,?)",
-                       (oid, db.meta("period", ""), body["return_type"], who, db.now()))
-                db.audit(oid, "Human on mock portal", f"{body['return_type']} filed (simulated)", who)
-                return self._json({"ok": True})
-            if u.path == "/api/reset":
-                db.reset()
-                return self._json({"ok": True})
-            self._json({"error": "not found"}, 404)
+                return self._post_v2(u, raw)
+            return self._post_route(u, raw)
         except Exception as e:
             self._json({"error": str(e)}, 500)
+
+    def _post_v2(self, u, raw):
+        try:
+            body = json.loads(raw or b"{}")
+        except ValueError:
+            return self._json({"error": "bad json"}, 400)
+        return self._v2("POST", u, {k: v[0] for k, v in parse_qs(u.query).items()},
+                        body if isinstance(body, dict) else {})
+
+    def _post_route(self, u, raw):
+        if u.path == "/webhook/whatsapp":
+            return self._whatsapp(raw)
+        if u.path == "/webhook/twilio":
+            return self._twilio(raw)
+        if u.path.startswith("/webhook/360dialog"):
+            return self._dialog360(u.path, raw)
+        body = json.loads(raw or b"{}")
+        oid = int(body.get("owner_id", 0) or 0)
+        return self._post_api(u, body, oid)
+
+    def _post_api(self, u, body, oid):
+        if u.path == "/api/media":
+            return self._media(oid, body)
+        if u.path == "/api/send":
+            kind = body.get("kind", "text")
+            if kind not in ("text", "voice", "bill", "notice"):
+                return self._json({"error": "bad kind"}, 400)
+            return self._json({"replies": orchestrator.handle(oid, kind, str(body.get("text", ""))[:4000],
+                                                             body.get("sample_id"))})
+        if u.path == "/api/owner":
+            return self._post_owner(body, oid)
+        if u.path == "/api/review":
+            gst = body.get("gst")
+            return self._json(ledger.approve(int(body["bill_id"]), float(gst) if gst not in (None, "") else None))
+        if u.path == "/api/portal/supplier_report":
+            r = orchestrator.supplier_reported(oid, int(body["bill_id"]))
+            return self._json({"ok": True, "message": r})
+        if u.path == "/api/portal/eway":
+            return self._post_eway(body)
+        if u.path == "/api/portal/file":
+            return self._post_file(body, oid)
+        if u.path == "/api/reset":
+            db.reset()
+            return self._json({"ok": True})
+        self._json({"error": "not found"}, 404)
+
+    def _post_owner(self, body, oid):
+        if body.get("plan") in ("free", "plus", "ultra"):
+            plans.set_plan(oid, body["plan"])
+        if body.get("lang") in ("en", "hi", "kn"):
+            db.run("UPDATE owners SET lang=? WHERE id=?", (body["lang"], oid))
+        return self._json(orchestrator.owner_row(oid))
+
+    def _post_eway(self, body):
+        d = db.one("SELECT * FROM drafts WHERE id=? AND kind='eway' AND status='ready'", (int(body["draft_id"]),))
+        if not d:
+            return self._json({"error": "draft is not ready"}, 400)
+        p = json.loads(d["payload"])
+        p["simulated_number"] = "SIM-" + str(random.randint(10**11, 10**12 - 1))
+        db.run("UPDATE drafts SET payload=?, status='generated_simulated' WHERE id=?", (json.dumps(p), d["id"]))
+        db.audit(d["owner_id"], "Human on mock portal", "e-way bill generated (simulated)", p["simulated_number"])
+        return self._json(p)
+
+    def _post_file(self, body, oid):
+        who = str(body.get("filed_by", "")).strip()[:60]
+        if not who or body.get("return_type") not in ("GSTR-1", "GSTR-3B"):
+            return self._json({"error": "a person's name and a return type are required"}, 400)
+        db.run("INSERT INTO filings(owner_id,period,return_type,filed_by,ts) VALUES(?,?,?,?,?)",
+               (oid, db.meta("period", ""), body["return_type"], who, db.now()))
+        db.audit(oid, "Human on mock portal", f"{body['return_type']} filed (simulated)", who)
+        return self._json({"ok": True})
 
 
     def _whatsapp(self, raw):
