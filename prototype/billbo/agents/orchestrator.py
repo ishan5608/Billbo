@@ -34,9 +34,34 @@ def owner_row(owner_id):
     return db.one("SELECT * FROM owners WHERE id=?", (owner_id,))
 
 
-# The lookbehind starts a match only at the beginning of a letter run, so search() never
-# rescans the same run from every letter inside it (same matches, linear time).
-_ENGLISH_RUN = re.compile(r"(?<![A-Za-z])[A-Za-z]{2,}(?:[ ,]+[A-Za-z']{2,}){3,}")
+_SEPARATORS = re.compile(r"[ ,]+")
+_LETTERS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
+_WORD_CHARS = _LETTERS | {"'"}
+
+
+def _lead_len(piece, chars):
+    """How many characters at the start of piece are in chars."""
+    n = 0
+    for ch in piece:
+        if ch not in chars:
+            break
+        n += 1
+    return n
+
+
+def _has_english_run(text):
+    """True when text holds a run of at least four English words (letters, apostrophes) separated by
+    spaces or commas: the same test as r"[A-Za-z]{2,}(?:[ ,]+[A-Za-z']{2,}){3,}", in linear time."""
+    pieces = _SEPARATORS.split(text)
+    lead = [_lead_len(p, _WORD_CHARS) for p in pieces]
+    for i in range(len(pieces) - 3):
+        if (_lead_len(reversed(pieces[i]), _LETTERS) >= 2  # first word: 2+ letters just before a separator
+                and lead[i + 1] == len(pieces[i + 1]) >= 2 and lead[i + 2] == len(pieces[i + 2]) >= 2
+                and lead[i + 3] >= 2):  # last word only needs to start the piece
+            return True
+    return False
+
+
 AI = " \u00b7 Lyzr"  # shown after the agent name in the chat when a Lyzr agent did the work
 # A typed message that names a GST notice form is the notice itself, however short (ASMT-10, DRC-01, ...).
 NOTICE_FORM = re.compile(r"\b(ASMT|DRC|REG|RFD|ADT|CMP|GSTR)[-\s]?\d{1,2}[A-Z]?\b", re.I)
@@ -52,7 +77,7 @@ def _in_owner_language(owner_id, text, agent):
         return text, agent
     owner = owner_row(owner_id)
     lang = owner["lang"] if owner else "en"
-    if lang not in ("hi", "kn") or not _ENGLISH_RUN.search(text):
+    if lang not in ("hi", "kn") or not _has_english_run(text):
         return text, agent
     if (lang, text) in _WRITTEN:
         return _WRITTEN[(lang, text)], agent if agent.endswith(AI) else agent + AI
