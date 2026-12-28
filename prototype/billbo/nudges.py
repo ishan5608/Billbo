@@ -78,7 +78,11 @@ def filed(owner_id, form, period):
 def _when(d):
     day = f"{d['date']:%A} {d['date'].day} {d['date']:%b}"
     n = d["days_left"]
-    return f"today, {day}" if n == 0 else f"tomorrow, {day}" if n == 1 else f"in {n} days, on {day}"
+    if n == 0:
+        return f"today, {day}"
+    if n == 1:
+        return f"tomorrow, {day}"
+    return f"in {n} days, on {day}"
 
 
 def _tax_line(s):
