@@ -62,6 +62,7 @@ def _has_english_run(text):
     return False
 
 
+UNKNOWN_OWNER_ERR = "unknown owner"  # raised when a message names an owner id with no profile
 AI = " \u00b7 Lyzr"  # shown after the agent name in the chat when a Lyzr agent did the work
 # A typed message that names a GST notice form is the notice itself, however short (ASMT-10, DRC-01, ...).
 NOTICE_FORM = re.compile(r"\b(ASMT|DRC|REG|RFD|ADT|CMP|GSTR)[-\s]?\d{1,2}[A-Z]?\b", re.I)
@@ -129,7 +130,7 @@ def handle(owner_id, kind, text="", sample_id=None, log=True):
     log=False when the caller has already recorded the owner's message (real voice notes)."""
     owner = owner_row(owner_id)
     if not owner:
-        raise ValueError("unknown owner")
+        raise ValueError(UNKNOWN_OWNER_ERR)
     ask_billbom = advisor.BILLBOM.match(text) if kind in ("text", "voice") else None
     if ask_billbom:  # the whole exchange is Billbom's thread (the mascot's chat window shows it)
         return _on_billbom(owner, owner_id, text, ask_billbom, log)
@@ -739,7 +740,7 @@ def handle_photo(owner_id, data, mime, caption=""):
     and rule checks as for a typed bill or notice then decide what it is and whether it counts."""
     owner = owner_row(owner_id)
     if not owner:
-        raise ValueError("unknown owner")
+        raise ValueError(UNKNOWN_OWNER_ERR)
     caption = (caption or "").strip()[:300]
     if not media.photos_enabled():
         _log_owner(owner_id, "bill", "Photo" + (f" ({caption})" if caption else ""))
@@ -795,7 +796,7 @@ def handle_voice_note(owner_id, data, mime):
     a typed message (bills, dispatch, questions, yes/no answers, in any language)."""
     owner = owner_row(owner_id)
     if not owner:
-        raise ValueError("unknown owner")
+        raise ValueError(UNKNOWN_OWNER_ERR)
     if not media.voice_enabled():
         _log_owner(owner_id, "voice", "Voice note")
         return [say(owner_id, VOICE_OFF, "Voice")]
