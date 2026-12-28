@@ -70,36 +70,14 @@ def read_with_ai(text, today=None, owner=None, direction=None):
     comes from the owner's answer (direction), else from the owner's GSTIN on the bill, else from the agent.
     Raises lyzr.LyzrError if Lyzr is unavailable or answers nonsense."""
     today = today or date.today().isoformat()
-    who = ""
-    if owner and owner.get("gstin"):
-        who = (f"The owner is {owner.get('business') or owner.get('name')}, GSTIN {owner['gstin']}. A bill addressed "
-               "to the owner is a purchase and the party is the seller; a bill the owner issued is a sale and the "
-               "party is the buyer. Never give the owner as the party.\n")
-    ans = lyzr.parse_json(lyzr.chat("intake", f"Today is {today}.\n{who}{text}"))
+    ans = lyzr.parse_json(lyzr.chat("intake", f"Today is {today}.\n{_owner_note(owner)}{text}"))
     if ans.get("not_a_bill"):
         return {"bill": None, "ask": None, "not_a_bill": str(ans.get("looks_like") or "something else")[:80]}
     ask = str(ans["ask_back"]).strip()[:200] if ans.get("ask_back") else None
     direction = direction or infer_direction(text, owner) or str(ans.get("direction") or "").lower()
-    gstin = re.sub(r"\s", "", str(ans.get("party_gstin") or "")).upper()
-    taxable = lyzr.to_int(ans.get("taxable"))
-    parts = [lyzr.to_int(ans.get(k)) for k in ("cgst", "sgst", "igst")]
-    gst = sum(p for p in parts if p) if any(p is not None for p in parts) else None
     unclear = {str(u).lower() for u in (ans.get("unclear") or [])}
-    try:
-        confidence = max(0.0, min(1.0, float(ans.get("confidence", 0))))
-    except (TypeError, ValueError):
-        confidence = 0.0
-    if owner and gstin and gstin == re.sub(r"\s", "", str(owner.get("gstin") or "")).upper():
-        missing_party = True  # the agent gave the owner as the party: not trusted
-    else:
-        missing_party = False
-    bill = {"direction": direction, "party": str(ans.get("party") or "").strip()[:80], "party_gstin": gstin,
-            "invoice": str(ans.get("invoice") or "").strip()[:40], "date": str(ans.get("date") or "")[:10],
-            "taxable": taxable, "gst": gst, "total": lyzr.to_int(ans.get("total")),
-            "confidence": confidence, "unclear": None, "doubts": [], "source": "lyzr"}
-    missing = [k for k in ("party", "party_gstin", "invoice") if not bill[k]]
-    if missing_party:
-        missing = ["party", "party_gstin"] + [m for m in missing if m not in ("party", "party_gstin")]
+    bill = _bill_from_answer(ans, direction)
+    missing = _missing_fields(bill, owner)
     if direction not in ("purchase", "sale"):
         return {"bill": None, "not_a_bill": None, "need": "direction",
                 "ask": ask or "Did you buy these goods (purchase) or sell them (sale)? Reply bought or sold."}
@@ -107,18 +85,69 @@ def read_with_ai(text, today=None, owner=None, direction=None):
         return {"bill": None, "not_a_bill": None,
                 "ask": ask or f"I could not read the {', '.join(missing).replace('party_gstin', 'GSTIN')} on this "
                               "bill. Please send it again or type those details."}
-    # A number the owner must confirm goes through the ask-back flow; any other doubt goes to the accountant.
-    if taxable is None or "taxable" in unclear:
+    _mark_doubts(bill, unclear)
+    return {"bill": bill, "ask": ask, "not_a_bill": None}
+
+
+def _owner_note(owner):
+    """The prompt line telling the agent who the owner is, or "" when the owner's GSTIN is unknown."""
+    if not (owner and owner.get("gstin")):
+        return ""
+    return (f"The owner is {owner.get('business') or owner.get('name')}, GSTIN {owner['gstin']}. A bill addressed "
+            "to the owner is a purchase and the party is the seller; a bill the owner issued is a sale and the "
+            "party is the buyer. Never give the owner as the party.\n")
+
+
+def _clean_gstin(value):
+    return re.sub(r"\s", "", str(value or "")).upper()
+
+
+def _gst_total(ans):
+    """CGST + SGST + IGST added up in code, or None if the agent gave none of them."""
+    parts = [lyzr.to_int(ans.get(k)) for k in ("cgst", "sgst", "igst")]
+    if not any(p is not None for p in parts):
+        return None
+    return sum(p for p in parts if p)
+
+
+def _confidence(ans):
+    try:
+        return max(0.0, min(1.0, float(ans.get("confidence", 0))))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _bill_from_answer(ans, direction):
+    """The bill fields from the agent's answer, trimmed and with the GST total worked out here."""
+    return {"direction": direction, "party": str(ans.get("party") or "").strip()[:80],
+            "party_gstin": _clean_gstin(ans.get("party_gstin")),
+            "invoice": str(ans.get("invoice") or "").strip()[:40], "date": str(ans.get("date") or "")[:10],
+            "taxable": lyzr.to_int(ans.get("taxable")), "gst": _gst_total(ans),
+            "total": lyzr.to_int(ans.get("total")),
+            "confidence": _confidence(ans), "unclear": None, "doubts": [], "source": "lyzr"}
+
+
+def _missing_fields(bill, owner):
+    """Party fields the owner must send; the owner given as the party is not trusted."""
+    missing = [k for k in ("party", "party_gstin", "invoice") if not bill[k]]
+    gstin = bill["party_gstin"]
+    if owner and gstin and gstin == _clean_gstin(owner.get("gstin")):
+        missing = ["party", "party_gstin"] + [m for m in missing if m not in ("party", "party_gstin")]
+    return missing
+
+
+def _mark_doubts(bill, unclear):
+    """A number the owner must confirm goes through the ask-back flow; any other doubt goes to the accountant."""
+    if bill["taxable"] is None or "taxable" in unclear:
         bill["unclear"] = "taxable"
-    elif gst is None or unclear & {"gst", "cgst", "sgst", "igst"}:
+    elif bill["gst"] is None or unclear & {"gst", "cgst", "sgst", "igst"}:
         bill["unclear"] = "gst"
     for field, label in (("party_gstin", "GSTIN"), ("invoice", "invoice number"), ("party", "party name"),
                          ("date", "date")):
         if field in unclear:
             bill["doubts"].append(f"the {label} is missing" if not bill[field] else f"the {label} was hard to read")
-    if confidence < MIN_CONFIDENCE and not bill["unclear"] and not bill["doubts"]:
+    if bill["confidence"] < MIN_CONFIDENCE and not bill["unclear"] and not bill["doubts"]:
         bill["doubts"].append("Billbo was not sure it read this bill correctly")
-    return {"bill": bill, "ask": ask, "not_a_bill": None}
 
 
 def clarify_question(bill, ask=None):
