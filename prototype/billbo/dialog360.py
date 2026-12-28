@@ -165,7 +165,7 @@ def send_text(to, text):
         if n >= c["limit"] - 3:
             db.audit(owner, AGENT, "sandbox messages left", str(max(c["limit"] - n, 0)))
         return True
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+    except (OSError, ValueError) as e:  # URLError, HTTPError and TimeoutError are OSErrors
         detail = f"{type(e).__name__}: {e}"
         if isinstance(e, urllib.error.HTTPError):
             try:
@@ -235,7 +235,7 @@ if __name__ == "__main__":
             setup(base)
         except urllib.error.HTTPError as e:
             raise SystemExit(f"360dialog answered {e.code}: {e.read()[:200].decode('utf-8', 'replace')}")
-        except (urllib.error.URLError, OSError) as e:
+        except OSError as e:  # includes urllib.error.URLError
             raise SystemExit(f"Could not reach 360dialog: {e}")
         print("Done. 360dialog now sends your WhatsApp messages to", base + "/webhook/360dialog/<secret>")
         print("Billbo reads the new settings at once. Message the sandbox number 'due' to try it.")
