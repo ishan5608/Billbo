@@ -202,28 +202,40 @@ def to_message(update):
     if chat is None or "message_id" not in msg:
         return None
     m = {"from": str(chat), "id": f"tg:{chat}:{msg['message_id']}", "timestamp": str(msg.get("date", ""))}
+    m.update(_content(msg))
+    return m
+
+
+def _photo_content(photos, caption):
+    """The largest photo size that fits MAX_FILE (or the largest of all if none fits)."""
+    sizes = [p for p in photos if int(p.get("file_size") or 0) <= MAX_FILE] or photos
+    best = max(sizes, key=lambda p: int(p.get("width", 0)) * int(p.get("height", 0)))
+    return {"type": "image", "image": {"id": best["file_id"], "mime_type": "image/jpeg", "caption": caption}}
+
+
+def _text_content(text):
+    """A bare /start or /help (optionally @bot) is a help request; anything else is text."""
+    if text.split(" ", 1)[0].split("@", 1)[0] in ("/start", "/help") and len(text.split()) == 1:
+        return {"type": "help"}
+    return {"type": "text", "text": {"body": text}}
+
+
+def _content(msg):
+    """The type and payload fields of a Telegram message, in WhatsApp's shape."""
     caption = msg.get("caption", "")
     if msg.get("photo"):
-        sizes = [p for p in msg["photo"] if int(p.get("file_size") or 0) <= MAX_FILE] or msg["photo"]
-        best = max(sizes, key=lambda p: int(p.get("width", 0)) * int(p.get("height", 0)))
-        m.update(type="image", image={"id": best["file_id"], "mime_type": "image/jpeg", "caption": caption})
-    elif msg.get("voice") or msg.get("audio"):
-        a = msg.get("voice") or msg.get("audio")
-        m.update(type="audio", audio={"id": a["file_id"], "mime_type": a.get("mime_type") or "audio/ogg"})
-    elif msg.get("document"):
+        return _photo_content(msg["photo"], caption)
+    a = msg.get("voice") or msg.get("audio")
+    if a:
+        return {"type": "audio", "audio": {"id": a["file_id"], "mime_type": a.get("mime_type") or "audio/ogg"}}
+    if msg.get("document"):
         d = msg["document"]
-        m.update(type="document", document={"id": d["file_id"], "mime_type": d.get("mime_type", ""),
-                                            "caption": caption})
-    elif "text" in msg:
-        text = msg["text"]
-        if text.split(" ", 1)[0].split("@", 1)[0] in ("/start", "/help") and len(text.split()) == 1:
-            m.update(type="help")
-        else:
-            m.update(type="text", text={"body": text})
-    else:
-        m.update(type=next((k for k in ("sticker", "video", "video_note", "location", "contact", "poll")
-                            if k in msg), "other"))
-    return m
+        return {"type": "document", "document": {"id": d["file_id"], "mime_type": d.get("mime_type", ""),
+                                                  "caption": caption}}
+    if "text" in msg:
+        return _text_content(msg["text"])
+    return {"type": next((k for k in ("sticker", "video", "video_note", "location", "contact", "poll")
+                          if k in msg), "other")}
 
 
 _told_unlinked = set()
