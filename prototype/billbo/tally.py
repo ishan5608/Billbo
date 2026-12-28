@@ -204,47 +204,54 @@ def _to_text(env):
     return ET.tostring(env, encoding="unicode").encode("ascii", "xmlcharrefreplace").decode("ascii") + "\n"
 
 
+def _ledger_entries(v, b, owner_gstin, party):
+    for i, (ledger, amount) in enumerate(voucher_lines(b, owner_gstin, party)):
+        e = _sub(v, "ALLLEDGERENTRIES.LIST")
+        _sub(e, "LEDGERNAME", ledger)
+        _sub(e, "ISDEEMEDPOSITIVE", "Yes" if amount < 0 else "No")
+        _sub(e, "ISPARTYLEDGER", "Yes" if i == 0 else "No")
+        _sub(e, "AMOUNT", _amt(amount))
+        if i == 0:  # the party line carries the bill reference for bill-wise outstanding
+            ba = _sub(e, "BILLALLOCATIONS.LIST")
+            _sub(ba, "NAME", b["invoice"])
+            _sub(ba, "BILLTYPE", "New Ref")
+            _sub(ba, "AMOUNT", _amt(amount))
+
+
+def _voucher(data, b, owner, party):
+    vtype = "Sales" if b["direction"] == "sale" else "Purchase"
+    when = b["date"].replace("-", "")
+    v = _sub(_message(data), "VOUCHER", VCHTYPE=vtype, ACTION="Create", OBJVIEW="Accounting Voucher View")
+    _sub(v, "DATE", when)
+    _sub(v, "EFFECTIVEDATE", when)
+    _sub(v, "VOUCHERTYPENAME", vtype)
+    _sub(v, "VOUCHERNUMBER", b["invoice"])
+    _sub(v, "REFERENCE", b["invoice"])
+    _sub(v, "REFERENCEDATE", when)
+    _sub(v, "PARTYLEDGERNAME", party)
+    _sub(v, "PARTYNAME", party)
+    if b["party_gstin"]:
+        _sub(v, "PARTYGSTIN", b["party_gstin"])
+    if state_of(b["party_gstin"]):
+        _sub(v, "STATENAME", state_of(b["party_gstin"]))
+    # Place of supply: where the goods land. Ours for a purchase, the customer's for a sale.
+    pos = state_of(b["party_gstin"] if b["direction"] == "sale" else owner["gstin"])
+    if pos:
+        _sub(v, "PLACEOFSUPPLY", pos)
+    _sub(v, "NARRATION", f"From Billbo, bill #{b['id']}" + (" (still waiting for review)"
+                                                             if b["status"] == "needs_review" else ""))
+    _sub(v, "PERSISTEDVIEW", "Accounting Voucher View")
+    _sub(v, "ISINVOICE", "No")
+    _ledger_entries(v, b, owner["gstin"], party)
+
+
 def vouchers(owner, period=None, include_review=False):
     """(xml_text, summary) for Gateway of Tally > Import > Transactions."""
     bills, left = pick_bills(owner["id"], period, include_review)
     names = party_names(bills)
     env, data = _envelope("Vouchers")
     for b in bills:
-        vtype = "Sales" if b["direction"] == "sale" else "Purchase"
-        party = names[b["party_gstin"] or ""]
-        when = b["date"].replace("-", "")
-        v = _sub(_message(data), "VOUCHER", VCHTYPE=vtype, ACTION="Create", OBJVIEW="Accounting Voucher View")
-        _sub(v, "DATE", when)
-        _sub(v, "EFFECTIVEDATE", when)
-        _sub(v, "VOUCHERTYPENAME", vtype)
-        _sub(v, "VOUCHERNUMBER", b["invoice"])
-        _sub(v, "REFERENCE", b["invoice"])
-        _sub(v, "REFERENCEDATE", when)
-        _sub(v, "PARTYLEDGERNAME", party)
-        _sub(v, "PARTYNAME", party)
-        if b["party_gstin"]:
-            _sub(v, "PARTYGSTIN", b["party_gstin"])
-        if state_of(b["party_gstin"]):
-            _sub(v, "STATENAME", state_of(b["party_gstin"]))
-        # Place of supply: where the goods land. Ours for a purchase, the customer's for a sale.
-        pos = state_of(b["party_gstin"] if b["direction"] == "sale" else owner["gstin"])
-        if pos:
-            _sub(v, "PLACEOFSUPPLY", pos)
-        _sub(v, "NARRATION", f"From Billbo, bill #{b['id']}" + (" (still waiting for review)"
-                                                                 if b["status"] == "needs_review" else ""))
-        _sub(v, "PERSISTEDVIEW", "Accounting Voucher View")
-        _sub(v, "ISINVOICE", "No")
-        for i, (ledger, amount) in enumerate(voucher_lines(b, owner["gstin"], party)):
-            e = _sub(v, "ALLLEDGERENTRIES.LIST")
-            _sub(e, "LEDGERNAME", ledger)
-            _sub(e, "ISDEEMEDPOSITIVE", "Yes" if amount < 0 else "No")
-            _sub(e, "ISPARTYLEDGER", "Yes" if i == 0 else "No")
-            _sub(e, "AMOUNT", _amt(amount))
-            if i == 0:  # the party line carries the bill reference for bill-wise outstanding
-                ba = _sub(e, "BILLALLOCATIONS.LIST")
-                _sub(ba, "NAME", b["invoice"])
-                _sub(ba, "BILLTYPE", "New Ref")
-                _sub(ba, "AMOUNT", _amt(amount))
+        _voucher(data, b, owner, names[b["party_gstin"] or ""])
     summary = {"vouchers": len(bills), "purchases": sum(b["direction"] == "purchase" for b in bills),
                "sales": sum(b["direction"] == "sale" for b in bills), "left_out": left}
     return _to_text(env), summary
