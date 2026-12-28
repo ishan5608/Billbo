@@ -84,8 +84,8 @@ def create_accountant(data):
     return db.one("SELECT * FROM accountants WHERE id=?", (aid,))
 
 
-def update_owner(owner_id, data, by="Owner"):
-    o = db.one("SELECT * FROM owners WHERE id=?", (owner_id,))
+def _owner_text_fields(data):
+    """The cleaned text fields present in data; name and business may not be emptied."""
     fields = {}
     for k, n in (("name", 40), ("business", 80), ("phone", 20), ("city", 40), ("email", 60)):
         if k in data:
@@ -93,32 +93,53 @@ def update_owner(owner_id, data, by="Owner"):
             if k in ("name", "business") and not v:
                 raise Invalid(f"The {k} cannot be empty.")
             fields[k] = v
-    if "gstin" in data and _gstin(data["gstin"]) != o["gstin"]:
-        g = _gstin(data["gstin"])
-        if not GSTIN_RE.match(g):
-            raise Invalid("That GSTIN does not look valid.")
-        if db.one("SELECT 1 FROM owners WHERE gstin=? AND id<>?", (g, owner_id)):
-            raise Invalid("Another account already uses this GSTIN.")
-        fields["gstin"] = g
+    return fields
+
+
+def _owner_gstin_field(owner_id, o, data, fields):
+    if "gstin" not in data or _gstin(data["gstin"]) == o["gstin"]:
+        return
+    g = _gstin(data["gstin"])
+    if not GSTIN_RE.match(g):
+        raise Invalid("That GSTIN does not look valid.")
+    if db.one("SELECT 1 FROM owners WHERE gstin=? AND id<>?", (g, owner_id)):
+        raise Invalid("Another account already uses this GSTIN.")
+    fields["gstin"] = g
+
+
+def _owner_accountant_field(data, fields):
+    if "accountant_id" not in data:
+        return
+    a = data["accountant_id"]
+    if a in (None, ""):
+        fields["accountant_id"] = None
+    elif db.one("SELECT 1 FROM accountants WHERE id=?", (int(a),)):
+        fields["accountant_id"] = int(a)
+
+
+def _owner_reminders(owner_id, o, data, by):
+    if "reminders" not in data:  # due-date nudges; the same switch as typing 'stop reminders' in the chat
+        return
+    on = data["reminders"] in (True, 1, "1", "on", "true", "yes")
+    if on != (o.get("reminders") is None or bool(o["reminders"])):
+        from . import nudges
+        nudges.set_reminders(owner_id, on, by=by)
+
+
+def update_owner(owner_id, data, by="Owner"):
+    o = db.one("SELECT * FROM owners WHERE id=?", (owner_id,))
+    fields = _owner_text_fields(data)
+    _owner_gstin_field(owner_id, o, data, fields)
     if data.get("lang") in ("en", "hi", "kn"):
         fields["lang"] = data["lang"]
     if data.get("voice_replies") in ("auto", "on", "off") and data["voice_replies"] != (o.get("voice_replies") or "auto"):
         fields["voice_replies"] = data["voice_replies"]
-    if "accountant_id" in data:
-        a = data["accountant_id"]
-        if a in (None, ""):
-            fields["accountant_id"] = None
-        elif db.one("SELECT 1 FROM accountants WHERE id=?", (int(a),)):
-            fields["accountant_id"] = int(a)
+    _owner_accountant_field(data, fields)
     for k, v in fields.items():
         db.run(f"UPDATE owners SET {k}=? WHERE id=?", (v, owner_id))
     if data.get("plan") in ("free", "plus", "ultra") and data["plan"] != o["plan"]:
         plans.set_plan(owner_id, data["plan"])
-    if "reminders" in data:  # due-date nudges; the same switch as typing 'stop reminders' in the chat
-        on = data["reminders"] in (True, 1, "1", "on", "true", "yes")
-        if on != (o.get("reminders") is None or bool(o["reminders"])):
-            from . import nudges
-            nudges.set_reminders(owner_id, on, by=by)
+    _owner_reminders(owner_id, o, data, by)
     if fields:
         db.audit(owner_id, by, "business details updated", ", ".join(sorted(fields)))
     return db.one("SELECT * FROM owners WHERE id=?", (owner_id,))
