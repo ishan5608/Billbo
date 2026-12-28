@@ -289,7 +289,7 @@ def _replies_for(owner_id, m, kind, fetch, orchestrator):
     except MediaUnavailable as e:
         db.audit(owner_id, AGENT, "photo or voice note not available on this route", kind or "")
         return [orchestrator.say(owner_id, str(e), AGENT)]
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError) as e:
+    except (OSError, ValueError, KeyError) as e:
         db.audit(owner_id, AGENT, "could not fetch the photo or voice note", f"{type(e).__name__}: {e}"[:200])
         return [orchestrator.say(owner_id, "That did not come through. Please send it again.", AGENT)]
 
@@ -433,7 +433,7 @@ if __name__ == "__main__":
     except urllib.error.HTTPError as e:
         print("Meta answered", e.code, e.read()[:300].decode("utf-8", "replace"))
         ok = False
-    except (urllib.error.URLError, OSError) as e:
+    except OSError as e:
         print("Could not reach Meta:", e)
         ok = False
     if ok:
