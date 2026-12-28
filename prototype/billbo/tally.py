@@ -106,6 +106,22 @@ def period_range(period):
     return f"{y:04d}-{mo:02d}-01", f"{y:04d}-{mo:02d}-{calendar.monthrange(y, mo)[1]:02d}"
 
 
+def _bill_outcome(b, start, end, include_review):
+    """Where one bill goes: 'keep', a key of the left-out counts, or None (skipped silently)."""
+    d = b["date"] or ""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
+        return "no_date" if b["status"] != "void" and start is None else None
+    if start and not start <= d <= end:
+        return None
+    if b["status"] == "void":
+        return "void"
+    if b["status"] == "needs_review" and not include_review:
+        return "needs_review"
+    if b["direction"] in ("purchase", "sale"):
+        return "keep"
+    return None
+
+
 def pick_bills(owner_id, period=None, include_review=False):
     """The bills that go to Tally, plus what was left out and why.
     Void bills never go; bills waiting for review only when asked; a bill with no usable date cannot
@@ -113,19 +129,11 @@ def pick_bills(owner_id, period=None, include_review=False):
     start, end = period_range(period)
     keep, left = [], {"void": 0, "needs_review": 0, "no_date": 0}
     for b in db.rows("SELECT * FROM bills WHERE owner_id=? ORDER BY date, id", (owner_id,)):
-        d = b["date"] or ""
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
-            if b["status"] != "void" and start is None:
-                left["no_date"] += 1
-            continue
-        if start and not start <= d <= end:
-            continue
-        if b["status"] == "void":
-            left["void"] += 1
-        elif b["status"] == "needs_review" and not include_review:
-            left["needs_review"] += 1
-        elif b["direction"] in ("purchase", "sale"):
+        outcome = _bill_outcome(b, start, end, include_review)
+        if outcome == "keep":
             keep.append(b)
+        elif outcome:
+            left[outcome] += 1
     return keep, left
 
 
