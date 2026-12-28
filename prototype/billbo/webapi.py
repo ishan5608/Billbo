@@ -131,7 +131,18 @@ def route(method, path, q, body, token):
 def _route(method, path, q, body, token):
     p = path[len("/api/v2"):]
     sess = workspace.session(token)
+    hit = _public_route(method, p, body, token)
+    if hit:
+        return hit
+    if not sess:
+        raise Denied("Please sign in.")
+    hit = (_session_route(method, p, body, sess)
+           or (sess["role"] == "accountant" and _AccountantRoutes.route(method, p, body, sess))
+           or _business_route(method, p, q, body, sess))
+    return hit or (404, {"error": "Not found."}, {})
 
+
+def _public_route(method, p, body, token):
     # ----- public: who can sign in, signing in and up -----
     if p == "/accounts" and method == "GET":
         return 200, dict(workspace.accounts(), channels=channels()), {}
@@ -149,9 +160,9 @@ def _route(method, path, q, body, token):
         return 200, {"ok": True}, _cookie("", clear=True)
     if p == "/firms" and method == "GET":
         return 200, db.rows("SELECT id, name, person, city FROM accountants ORDER BY name"), {}
-    if not sess:
-        raise Denied("Please sign in.")
 
+
+def _session_route(method, p, body, sess):
     if p == "/me" and method == "GET":
         out = {"role": sess["role"], "user": sess["user"], "ai": lyzr.enabled(), "media": media.status(),
                "channels": channels()}
@@ -171,8 +182,16 @@ def _route(method, path, q, body, token):
         workspace.owner_in_reach(sess, got[2])
         return 200, (got[0], got[1]), {}
 
-    # ----- accountant only -----
-    if sess["role"] == "accountant":
+
+class _AccountantRoutes:
+    """Accountant only."""
+
+    @staticmethod
+    def route(method, p, body, sess):
+        return _AccountantRoutes.firm(method, p, body, sess) or _AccountantRoutes.review_one(method, p, body, sess)
+
+    @staticmethod
+    def firm(method, p, body, sess):
         acc = sess["user"]
         if p == "/firm" and method == "GET":
             return 200, firm_overview(acc), {}
@@ -182,6 +201,9 @@ def _route(method, path, q, body, token):
             return 200, review.bulk(sess, body.get("ids"), body.get("action"), body.get("reason")), {}
         if p == "/review/undo" and method == "POST":
             return 200, review.undo(sess, body.get("undo")), {}
+
+    @staticmethod
+    def review_one(method, p, body, sess):
         m = re.fullmatch(r"/review/(\d+)", p)
         if m and method == "POST":
             b = db.one("SELECT * FROM bills WHERE id=?", (int(m.group(1)),))
@@ -192,13 +214,22 @@ def _route(method, path, q, body, token):
             return 200, ledger.approve(b["id"], float(gst) if gst not in (None, "") else None), {}
         if p == "/note" and method == "POST":
             o = workspace.owner_in_reach(sess, body.get("owner_id"))
-            return 200, workspace.accountant_note(acc, o, body.get("text")), {}
+            return 200, workspace.accountant_note(sess["user"], o, body.get("text")), {}
 
+
+def _business_route(method, p, q, body, sess):
     # ----- one business: the owner themself, or their accountant (?owner_id=) -----
     oid = sess["id"] if sess["role"] == "owner" else (body.get("owner_id") or q.get("owner_id"))
     o = workspace.owner_in_reach(sess, oid)
     by = "Owner" if sess["role"] == "owner" else "Accountant"
+    hit = (_bills_route(method, p, q, body, o, by) or _parties_route(method, p, body, o, by)
+           or _books_route(method, p, q, o) or _export_route(method, p, o, sess) or _tally_route(method, p, q, o))
+    if hit or sess["role"] != "owner":
+        return hit
+    return _OwnerRoutes.route(method, p, q, body, o)
 
+
+def _bills_route(method, p, q, body, o, by):
     if p == "/overview" and method == "GET":
         return 200, overview(o), {}
     if p == "/bills" and method == "GET":
@@ -210,6 +241,9 @@ def _route(method, path, q, body, token):
         if m.group(2):
             return 200, workspace.void_bill(o, m.group(1), by=by), {}
         return 200, workspace.update_bill(o, m.group(1), body, by=by), {}
+
+
+def _parties_route(method, p, body, o, by):
     if p == "/parties" and method == "GET":
         return 200, workspace.parties(o["id"]), {}
     if p == "/parties" and method == "POST":
@@ -220,6 +254,9 @@ def _route(method, path, q, body, token):
             workspace.delete_party(o, m.group(1), by=by)
             return 200, {"ok": True}, {}
         return 200, workspace.save_party(o, body, m.group(1), by=by), {}
+
+
+def _books_route(method, p, q, o):
     if p == "/credit" and method == "GET":
         return 200, {"credit": itc_guard.reconcile(o["id"]), "scorecard": itc_guard.scorecard(o["id"]),
                      "reported": db.rows("SELECT * FROM gstr2b WHERE owner_id=? ORDER BY id", (o["id"],)),
@@ -235,6 +272,9 @@ def _route(method, path, q, body, token):
         return 200, {"messages": db.rows("SELECT * FROM messages WHERE owner_id=? AND id>? ORDER BY id",
                                          (o["id"], int(q.get("after", 0) or 0))),
                      "working": lyzr.activity(o["id"])}, {}  # what the AI agents are doing for this owner now
+
+
+def _export_route(method, p, o, sess):
     if p == "/client" and method == "GET" and sess["role"] == "accountant":
         return 200, dict(overview(o), parties=workspace.parties(o["id"]), drafts=_drafts(o["id"]),
                          review=[dict(b, problems=json.loads(b["problems"] or "[]")) for b in ledger.review_queue(o["id"])]), {}
@@ -242,6 +282,9 @@ def _route(method, path, q, body, token):
     if m and method == "GET":
         fname = f"billbo_{m.group(1)}_{re.sub(r'[^A-Za-z0-9]+', '_', o['business'])}.csv"
         return 200, (export(o, m.group(1)), "text/csv"), {"Content-Disposition": f'attachment; filename="{fname}"'}
+
+
+def _tally_route(method, p, q, o):
     m = re.fullmatch(r"/export/tally(_masters)?\.xml", p)
     if m and method == "GET":  # vouchers (or, with _masters, the ledgers they use) for Tally's Import menu
         period = (q.get("period") or "").strip() or tally.default_period()
@@ -254,8 +297,18 @@ def _route(method, path, q, body, token):
             # what stayed out, for anyone scripting against this (the file itself has no room for notes)
             "X-Billbo-Left-Out": f"void={left['void']}; needs_review={left['needs_review']}; no_date={left['no_date']}"}
 
-    # ----- the owner's own chat with Billbo, and their phones -----
-    if sess["role"] == "owner":
+class _OwnerRoutes:
+    """The owner's own chat with Billbo, and their phones."""
+
+    @staticmethod
+    def route(method, p, q, body, o):
+        return (_OwnerRoutes.chat(method, p, q, body, o) or _OwnerRoutes.billbom(method, p, body, o)
+                or _OwnerRoutes.master(method, p, body, o) or _OwnerRoutes.upload(method, p, body, o)
+                or _OwnerRoutes.chase_draft(method, p, body, o) or _OwnerRoutes.send(method, p, body, o)
+                or _OwnerRoutes.phones(method, p, body, o))
+
+    @staticmethod
+    def chat(method, p, q, body, o):
         if p == "/chat" and method == "POST":
             text = str(body.get("text", "")).strip()[:4000]
             if not text:
@@ -271,6 +324,9 @@ def _route(method, path, q, body, token):
                              messages=db.rows("SELECT * FROM messages WHERE owner_id=? AND kind='billbom' AND id>? "
                                               "ORDER BY id", (o["id"], after)) if q.get("thread") else [],
                              working=lyzr.activity(o["id"]), digest=digest.is_on(o)), {}
+
+    @staticmethod
+    def billbom(method, p, body, o):
         if p == "/digest" and method == "POST":  # the weekly digest switch in Billbom's window
             return 200, {"digest": digest.set_on(o["id"], bool(body.get("on"))) and digest.is_on(o)}, {}
         if p == "/billbom" and method == "POST":  # the chat window: the same as typing /Billbom in any chat
@@ -281,6 +337,9 @@ def _route(method, path, q, body, token):
                          "ai": lyzr.enabled() and lyzr.has_agent("master"),
                          "answers": db.rows("SELECT * FROM messages WHERE owner_id=? AND agent LIKE ? ORDER BY id DESC LIMIT 6",
                                             (o["id"], advisor.MASTER + "%"))}, {}
+
+    @staticmethod
+    def master(method, p, body, o):
         if p == "/master" and method == "POST":
             if not plans.is_ultra(o):
                 raise Denied("The AI Accountant is part of Billbo Ultra. Switch plans under Business and phone.")
@@ -289,6 +348,9 @@ def _route(method, path, q, body, token):
                 db.run("INSERT INTO messages(owner_id,sender,kind,text,agent,ts) VALUES(?,?,?,?,?,?)",
                        (o["id"], "owner", "text", question, None, db.now()))
             return 200, {"replies": advisor.answer(o, question) if question else advisor.review(o)}, {}
+
+    @staticmethod
+    def upload(method, p, body, o):
         if p == "/chat/media" and method == "POST":
             try:
                 data = base64.b64decode(str(body.get("data", "")), validate=True)
@@ -305,18 +367,12 @@ def _route(method, path, q, body, token):
             ch = body.get("channel")
             code = workspace.link_code(o["id"], ch)
             c = channels()
-            if ch == "telegram":
-                bot = c["telegram"]["bot"]
-                url = f"https://t.me/{bot}?start={code}" if bot else None
-                how = (f"Tap the link to open @{bot} and press Start." if bot else
-                       f"Open the Billbo bot in Telegram and send: /start {code}")
-            else:
-                num = c["whatsapp"]["number"]
-                url = f"https://wa.me/{num}?text=LINK%20{code}" if num else None
-                how = ("Tap the link and send the message as it is." if num else
-                       f"Send LINK {code} to Billbo's WhatsApp number.")
+            url, how = _link_invite(c, ch, code)
             return 200, {"code": code, "url": url, "how": how, "minutes": workspace.CODE_MINUTES,
                          "on": c[ch]["on"]}, {}
+
+    @staticmethod
+    def chase_draft(method, p, body, o):
         if p == "/chase" and method == "POST":  # draft (or reopen) the reminder to one supplier
             if not plans.is_plus(o):
                 raise Denied("Supplier reminders are part of Billbo Plus. Switch plans under Business and phone.")
@@ -327,6 +383,9 @@ def _route(method, path, q, body, token):
                            (o["id"], d["payload"]["gstin"]))
             return 200, {"draft": d, "phone": (party or {}).get("phone") or "", "whatsapp": chase.whatsapp_on(),
                          "last_sent": chase.last_sent(o["id"], d["payload"]["gstin"])}, {}
+
+    @staticmethod
+    def send(method, p, body, o):
         m = re.fullmatch(r"/chase/(\d+)/send", p)
         if m and method == "POST":  # the owner pressed Send: the only way a reminder leaves Billbo
             if not plans.is_plus(o):
@@ -341,6 +400,9 @@ def _route(method, path, q, body, token):
             if "text" in body:
                 chase.edit(o["id"], m.group(1), str(body["text"]))
             return 200, chase.send(o, m.group(1), phone=phone), {}
+
+    @staticmethod
+    def phones(method, p, body, o):
         if p == "/unlink" and method == "POST":
             workspace.unlink(o["id"], body.get("channel"))
             return 200, {"ok": True}, {}
@@ -351,4 +413,18 @@ def _route(method, path, q, body, token):
             if not r:
                 raise Invalid("Nothing to send: every return is filed, or a reminder went out in the last minute.")
             return 200, {"replies": [r]}, {}
-    return 404, {"error": "Not found."}, {}
+
+
+def _link_invite(c, ch, code):
+    """The link and the how-to for linking a phone on Telegram or WhatsApp."""
+    if ch == "telegram":
+        bot = c["telegram"]["bot"]
+        url = f"https://t.me/{bot}?start={code}" if bot else None
+        how = (f"Tap the link to open @{bot} and press Start." if bot else
+               f"Open the Billbo bot in Telegram and send: /start {code}")
+    else:
+        num = c["whatsapp"]["number"]
+        url = f"https://wa.me/{num}?text=LINK%20{code}" if num else None
+        how = ("Tap the link and send the message as it is." if num else
+               f"Send LINK {code} to Billbo's WhatsApp number.")
+    return url, how
