@@ -93,6 +93,11 @@ def pack_csv(owner_id):
     return buf.getvalue()
 
 
+def _header_value(value):
+    """Drop CR, LF and NUL so a header value cannot split the HTTP response."""
+    return str(value).replace("\r", "").replace("\n", "").replace("\0", "")
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Billbo/0.1"
 
@@ -102,11 +107,12 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, code, body, ctype="application/json", extra=None):
         data = body if isinstance(body, bytes) else body.encode("utf-8")
         self.send_response(code)
+        ctype = _header_value(ctype)
         self.send_header("Content-Type", ctype if ctype.startswith("audio/") else ctype + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         for k, v in (extra or {}).items():
-            self.send_header(k, v)
+            self.send_header(_header_value(k), _header_value(v))
         self.end_headers()
         self.wfile.write(data)
 
