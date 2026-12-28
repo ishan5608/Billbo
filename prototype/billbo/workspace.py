@@ -198,6 +198,22 @@ def owner_in_reach(sess, owner_id):
 
 # ---------- bills typed in or corrected by a person ----------
 
+def _gst_from(data, taxable):
+    if data.get("rate") in (None, ""):
+        try:
+            return round(float(data.get("gst")), 2)
+        except (TypeError, ValueError):
+            raise Invalid("Enter the GST amount or pick a GST rate.")
+    # GST from a rate: plain arithmetic in code, never by the AI
+    try:
+        rate = float(data["rate"])
+    except ValueError:
+        raise Invalid("GST rate must be a number.")
+    if rate not in rules.value("GST-RATES"):
+        raise Invalid("That is not a GST rate. Use one of: " + ", ".join(f"{r:g}%" for r in rules.value("GST-RATES")))
+    return round(taxable * rate / 100, 2)
+
+
 def _bill_from(data, owner):
     direction = data.get("direction")
     if direction not in ("purchase", "sale"):
@@ -216,19 +232,7 @@ def _bill_from(data, owner):
         raise Invalid("Taxable value must be a number.")
     if taxable <= 0:
         raise Invalid("Taxable value must be more than zero.")
-    if data.get("rate") not in (None, ""):  # GST from a rate: plain arithmetic in code, never by the AI
-        try:
-            rate = float(data["rate"])
-        except ValueError:
-            raise Invalid("GST rate must be a number.")
-        if rate not in rules.value("GST-RATES"):
-            raise Invalid("That is not a GST rate. Use one of: " + ", ".join(f"{r:g}%" for r in rules.value("GST-RATES")))
-        gst = round(taxable * rate / 100, 2)
-    else:
-        try:
-            gst = round(float(data.get("gst")), 2)
-        except (TypeError, ValueError):
-            raise Invalid("Enter the GST amount or pick a GST rate.")
+    gst = _gst_from(data, taxable)
     return {"direction": direction, "party": party, "party_gstin": gstin, "invoice": invoice, "date": date_,
             "taxable": taxable, "gst": gst, "confidence": 1.0, "note": _clean(data.get("note"), 200)}
 
