@@ -341,15 +341,23 @@ def multipart(field, filename, mime, data):
     return head + data + f"\r\n--{boundary}--\r\n".encode(), f"multipart/form-data; boundary={boundary}"
 
 
+def _direct_asset_id(answer):
+    """The asset ID stored directly under one of the known keys of a dict answer, or None."""
+    for k in ("asset_id", "assetId", "asset_ids", "id", "_id"):
+        v = answer.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+        if isinstance(v, list) and v and isinstance(v[0], str):
+            return v[0]
+    return None
+
+
 def find_asset_id(answer):
     """The asset ID in an upload answer, wherever Lyzr puts it ({"asset_id"}, {"results": [{"id"}]}, ...)."""
     if isinstance(answer, dict):
-        for k in ("asset_id", "assetId", "asset_ids", "id", "_id"):
-            v = answer.get(k)
-            if isinstance(v, str) and v.strip():
-                return v.strip()
-            if isinstance(v, list) and v and isinstance(v[0], str):
-                return v[0]
+        direct = _direct_asset_id(answer)
+        if direct is not None:
+            return direct
         answer = [v for v in answer.values() if isinstance(v, (dict, list))]
     if isinstance(answer, list):
         for item in answer:
