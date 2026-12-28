@@ -273,7 +273,8 @@ def job(now):
         try:
             send(o, now)
             sent.append(o["id"])
-        except Exception as e:  # noqa: BLE001 - give the week back, so the next check tries again
+        # give the week back, so the next check tries again
+        except Exception as e:  # noqa: BLE001
             _update(o["id"], week=before)
             db.audit(o["id"], advisor.MASTER, "weekly digest failed, will retry", f"{type(e).__name__}: {e}"[:120])
     return {"week": week, "sent": sent}
