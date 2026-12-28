@@ -59,6 +59,7 @@ CHOICES = ("auto", "on", "off")   # owners.voice_replies; empty means auto
 OGG = "audio/ogg"
 MP3 = "audio/mpeg"
 MP4 = "audio/mp4"
+WAV = "audio/wav"
 NO_VOICE_REPLY = "no voice reply, text only"   # audit line when a reply falls back to text
 # What WhatsApp accepts as an audio message (WAV is not on the list).
 WHATSAPP_AUDIO = {OGG, MP3, "audio/aac", MP4, "audio/amr"}
@@ -248,7 +249,7 @@ def sniff(data):
     if data[:4] == b"OggS":
         return OGG
     if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
-        return "audio/wav"
+        return WAV
     if data[:3] == b"ID3" or (len(data) > 1 and data[0] == 0xFF and data[1] & 0xE0 == 0xE0):
         return MP3
     if data[4:8] == b"ftyp":
@@ -503,7 +504,7 @@ def for_web(owner_id, replies, heard_voice):
         if not speech:
             return None
         data, mime, who = synthesize(*speech)
-        if mime == "audio/wav":  # a WAV is ten times the size; every current browser plays OGG/Opus
+        if mime == WAV:  # a WAV is ten times the size; every current browser plays OGG/Opus
             data, mime = prepare(data, mime)
         last = db.one("SELECT id FROM messages WHERE owner_id=? AND sender='billbo' ORDER BY id DESC LIMIT 1",
                       (owner_id,))
@@ -549,7 +550,7 @@ class Form:
 SAMPLES = {"en": "Saved. Kaveri Tools, ₹11,800. Your input credit is safe.",
            "hi": "सेव हो गया। कावेरी टूल्स, ₹11,800। आपका इनपुट क्रेडिट सुरक्षित है।",
            "kn": "ಉಳಿಸಲಾಗಿದೆ. ಕಾವೇರಿ ಟೂಲ್ಸ್, ₹11,800. ನಿಮ್ಮ ಇನ್‌ಪುಟ್ ಕ್ರೆಡಿಟ್ ಸುರಕ್ಷಿತವಾಗಿದೆ."}
-EXT = {OGG: "ogg", MP3: "mp3", "audio/wav": "wav", MP4: "m4a"}
+EXT = {OGG: "ogg", MP3: "mp3", WAV: "wav", MP4: "m4a"}
 
 
 if __name__ == "__main__":
