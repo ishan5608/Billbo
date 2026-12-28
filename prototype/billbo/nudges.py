@@ -81,33 +81,46 @@ def _when(d):
     return f"today, {day}" if n == 0 else f"tomorrow, {day}" if n == 1 else f"in {n} days, on {day}"
 
 
-def message(owner, d):
-    """(text, buttons) for one nudge. Numbers only from the rule cards and the drafted summary."""
-    oid = owner["id"]
-    lines = [f"Reminder: {d['form']} for {d['period']} is due {_when(d)}."]
-    s = returns.summary(oid)
-    if s["period"] == d["period"]:  # the draft Billbo holds is for this return's month
-        if d["id"] == "DUE-GSTR3B":
-            lines.append(f"Draft tax to pay: {inr(s['net_payable'])}." if s["net_payable"] > 0 else
-                         "Draft tax to pay: none. Your credit covers the tax on your sales." if s["output_tax"] else
-                         "Draft tax to pay: none. There is no tax on sales in the draft yet.")
-            if plans.is_plus(owner) and s["itc_at_risk"]:
-                lines.append(f"{inr(s['itc_at_risk'])} of credit is held back until your suppliers report their bills.")
-        else:
-            k = s["sales_invoices"]
-            lines.append(f"Draft sales: {k} invoice{'' if k == 1 else 's'}, {inr(s['sales_taxable'])} before tax."
-                         if s["sales_invoices"] else
-                         "No sales invoices in the draft yet. If you sold anything, send me the bills.")
-        n = s["bills_waiting_review"]
-        if n:
-            lines.append(f"{n} bill{' is' if n == 1 else 's are'} still waiting for your accountant's check "
-                         "and not counted yet.")
-    if d["id"] == "DUE-GSTR3B" and d["days_left"] <= 1:
-        lines.append(f"A late GSTR-3B costs {inr(rules.value('LATEFEE-3B'))} a day in late fee, plus interest.")
+def _tax_line(s):
+    if s["net_payable"] > 0:
+        return f"Draft tax to pay: {inr(s['net_payable'])}."
+    if s["output_tax"]:
+        return "Draft tax to pay: none. Your credit covers the tax on your sales."
+    return "Draft tax to pay: none. There is no tax on sales in the draft yet."
+
+
+def _sales_line(s):
+    k = s["sales_invoices"]
+    if not k:
+        return "No sales invoices in the draft yet. If you sold anything, send me the bills."
+    return f"Draft sales: {k} invoice{'' if k == 1 else 's'}, {inr(s['sales_taxable'])} before tax."
+
+
+def _draft_lines(owner, d, s):
+    """Lines about the draft Billbo holds, when it is for this return's month."""
+    if s["period"] != d["period"]:
+        return []
+    if d["id"] != "DUE-GSTR3B":
+        lines = [_sales_line(s)]
+    else:
+        lines = [_tax_line(s)]
+        if plans.is_plus(owner) and s["itc_at_risk"]:
+            lines.append(f"{inr(s['itc_at_risk'])} of credit is held back until your suppliers report their bills.")
+    n = s["bills_waiting_review"]
+    if n:
+        lines.append(f"{n} bill{' is' if n == 1 else 's are'} still waiting for your accountant's check "
+                     "and not counted yet.")
+    return lines
+
+
+def _accountant_line(owner):
     firm = db.one("SELECT name FROM accountants WHERE id=?", (owner["accountant_id"],)) if owner["accountant_id"] else None
-    lines.append(f"Your accountant at {firm['name']} has the draft and files it. I do not file anything." if firm else
-                 "You have no accountant yet. Choose one under Business and phone, so someone checks and files.")
-    lines.append("Type 'stop reminders' to turn these off.")
+    if firm:
+        return f"Your accountant at {firm['name']} has the draft and files it. I do not file anything."
+    return "You have no accountant yet. Choose one under Business and phone, so someone checks and files."
+
+
+def _buttons(owner):
     buttons = [{"label": "What am I signing?", "reply": "summary"}]
     if plans.is_plus(owner):
         buttons.append({"label": "Is my credit safe?", "reply": "credit"})
@@ -116,7 +129,18 @@ def message(owner, d):
     buttons.append({"label": "All due dates", "reply": "due"})
     if not plans.is_plus(owner):
         buttons.append({"label": "What does Plus add?", "reply": "plan"})
-    return "\n".join(lines), buttons
+    return buttons
+
+
+def message(owner, d):
+    """(text, buttons) for one nudge. Numbers only from the rule cards and the drafted summary."""
+    lines = [f"Reminder: {d['form']} for {d['period']} is due {_when(d)}."]
+    lines += _draft_lines(owner, d, returns.summary(owner["id"]))
+    if d["id"] == "DUE-GSTR3B" and d["days_left"] <= 1:
+        lines.append(f"A late GSTR-3B costs {inr(rules.value('LATEFEE-3B'))} a day in late fee, plus interest.")
+    lines.append(_accountant_line(owner))
+    lines.append("Type 'stop reminders' to turn these off.")
+    return "\n".join(lines), _buttons(owner)
 
 
 def due_now(now, today=None):
