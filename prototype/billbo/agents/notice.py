@@ -140,6 +140,22 @@ def _notice_payload(r, form, info, text, today):
             "papers": merge_papers((info or {}).get("papers"), r.get("papers_needed"), text)}
 
 
+def _head_message(form, info, payload):
+    """The short warning and deadline shown to every owner."""
+    reply_by, days_left, amount = _iso(payload["reply_by"]), payload["days_left"], payload["amount_demanded"]
+    head = f"This is a GST notice, form {form}."
+    if reply_by:
+        when = (f"{days_left} day(s) left" if days_left >= 0 else f"the date passed {-days_left} day(s) ago")
+        head += f" The reply is due by {reply_by.strftime('%d %b %Y')} ({when})."
+    elif info:
+        head += f" It normally needs a reply within {info['reply_days']} days."
+    else:
+        head += " I could not find the reply date on it."
+    if amount:
+        head += f" Amount written on the notice: {inr(amount)}."
+    return head + " Please do not ignore it. I have alerted your accountant."
+
+
 def handle_text(owner, text, plus, today=None):
     """Explain a notice sent as text. Always alerts the accountant, even if the AI cannot read it."""
     today = today or date.today()
@@ -154,21 +170,10 @@ def handle_text(owner, text, plus, today=None):
     form = _form(r.get("form")) or "unknown form"
     info = rules.notice(form)
     payload = _notice_payload(r, form, info, text, today)
-    reply_by, days_left, amount = _iso(payload["reply_by"]), payload["days_left"], payload["amount_demanded"]
     _save_pack(oid, payload, ensure_ascii=False)
     db.audit(oid, AGENT, "notice read by Lyzr, checklist sent to accountant",
              f"{form} reply by {payload['reply_by']}")
-    head = f"This is a GST notice, form {form}."
-    if reply_by:
-        when = (f"{days_left} day(s) left" if days_left >= 0 else f"the date passed {-days_left} day(s) ago")
-        head += f" The reply is due by {reply_by.strftime('%d %b %Y')} ({when})."
-    elif info:
-        head += f" It normally needs a reply within {info['reply_days']} days."
-    else:
-        head += " I could not find the reply date on it."
-    if amount:
-        head += f" Amount written on the notice: {inr(amount)}."
-    head += " Please do not ignore it. I have alerted your accountant."
+    head = _head_message(form, info, payload)
     if not plus:  # the warning and the deadline are never held back
         return head
     meaning = str(r.get("plain_meaning") or "").strip()
