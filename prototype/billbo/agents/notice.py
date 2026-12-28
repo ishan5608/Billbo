@@ -102,6 +102,44 @@ def merge_papers(card_papers, notice_papers, notice_text):
     return out[:MAX_PAPERS]
 
 
+def _save_pack(oid, payload, ensure_ascii=True):
+    """Store a notice pack as a draft sent to the accountant."""
+    db.run("INSERT INTO drafts(owner_id,kind,payload,status,ts) VALUES(?,?,?,?,?)",
+           (oid, "notice_pack", json.dumps(payload, ensure_ascii=ensure_ascii), "sent_to_accountant", db.now()))
+
+
+def _unread_reply(oid, text, error):
+    """Send a notice the AI could not read to the accountant and tell the owner."""
+    _save_pack(oid, {"form": "unread", "text": text[:2000]})
+    db.audit(oid, AGENT, "notice could not be read, sent to accountant", str(error))
+    return ("I could not read this notice right now. I have sent it to your accountant. "
+            "Please call him today, and do not ignore it.")
+
+
+def _not_gst_reply(oid, r):
+    """The reply for text the AI says is not a GST notice, or None if it may be one."""
+    if r.get("is_gst_notice") is not False:
+        return None
+    db.audit(oid, AGENT, "not a GST notice", str(r.get("title", ""))[:80])
+    return ("This does not look like a GST notice to me. If it came from the GST department, please send "
+            "all of its text, or show it to your accountant.")
+
+
+def _notice_payload(r, form, info, text, today):
+    """The accountant's checklist for a notice read by the AI."""
+    reply_by, issued = _iso(r.get("reply_by")), _iso(r.get("issue_date"))
+    amount = lyzr.to_int(r.get("amount_demanded"))
+    days_left = (reply_by - today).days if reply_by else None
+    urgent = (days_left is not None and days_left <= URGENT_DAYS) or form.startswith(("DRC", "REG-17")) \
+        or reply_by is None
+    return {"form": form, "title": (info or {}).get("title") or str(r.get("title", ""))[:120],
+            "reference": str(r.get("reference", ""))[:60], "period": str(r.get("period", ""))[:60],
+            "issue_date": issued.isoformat() if issued else None,
+            "reply_by": reply_by.isoformat() if reply_by else None, "days_left": days_left,
+            "amount_demanded": amount, "urgent": urgent, "source": "Lyzr Notice Helper",
+            "papers": merge_papers((info or {}).get("papers"), r.get("papers_needed"), text)}
+
+
 def handle_text(owner, text, plus, today=None):
     """Explain a notice sent as text. Always alerts the accountant, even if the AI cannot read it."""
     today = today or date.today()
@@ -109,31 +147,15 @@ def handle_text(owner, text, plus, today=None):
     try:
         r = lyzr.parse_json(lyzr.chat("notice", f"Today is {today.isoformat()}.\n{text}"))
     except lyzr.LyzrError as e:
-        db.run("INSERT INTO drafts(owner_id,kind,payload,status,ts) VALUES(?,?,?,?,?)",
-               (oid, "notice_pack", json.dumps({"form": "unread", "text": text[:2000]}), "sent_to_accountant",
-                db.now()))
-        db.audit(oid, AGENT, "notice could not be read, sent to accountant", str(e))
-        return ("I could not read this notice right now. I have sent it to your accountant. "
-                "Please call him today, and do not ignore it.")
-    if r.get("is_gst_notice") is False:
-        db.audit(oid, AGENT, "not a GST notice", str(r.get("title", ""))[:80])
-        return ("This does not look like a GST notice to me. If it came from the GST department, please send "
-                "all of its text, or show it to your accountant.")
+        return _unread_reply(oid, text, e)
+    not_gst = _not_gst_reply(oid, r)
+    if not_gst:
+        return not_gst
     form = _form(r.get("form")) or "unknown form"
     info = rules.notice(form)
-    reply_by, issued = _iso(r.get("reply_by")), _iso(r.get("issue_date"))
-    amount = lyzr.to_int(r.get("amount_demanded"))
-    days_left = (reply_by - today).days if reply_by else None
-    urgent = (days_left is not None and days_left <= URGENT_DAYS) or form.startswith(("DRC", "REG-17")) \
-        or reply_by is None
-    payload = {"form": form, "title": (info or {}).get("title") or str(r.get("title", ""))[:120],
-               "reference": str(r.get("reference", ""))[:60], "period": str(r.get("period", ""))[:60],
-               "issue_date": issued.isoformat() if issued else None,
-               "reply_by": reply_by.isoformat() if reply_by else None, "days_left": days_left,
-               "amount_demanded": amount, "urgent": urgent, "source": "Lyzr Notice Helper",
-               "papers": merge_papers((info or {}).get("papers"), r.get("papers_needed"), text)}
-    db.run("INSERT INTO drafts(owner_id,kind,payload,status,ts) VALUES(?,?,?,?,?)",
-           (oid, "notice_pack", json.dumps(payload, ensure_ascii=False), "sent_to_accountant", db.now()))
+    payload = _notice_payload(r, form, info, text, today)
+    reply_by, days_left, amount = _iso(payload["reply_by"]), payload["days_left"], payload["amount_demanded"]
+    _save_pack(oid, payload, ensure_ascii=False)
     db.audit(oid, AGENT, "notice read by Lyzr, checklist sent to accountant",
              f"{form} reply by {payload['reply_by']}")
     head = f"This is a GST notice, form {form}."
