@@ -163,6 +163,31 @@ def download_media(url):
 
 # ---------- one incoming message ----------
 
+def _media_count(f):
+    try:
+        return min(int(f.get("NumMedia") or 0), 10)
+    except ValueError:
+        return 0
+
+
+def _media_message(f, base, sid, i, caption):
+    url, mime = f.get(f"MediaUrl{i}", ""), f.get(f"MediaContentType{i}", "")
+    if mime.startswith("audio/"):
+        return dict(base, id=f"{sid}-{i}", type="audio", audio={"id": url, "mime_type": mime})
+    if mime.startswith("image/"):
+        return dict(base, id=f"{sid}-{i}", type="image",
+                    image={"id": url, "mime_type": mime, "caption": caption if i == 0 else ""})
+    return dict(base, id=f"{sid}-{i}", type="document", document={"id": url, "mime_type": mime})
+
+
+def _plain_message(f, base, sid, caption):
+    if f.get("ButtonText") or f.get("ButtonPayload"):
+        return dict(base, id=sid, type="button", button={"text": f.get("ButtonText") or f.get("ButtonPayload")})
+    if f.get("Latitude"):
+        return dict(base, id=sid, type="location")
+    return dict(base, id=sid, type="text", text={"body": caption})
+
+
 def to_messages(f):
     """Turn Twilio's form fields into the message shape the Meta route already handles."""
     phone = re.sub(r"\D", "", f.get("From", "").replace("whatsapp:", ""))
@@ -170,29 +195,11 @@ def to_messages(f):
     if not phone or not sid:
         return []
     base = {"from": phone, "timestamp": ""}
-    try:
-        n = min(int(f.get("NumMedia") or 0), 10)
-    except ValueError:
-        n = 0
+    n = _media_count(f)
     caption = f.get("Body", "")
-    out = []
-    for i in range(n):
-        url, mime = f.get(f"MediaUrl{i}", ""), f.get(f"MediaContentType{i}", "")
-        if mime.startswith("audio/"):
-            out.append(dict(base, id=f"{sid}-{i}", type="audio", audio={"id": url, "mime_type": mime}))
-        elif mime.startswith("image/"):
-            out.append(dict(base, id=f"{sid}-{i}", type="image",
-                            image={"id": url, "mime_type": mime, "caption": caption if i == 0 else ""}))
-        else:
-            out.append(dict(base, id=f"{sid}-{i}", type="document", document={"id": url, "mime_type": mime}))
     if not n:
-        if f.get("ButtonText") or f.get("ButtonPayload"):
-            out.append(dict(base, id=sid, type="button", button={"text": f.get("ButtonText") or f.get("ButtonPayload")}))
-        elif f.get("Latitude"):
-            out.append(dict(base, id=sid, type="location"))
-        else:
-            out.append(dict(base, id=sid, type="text", text={"body": caption}))
-    return out
+        return [_plain_message(f, base, sid, caption)]
+    return [_media_message(f, base, sid, i, caption) for i in range(n)]
 
 
 def process(fields):
