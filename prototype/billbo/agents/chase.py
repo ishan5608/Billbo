@@ -23,7 +23,7 @@ KIND = "supplier_reminder"
 PENDING = ("reminder_send", "reminder_edit", "supplier_phone")  # owner-pending states this module answers
 
 COMMAND = re.compile(r"^(send|edit|skip) reminder (\d+)$")
-CHASE = re.compile(r"^chase(?:\s+(.+))?$")
+CHASE = re.compile(r"^chase(?:\s(.+))?$")
 YES = ("yes", "y", "ok", "okay", "send", "send it", "haan", "ha", "haan bhejo", "bhejo", "bhej do", "houdu", "kalisi")
 NO = ("no", "n", "not now", "cancel", "stop", "nahi", "mat bhejo", "beda", "later")
 
