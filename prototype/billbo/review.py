@@ -40,6 +40,41 @@ def _ids(raw):
     return out
 
 
+def _bulk_one(sess, bid, action, reason, results, undo, touched):
+    """Accept or reject one bill of a bulk pass, recording its result, undo item and client count."""
+    b = db.one("SELECT * FROM bills WHERE id=?", (bid,))
+    try:
+        o = workspace.owner_in_reach(sess, b["owner_id"] if b else 0)
+    except Denied:
+        results.append({"id": bid, "ok": False, "error": "Not one of your clients' bills."})
+        return
+    if b["status"] != "needs_review":
+        results.append({"id": bid, "ok": False, "error": "Not waiting for review any more."})
+        return
+    if action == "approve":
+        after = ledger.approve(bid)
+    else:
+        after = workspace.void_bill(o, bid, by="Accountant", reason="rejected in review: " + reason)
+    undo.append({"id": bid, "owner_id": b["owner_id"], "status": b["status"], "problems": b["problems"],
+                 "edited_ts": b["edited_ts"], "now": after["status"], "now_edited": after["edited_ts"]})
+    touched[b["owner_id"]] = touched.get(b["owner_id"], 0) + 1
+    results.append({"id": bid, "ok": True, "status": after["status"]})
+
+
+def _bulk_finish(sess, action, reason, undo, touched):
+    """Write one audit summary line per client and save the undo record; returns the undo token or None."""
+    word = "accepted" if action == "approve" else "rejected"
+    for oid, n in touched.items():  # one summary line per client, beside the per-bill lines
+        db.audit(oid, "Accountant", f"bulk review: {n} bill{'s' if n != 1 else ''} {word}",
+                 reason if action == "reject" else "")
+    if not undo:
+        return None
+    token = secrets.token_hex(8)
+    db.run("INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)", (_undo_key(sess["id"]), json.dumps(
+        {"token": token, "ts": db.now(), "action": action, "items": undo})))
+    return token
+
+
 def bulk(sess, raw_ids, action, reason=""):
     """Accept or reject several bills from the review queue at once.
 
@@ -58,32 +93,8 @@ def bulk(sess, raw_ids, action, reason=""):
     # Hold the database lock for the whole pass so another request cannot change a bill half-way through.
     with db._lock:
         for bid in ids:
-            b = db.one("SELECT * FROM bills WHERE id=?", (bid,))
-            try:
-                o = workspace.owner_in_reach(sess, b["owner_id"] if b else 0)
-            except Denied:
-                results.append({"id": bid, "ok": False, "error": "Not one of your clients' bills."})
-                continue
-            if b["status"] != "needs_review":
-                results.append({"id": bid, "ok": False, "error": "Not waiting for review any more."})
-                continue
-            if action == "approve":
-                after = ledger.approve(bid)
-            else:
-                after = workspace.void_bill(o, bid, by="Accountant", reason="rejected in review: " + reason)
-            undo.append({"id": bid, "owner_id": b["owner_id"], "status": b["status"], "problems": b["problems"],
-                         "edited_ts": b["edited_ts"], "now": after["status"], "now_edited": after["edited_ts"]})
-            touched[b["owner_id"]] = touched.get(b["owner_id"], 0) + 1
-            results.append({"id": bid, "ok": True, "status": after["status"]})
-        word = "accepted" if action == "approve" else "rejected"
-        for oid, n in touched.items():  # one summary line per client, beside the per-bill lines
-            db.audit(oid, "Accountant", f"bulk review: {n} bill{'s' if n != 1 else ''} {word}",
-                     reason if action == "reject" else "")
-        token = None
-        if undo:
-            token = secrets.token_hex(8)
-            db.run("INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)", (_undo_key(sess["id"]), json.dumps(
-                {"token": token, "ts": db.now(), "action": action, "items": undo})))
+            _bulk_one(sess, bid, action, reason, results, undo, touched)
+        token = _bulk_finish(sess, action, reason, undo, touched)
     done = sum(1 for r in results if r["ok"])
     return {"action": action, "done": done, "failed": len(results) - done, "results": results, "undo": token}
 
