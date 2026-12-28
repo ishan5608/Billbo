@@ -289,7 +289,8 @@ def read_photo(data, mime):
 
 
 def _parse_photo(answer):
-    answer = re.sub(r"(?:^```\w*\s*)|(?:```\s*$)", "", answer.strip())
+    answer = re.sub(r"^```\w*\s*", "", answer.strip())  # opening code fence
+    answer = re.sub(r"```\s*$", "", answer)  # closing code fence
     first, _, rest = answer.partition("\n")
     m = re.match(r"\W*TYPE:\s*(BILL|NOTICE|OTHER)\b:?\s*(.*)", first.strip(), re.I)
     if not m:  # no type line: treat the whole answer as the text and let the Lyzr agents decide
