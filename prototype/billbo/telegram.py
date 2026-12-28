@@ -155,7 +155,7 @@ def send_text(chat_id, text, buttons=None):
             body["reply_markup"] = keyboard(buttons)
         try:
             _call("sendMessage", body, 30)
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        except (OSError, ValueError) as e:
             ok = False
             db.audit(config()["chats"].get(str(chat_id)), AGENT, "reply could not be sent",
                      _hide(f"{type(e).__name__}: {e}")[:200])
@@ -178,7 +178,7 @@ def send_voice(chat_id, data, mime):
     try:
         _call(method, voice.Form(fields, field, "billbo." + voice.EXT.get(mime, "wav"), mime, data), 60)
         return True
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+    except (OSError, ValueError) as e:
         db.audit(config()["chats"].get(str(chat_id)), AGENT, "voice reply could not be sent",
                  _hide(f"{type(e).__name__}: {e}")[:200])
         return False
