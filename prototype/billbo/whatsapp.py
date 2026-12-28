@@ -141,7 +141,7 @@ def send_text(to, text):
         try:
             _transport("POST", f"{GRAPH}{c['version']}/{c['phone_number_id']}/messages",
                        dict(_auth(), **{"Content-Type": CONTENT_TYPE_JSON}), body)
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        except (OSError, ValueError) as e:
             ok = False
             db.audit(c["numbers"].get(to), AGENT, "reply could not be sent", f"{type(e).__name__}: {e}"[:200])
     return ok
@@ -177,7 +177,7 @@ def send_with_buttons(to, text, buttons):
         _transport("POST", f"{GRAPH}{c['version']}/{c['phone_number_id']}/messages",
                    dict(_auth(), **{"Content-Type": CONTENT_TYPE_JSON}), body)
         return True
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+    except (OSError, ValueError) as e:
         db.audit(c["numbers"].get(to), AGENT, "reply with buttons could not be sent, sent as text",
                  f"{type(e).__name__}: {e}"[:200])
         return send_text(to, text + options_line(text, buttons))
@@ -202,7 +202,7 @@ def send_audio(to, data, mime):
                    {"messaging_product": "whatsapp", "recipient_type": "individual", "to": to, "type": "audio",
                     "audio": {"id": up["id"]}})
         return True
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+    except (OSError, ValueError) as e:
         db.audit(c["numbers"].get(to), AGENT, "voice reply could not be sent", f"{type(e).__name__}: {e}"[:200])
         return False
 
