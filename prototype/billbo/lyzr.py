@@ -123,38 +123,53 @@ def warm_up():
         threading.Thread(target=go, name="lyzr-warm-up", daemon=True).start()
 
 
+_RETRY = object()  # _post_on: the kept-open connection had gone stale, try once more on a new one
+
+
+def _post_via_proxy(url, headers, body):
+    """Behind a proxy: urllib knows how."""
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def _post_on(conn, reused, attempt, u, url, path, data, headers):
+    """One POST on a pooled connection: the decoded JSON answer, or _RETRY when a reused connection was stale."""
+    try:
+        conn.request("POST", path, body=data, headers=headers)
+        r = conn.getresponse()
+        raw = r.read()
+    except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, http.client.RemoteDisconnected,
+            http.client.CannotSendRequest, http.client.ResponseNotReady) as e:
+        conn.close()
+        if reused and attempt == 0:
+            return _RETRY
+        raise urllib.error.URLError(e) from e
+    except http.client.HTTPException as e:
+        conn.close()
+        raise urllib.error.URLError(e) from e
+    except OSError:
+        conn.close()
+        raise
+    if r.getheader("connection", "").lower() == "close" or r.will_close:
+        conn.close()
+    else:
+        _give_back(u.scheme, u.netloc, conn)
+    if r.status >= 400:
+        raise urllib.error.HTTPError(url, r.status, r.reason, r.headers, io.BytesIO(raw))
+    return json.loads(raw.decode("utf-8"))
+
+
 def _http_post(url, headers, body):
-    if os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY"):  # behind a proxy: urllib knows how
-        req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-            return json.loads(r.read().decode("utf-8"))
+    if os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY"):
+        return _post_via_proxy(url, headers, body)
     u = urllib.parse.urlsplit(url)
     path, data = (u.path or "/") + (f"?{u.query}" if u.query else ""), json.dumps(body).encode("utf-8")
     for attempt in range(2):
         conn, reused = _take(u.scheme, u.netloc)
-        try:
-            conn.request("POST", path, body=data, headers=headers)
-            r = conn.getresponse()
-            raw = r.read()
-        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, http.client.RemoteDisconnected,
-                http.client.CannotSendRequest, http.client.ResponseNotReady) as e:
-            conn.close()
-            if reused and attempt == 0:
-                continue  # the kept-open connection had gone stale: once more on a new one
-            raise urllib.error.URLError(e) from e
-        except http.client.HTTPException as e:
-            conn.close()
-            raise urllib.error.URLError(e) from e
-        except OSError:
-            conn.close()
-            raise
-        if r.getheader("connection", "").lower() == "close" or r.will_close:
-            conn.close()
-        else:
-            _give_back(u.scheme, u.netloc, conn)
-        if r.status >= 400:
-            raise urllib.error.HTTPError(url, r.status, r.reason, r.headers, io.BytesIO(raw))
-        return json.loads(raw.decode("utf-8"))
+        result = _post_on(conn, reused, attempt, u, url, path, data, headers)
+        if result is not _RETRY:
+            return result
     raise urllib.error.URLError("connection lost")
 
 
