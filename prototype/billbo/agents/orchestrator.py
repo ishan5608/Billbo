@@ -561,7 +561,6 @@ def _likely_question(text):
 
 def _on_text_ai(owner, text, early=None):
     """Handle a message the fixed commands did not catch. None means: fall back to Billbo's own rules."""
-    oid = owner["id"]
     r = _route(owner, text)
     if not r:
         return None
@@ -571,36 +570,52 @@ def _on_text_ai(owner, text, early=None):
     if intent == "dispatch" and r["amount"] and r["amount"] > 0:
         return _on_dispatch_text(owner, text, r["amount"], r["buyer"], r["buyer_state"])
     if intent == "vehicle" and r["vehicle"]:
-        d = dispatch.open_draft(oid)
-        if d:
-            dispatch.set_vehicle(d["id"], r["vehicle"])
-            return [say(oid, t(owner["lang"], "eway_ready", vehicle=r["vehicle"]), dispatch.AGENT)]
-        return [say(oid, f"Noted vehicle {r['vehicle']}, but there is no e-way bill draft waiting for it.",
-                    dispatch.AGENT)]
-    if intent in ("credit", "suppliers", "due", "summary") and _wants_advice(text):
-        # "summary aur batao kya karu", "why is my credit held back?": the specialist's figures alone are not
-        # an answer, so the Assistant (AI Accountant on Ultra) answers with the same figures and advice.
-        return advisor.answer(owner, text, r["reply_language"], early)
-    if intent == "credit":
-        return [_credit_status(owner)]
-    if intent == "suppliers":
-        return [_scorecard(owner)]
-    if intent == "due":
-        return [say(oid, returns.deadline_text(), returns.AGENT)]
-    if intent == "summary":
-        return [_summary(owner)]
+        return _ai_vehicle(owner, r["vehicle"])
+    if intent in ("credit", "suppliers", "due", "summary"):
+        return _ai_figures(owner, text, intent, r["reply_language"], early)
     if intent == "notice":
-        if len(text) < 120 and not NOTICE_FORM.search(text):
-            db.set_pending(oid, {"type": "notice_text"})  # the next message is the notice's text
-            return [say(oid, "Please send the notice: a photo, or type what is written on it. I will explain it "
-                        "and alert your accountant.", notice.AGENT)]
-        return [_notice_text(owner, text)]
+        return _ai_notice(owner, text)
     if intent == "language" and r["language"] in ("en", "hi", "kn"):
         return _on_text(owner, {"en": "english", "hi": "hindi", "kn": "kannada"}[r["language"]])
     if intent in ("plan", "upgrade", "downgrade"):
         return _on_text(owner, text if "ultra" in text.lower() else intent)
     # Greetings, questions, advice, anything else: the Assistant (or, on Billbo Ultra, the AI Accountant).
     return advisor.answer(owner, text, r["reply_language"], early)
+
+
+def _ai_vehicle(owner, vehicle):
+    """The Router read a vehicle number: put it on the waiting e-way bill draft, if there is one."""
+    oid = owner["id"]
+    d = dispatch.open_draft(oid)
+    if d:
+        dispatch.set_vehicle(d["id"], vehicle)
+        return [say(oid, t(owner["lang"], "eway_ready", vehicle=vehicle), dispatch.AGENT)]
+    return [say(oid, f"Noted vehicle {vehicle}, but there is no e-way bill draft waiting for it.",
+                dispatch.AGENT)]
+
+
+def _ai_figures(owner, text, intent, reply_language, early):
+    """credit / suppliers / due / summary: the specialist's figures, or the Assistant's advice on them."""
+    if _wants_advice(text):
+        # "summary aur batao kya karu", "why is my credit held back?": the specialist's figures alone are not
+        # an answer, so the Assistant (AI Accountant on Ultra) answers with the same figures and advice.
+        return advisor.answer(owner, text, reply_language, early)
+    if intent == "credit":
+        return [_credit_status(owner)]
+    if intent == "suppliers":
+        return [_scorecard(owner)]
+    if intent == "due":
+        return [say(owner["id"], returns.deadline_text(), returns.AGENT)]
+    return [_summary(owner)]
+
+
+def _ai_notice(owner, text):
+    """A notice: explain it now, or ask for its text when the message only mentions one."""
+    if len(text) < 120 and not NOTICE_FORM.search(text):
+        db.set_pending(owner["id"], {"type": "notice_text"})  # the next message is the notice's text
+        return [say(owner["id"], "Please send the notice: a photo, or type what is written on it. I will explain it "
+                    "and alert your accountant.", notice.AGENT)]
+    return [_notice_text(owner, text)]
 
 
 def _on_ai_bill(owner, text, direction=None):
