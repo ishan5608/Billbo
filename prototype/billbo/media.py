@@ -298,6 +298,17 @@ def _parse_photo(answer):
     return {"type": m.group(1).lower(), "text": rest.strip()[:6000], "what": m.group(2).strip()[:80]}
 
 
+def _transcribe_with_reader(who, data, mime):
+    """Run one speech-to-text reader on the voice note. Raises MediaError."""
+    if who == "groq":
+        return _groq(data, mime)
+    if who == "hf":
+        return _hf(data, mime)
+    if who == "local":
+        return _local(data, mime)
+    return _gemini(VOICE_PROMPT, data, "audio/mpeg" if mime == "audio/mp3" else mime)
+
+
 def transcribe(data, mime):
     """Word-for-word transcript of a voice note, or "" if nothing could be heard. Raises MediaError."""
     mime = base_mime(mime)
@@ -311,14 +322,7 @@ def transcribe(data, mime):
     errors = []
     for who in readers:
         try:
-            if who == "groq":
-                text = _groq(data, mime)
-            elif who == "hf":
-                text = _hf(data, mime)
-            elif who == "local":
-                text = _local(data, mime)
-            else:
-                text = _gemini(VOICE_PROMPT, data, "audio/mpeg" if mime == "audio/mp3" else mime)
+            text = _transcribe_with_reader(who, data, mime)
         except MediaError as e:
             errors.append(f"{who}: {e}")
             continue
