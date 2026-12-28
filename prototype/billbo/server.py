@@ -108,7 +108,8 @@ class Handler(BaseHTTPRequestHandler):
         data = body if isinstance(body, bytes) else body.encode("utf-8")
         self.send_response(code)
         ctype = _header_value(ctype)
-        self.send_header("Content-Type", ctype if ctype.startswith("audio/") else ctype + "; charset=utf-8")
+        content_type = ctype if ctype.startswith("audio/") else ctype + "; charset=utf-8"
+        self.send_header("Content-Type", _header_value(content_type))
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         for k, v in (extra or {}).items():
