@@ -41,10 +41,13 @@ DEFAULTS = {"GEMINI_MODEL": "gemini-3.8-flash", "GROQ_STT_MODEL": "whisper-large
             "HF_STT_MODEL": "openai/whisper-large-v3", "LOCAL_STT_MODEL": "small"}
 MAX_IMAGE = 10 * 1024 * 1024   # WhatsApp images are at most 5 MB; leave room for PDF bills
 MAX_AUDIO = 16 * 1024 * 1024   # WhatsApp's own limit for audio
+AUDIO_OGG = "audio/ogg"
+AUDIO_MPEG = "audio/mpeg"
+AUDIO_MP3 = "audio/mp3"
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"}
-AUDIO_TYPES = {"audio/ogg", "audio/opus", "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/wave",
+AUDIO_TYPES = {AUDIO_OGG, "audio/opus", AUDIO_MPEG, AUDIO_MP3, "audio/wav", "audio/x-wav", "audio/wave",
                "audio/aac", "audio/mp4", "audio/m4a", "audio/x-m4a", "audio/flac", "audio/amr", "audio/webm"}
-_EXT = {"audio/ogg": "ogg", "audio/opus": "ogg", "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/wav": "wav",
+_EXT = {AUDIO_OGG: "ogg", "audio/opus": "ogg", AUDIO_MPEG: "mp3", AUDIO_MP3: "mp3", "audio/wav": "wav",
         "audio/x-wav": "wav", "audio/wave": "wav", "audio/aac": "m4a", "audio/mp4": "m4a", "audio/m4a": "m4a",
         "audio/x-m4a": "m4a", "audio/flac": "flac", "audio/amr": "amr", "audio/webm": "webm"}
 
@@ -306,7 +309,7 @@ def _transcribe_with_reader(who, data, mime):
         return _hf(data, mime)
     if who == "local":
         return _local(data, mime)
-    return _gemini(VOICE_PROMPT, data, "audio/mpeg" if mime == "audio/mp3" else mime)
+    return _gemini(VOICE_PROMPT, data, AUDIO_MPEG if mime == AUDIO_MP3 else mime)
 
 
 def transcribe(data, mime):
@@ -351,7 +354,7 @@ if __name__ == "__main__":
     path = sys.argv[1]
     mime = mimetypes.guess_type(path)[0] or ""
     if path.lower().endswith((".ogg", ".opus")):
-        mime = "audio/ogg"
+        mime = AUDIO_OGG
     raw = open(path, "rb").read()
     try:
         if mime.startswith("image/") or mime == "application/pdf":
