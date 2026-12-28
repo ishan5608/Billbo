@@ -166,8 +166,12 @@ def send_voice(chat_id, data, mime):
     """A voice reply. Telegram shows a voice note only for OGG/Opus (sendVoice); if it could not be converted,
     an MP3 or M4A goes as an audio file (sendAudio) and anything else as a file. Returns True if sent."""
     data, mime = voice.prepare(data, mime)
-    method, field = (("sendVoice", "voice") if mime == voice.OGG else
-                     ("sendAudio", "audio") if mime in ("audio/mpeg", "audio/mp4") else ("sendDocument", "document"))
+    if mime == voice.OGG:
+        method, field = "sendVoice", "voice"
+    elif mime in ("audio/mpeg", "audio/mp4"):
+        method, field = "sendAudio", "audio"
+    else:
+        method, field = "sendDocument", "document"
     fields = {"chat_id": int(chat_id)}
     if method == "sendAudio":
         fields.update(title="Billbo", performer="Billbo")
