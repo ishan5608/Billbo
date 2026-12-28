@@ -260,7 +260,6 @@ def chat(agent, message, session_id=None, assets=None):
     if assets:
         body["assets"] = list(assets)
     headers = {"Content-Type": "application/json", "x-api-key": c["api_key"]}
-    last = None
     _busy_mark(agent, True)
     try:
         return _chat_tries(agent, c, headers, body)
