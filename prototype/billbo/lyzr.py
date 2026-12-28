@@ -139,7 +139,7 @@ def _post_on(conn, reused, attempt, u, url, path, data, headers):
         conn.request("POST", path, body=data, headers=headers)
         r = conn.getresponse()
         raw = r.read()
-    except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, http.client.RemoteDisconnected,
+    except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError,
             http.client.CannotSendRequest, http.client.ResponseNotReady) as e:
         conn.close()
         if reused and attempt == 0:
@@ -305,7 +305,7 @@ def _chat_tries(agent, c, headers, body):
         STATS["calls"] += 1
         try:
             return _chat_attempt(agent, c, headers, body, t0)
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError, LyzrError) as e:
+        except (OSError, ValueError, LyzrError) as e:
             last, retry = _chat_failure(agent, e, t0)
             if not retry:
                 break
