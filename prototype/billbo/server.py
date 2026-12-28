@@ -29,6 +29,9 @@ PAGES = {"/": "index.html", "/app": "app.html", "/firm": "firm.html", "/chat": "
          "/mascots-v3": "mascots-v3.html", "/octopus.js": "octopus.js"}
 PAGES.update({f"/{p.relative_to(WEB).as_posix()}": p.relative_to(WEB).as_posix() for p in (WEB / "mascot").rglob("*.svg")})
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".svg": "image/svg+xml"}
+TEXT_PLAIN = "text/plain"
+BAD_JSON = "bad json"
+OFF_MISSING = "off (missing "
 MAX_BODY = 24 * 1024 * 1024  # a base64 photo or voice note from the web chat; WhatsApp media is fetched
 
 
@@ -167,8 +170,8 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/webhook/whatsapp":
             challenge = whatsapp.verify(q)
             if challenge is None:
-                return self._send(403, "verification failed", "text/plain")
-            return self._send(200, challenge, "text/plain")
+                return self._send(403, "verification failed", TEXT_PLAIN)
+            return self._send(200, challenge, TEXT_PLAIN)
         if u.path == "/api/rules":
             return self._json(rules.all_cards())
         if u.path == "/api/pack.csv":
@@ -193,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = json.loads(raw or b"{}")
         except ValueError:
-            return self._json({"error": "bad json"}, 400)
+            return self._json({"error": BAD_JSON}, 400)
         return self._v2("POST", u, {k: v[0] for k, v in parse_qs(u.query).items()},
                         body if isinstance(body, dict) else {})
 
@@ -263,41 +266,41 @@ class Handler(BaseHTTPRequestHandler):
 
     def _whatsapp(self, raw):
         if not whatsapp.enabled():
-            return self._send(503, "WhatsApp is not configured", "text/plain")
+            return self._send(503, "WhatsApp is not configured", TEXT_PLAIN)
         if not whatsapp.signature_ok(raw, self.headers.get("X-Hub-Signature-256", "")):
             db.audit(None, whatsapp.AGENT, "webhook rejected: bad signature", "")
-            return self._send(403, "bad signature", "text/plain")
+            return self._send(403, "bad signature", TEXT_PLAIN)
         try:
             payload = json.loads(raw)
         except ValueError:
-            return self._send(400, "bad json", "text/plain")
+            return self._send(400, BAD_JSON, TEXT_PLAIN)
         whatsapp.enqueue(payload)  # answer Meta at once; the worker thread does the slow part
-        return self._send(200, "ok", "text/plain")
+        return self._send(200, "ok", TEXT_PLAIN)
 
     def _twilio(self, raw):
         if not twilio_wa.enabled():
-            return self._send(503, "Twilio WhatsApp is not configured", "text/plain")
+            return self._send(503, "Twilio WhatsApp is not configured", TEXT_PLAIN)
         fields = twilio_wa.parse_form(raw)
         url = twilio_wa.config()["url"] or "{}://{}{}".format(
             self.headers.get("X-Forwarded-Proto", "http").split(",")[0].strip(), self.headers.get("Host", ""),
             self.path)
         if not twilio_wa.signature_ok(url, fields, self.headers.get("X-Twilio-Signature", "")):
             db.audit(None, twilio_wa.AGENT, "webhook rejected: bad signature", url[:120])
-            return self._send(403, "bad signature", "text/plain")
+            return self._send(403, "bad signature", TEXT_PLAIN)
         return self._send(200, twilio_wa.answer(fields), "text/xml")  # replies ride on the answer
 
     def _dialog360(self, path, raw):
         if not dialog360.enabled():
-            return self._send(503, "360dialog is not configured", "text/plain")
+            return self._send(503, "360dialog is not configured", TEXT_PLAIN)
         if not dialog360.secret_ok(path[len("/webhook/360dialog/"):] if path.startswith("/webhook/360dialog/") else ""):
             db.audit(None, dialog360.AGENT, "webhook rejected: wrong or missing secret", "")
-            return self._send(403, "forbidden", "text/plain")
+            return self._send(403, "forbidden", TEXT_PLAIN)
         try:
             payload = json.loads(raw)
         except ValueError:
-            return self._send(400, "bad json", "text/plain")
+            return self._send(400, BAD_JSON, TEXT_PLAIN)
         dialog360.enqueue(payload)  # answer at once; the worker thread does the slow part
-        return self._send(200, "ok", "text/plain")
+        return self._send(200, "ok", TEXT_PLAIN)
 
     def _media(self, oid, body):
         """A real photo or voice note from the web chat's upload and record buttons."""
@@ -349,7 +352,7 @@ def serve(port=8000, host="127.0.0.1"):
     scheduler.start()  # Billbo's clock: due-date nudges, the weekly digest (jobs register in their modules)
     w = whatsapp.status()
     print("  WhatsApp:              " + (f"on, webhook at /webhook/whatsapp, {w['numbers']} linked number(s)"
-                                         if w["enabled"] else "off (missing " + ", ".join(w["missing"]) + ")"))
+                                         if w["enabled"] else OFF_MISSING + ", ".join(w["missing"]) + ")"))
     tg = telegram.status()
     if tg["enabled"]:
         telegram.start()
@@ -357,10 +360,10 @@ def serve(port=8000, host="127.0.0.1"):
                                          if tg["enabled"] else "off (missing TELEGRAM_BOT_TOKEN)"))
     d = dialog360.status()
     print("  WhatsApp via 360dialog: " + (f"on, {d['sent']} of {d['limit']} sandbox messages used"
-                                          if d["enabled"] else "off (missing " + ", ".join(d["missing"]) + ")"))
+                                          if d["enabled"] else OFF_MISSING + ", ".join(d["missing"]) + ")"))
     t = twilio_wa.status()
     print("  WhatsApp via Twilio:   " + (f"on, webhook at /webhook/twilio, {t['numbers']} linked number(s)"
-                                         if t["enabled"] else "off (missing " + ", ".join(t["missing"]) + ")"))
+                                         if t["enabled"] else OFF_MISSING + ", ".join(t["missing"]) + ")"))
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
