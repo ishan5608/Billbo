@@ -186,7 +186,8 @@ def _line_sentences(line, lang):
     line = re.sub(r"\s+", " ", line)
     if not line:
         return []
-    line = line if re.search(r"[.!?।:;,]$", line) else line + ("।" if lang == "hi" else ".")
+    if not re.search(r"[.!?।:;,]$", line):
+        line += "।" if lang == "hi" else "."
     return [s for s in re.split(r"(?<=[.!?।])\s+", line) if s]
 
 
