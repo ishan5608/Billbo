@@ -331,7 +331,11 @@ def _status_line(owner):
         out += f", {inr(s['itc_at_risk'])} credit is held back"
     if nxt:
         n = nxt["days_left"]
-        out += f", and next on the calendar: {nxt['title']} " + ("today" if n == 0 else f"in {n} day" + ("" if n == 1 else "s"))
+        if n == 0:
+            when = "today"
+        else:
+            when = f"in {n} day" + ("" if n == 1 else "s")
+        out += f", and next on the calendar: {nxt['title']} " + when
     return out + "."
 
 
