@@ -342,16 +342,24 @@ def handle_message(m, send=None, fetch=None, owner_lookup=None, combine=False, c
     return replies
 
 
+def _failed_status(st):
+    """(phone, reason) for one failed delivery status, or None when the status is not a failure."""
+    if not (isinstance(st, dict) and st.get("status") == "failed"):
+        return None
+    err = (st.get("errors") or [{}])[0] or {}
+    return (re.sub(r"\D", "", str(st.get("recipient_id", ""))),
+            f"{err.get('code', '?')} {err.get('title', '')}".strip())
+
+
 def failed_deliveries(payload):
     """Meta's delivery reports that say a reply never reached the phone (e.g. 131031 account locked)."""
     out = []
     for entry in payload.get("entry") or []:
         for change in entry.get("changes") or []:
             for st in (change.get("value") or {}).get("statuses") or []:
-                if isinstance(st, dict) and st.get("status") == "failed":
-                    err = (st.get("errors") or [{}])[0] or {}
-                    out.append((re.sub(r"\D", "", str(st.get("recipient_id", ""))),
-                                f"{err.get('code', '?')} {err.get('title', '')}".strip()))
+                failed = _failed_status(st)
+                if failed is not None:
+                    out.append(failed)
     return out
 
 
