@@ -32,6 +32,7 @@ from .lyzr import _setting
 GRAPH = "https://graph.facebook.com/"
 DEFAULT_VERSION = "v26.0"
 TIMEOUT = 30
+CONTENT_TYPE_JSON = "application/json"
 MAX_TEXT = 4000            # WhatsApp allows 4096 characters per text message
 MAX_MEDIA = 16 * 1024 * 1024
 AGENT = "WhatsApp"
@@ -139,7 +140,7 @@ def send_text(to, text):
                 "text": {"preview_url": False, "body": part}}
         try:
             _transport("POST", f"{GRAPH}{c['version']}/{c['phone_number_id']}/messages",
-                       dict(_auth(), **{"Content-Type": "application/json"}), body)
+                       dict(_auth(), **{"Content-Type": CONTENT_TYPE_JSON}), body)
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
             ok = False
             db.audit(c["numbers"].get(to), AGENT, "reply could not be sent", f"{type(e).__name__}: {e}"[:200])
@@ -174,7 +175,7 @@ def send_with_buttons(to, text, buttons):
                                                    for b in buttons]}}}
     try:
         _transport("POST", f"{GRAPH}{c['version']}/{c['phone_number_id']}/messages",
-                   dict(_auth(), **{"Content-Type": "application/json"}), body)
+                   dict(_auth(), **{"Content-Type": CONTENT_TYPE_JSON}), body)
         return True
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
         db.audit(c["numbers"].get(to), AGENT, "reply with buttons could not be sent, sent as text",
@@ -197,7 +198,7 @@ def send_audio(to, data, mime):
             {"messaging_product": "whatsapp", "type": mime}, "file", "billbo." + voice.EXT.get(mime, "ogg"), mime, data))
         if not isinstance(up, dict) or not up.get("id"):
             raise ValueError("no media id")
-        _transport("POST", f"{base}/messages", dict(_auth(), **{"Content-Type": "application/json"}),
+        _transport("POST", f"{base}/messages", dict(_auth(), **{"Content-Type": CONTENT_TYPE_JSON}),
                    {"messaging_product": "whatsapp", "recipient_type": "individual", "to": to, "type": "audio",
                     "audio": {"id": up["id"]}})
         return True
@@ -425,7 +426,7 @@ if __name__ == "__main__":
     # hello_world template that Meta adds to every test number.
     try:
         _transport("POST", f"{GRAPH}{c['version']}/{c['phone_number_id']}/messages",
-                   dict(_auth(), **{"Content-Type": "application/json"}),
+                   dict(_auth(), **{"Content-Type": CONTENT_TYPE_JSON}),
                    {"messaging_product": "whatsapp", "to": to, "type": "template",
                     "template": {"name": "hello_world", "language": {"code": "en_US"}}})
         ok = True
