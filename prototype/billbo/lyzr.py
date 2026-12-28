@@ -379,7 +379,7 @@ def upload_asset(data, mime):
     except urllib.error.HTTPError as e:
         STATS["failures"] += 1
         raise LyzrError(f"upload HTTP {e.code}")
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+    except (OSError, ValueError) as e:
         STATS["failures"] += 1
         raise LyzrError(f"upload {type(e).__name__}")
     results = ans.get("results") if isinstance(ans, dict) else None
