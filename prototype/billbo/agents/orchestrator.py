@@ -249,7 +249,7 @@ def _post_bill(owner, bill):
 
 def _credit_follow_up(owner, row):
     oid = owner["id"]
-    mine = [i for i in itc_guard.supplier_issues(oid, row["party_gstin"])]
+    mine = list(itc_guard.supplier_issues(oid, row["party_gstin"]))
     if not any(i["bill_id"] == row["id"] for i in mine):
         return []
     if not plans.is_plus(owner):
