@@ -34,7 +34,9 @@ def owner_row(owner_id):
     return db.one("SELECT * FROM owners WHERE id=?", (owner_id,))
 
 
-_ENGLISH_RUN = re.compile(r"[A-Za-z]{2,}(?:[ ,]+[A-Za-z']{2,}){3,}")
+# The lookbehind starts a match only at the beginning of a letter run, so search() never
+# rescans the same run from every letter inside it (same matches, linear time).
+_ENGLISH_RUN = re.compile(r"(?<![A-Za-z])[A-Za-z]{2,}(?:[ ,]+[A-Za-z']{2,}){3,}")
 AI = " \u00b7 Lyzr"  # shown after the agent name in the chat when a Lyzr agent did the work
 # A typed message that names a GST notice form is the notice itself, however short (ASMT-10, DRC-01, ...).
 NOTICE_FORM = re.compile(r"\b(ASMT|DRC|REG|RFD|ADT|CMP|GSTR)[-\s]?\d{1,2}[A-Z]?\b", re.I)
