@@ -57,8 +57,11 @@ LOCALE = {"hi": "hi-IN", "kn": "kn-IN", "en": "en-IN"}
 ENGINES = ("sarvam", "google", "gemini", "local")
 CHOICES = ("auto", "on", "off")   # owners.voice_replies; empty means auto
 OGG = "audio/ogg"
+MP3 = "audio/mpeg"
+MP4 = "audio/mp4"
+NO_VOICE_REPLY = "no voice reply, text only"   # audit line when a reply falls back to text
 # What WhatsApp accepts as an audio message (WAV is not on the list).
-WHATSAPP_AUDIO = {"audio/ogg", "audio/mpeg", "audio/aac", "audio/mp4", "audio/amr"}
+WHATSAPP_AUDIO = {OGG, MP3, "audio/aac", MP4, "audio/amr"}
 
 
 class VoiceError(Exception):
@@ -247,9 +250,9 @@ def sniff(data):
     if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
         return "audio/wav"
     if data[:3] == b"ID3" or (len(data) > 1 and data[0] == 0xFF and data[1] & 0xE0 == 0xE0):
-        return "audio/mpeg"
+        return MP3
     if data[4:8] == b"ftyp":
-        return "audio/mp4"
+        return MP4
     return ""
 
 
@@ -480,9 +483,9 @@ def reply_by_voice(owner_id, replies, heard_voice, send_audio):
         db.audit(owner_id, "Voice", f"voice reply {'sent' if ok else 'not sent'} ({who}, {speech[1]})", speech[0][:80])
         return ok
     except VoiceError as e:
-        db.audit(owner_id, "Voice", "no voice reply, text only", str(e)[:200])
+        db.audit(owner_id, "Voice", NO_VOICE_REPLY, str(e)[:200])
     except Exception as e:  # noqa: BLE001 - a channel or converter problem must not lose the reply
-        db.audit(owner_id, "Voice", "no voice reply, text only", f"{type(e).__name__}: {e}"[:200])
+        db.audit(owner_id, "Voice", NO_VOICE_REPLY, f"{type(e).__name__}: {e}"[:200])
     return False
 
 
@@ -516,7 +519,7 @@ def for_web(owner_id, replies, heard_voice):
         db.audit(owner_id, "Voice", f"voice reply ready in the web chat ({who}, {speech[1]})", speech[0][:80])
         return last["id"]
     except Exception as e:  # noqa: BLE001 - same as reply_by_voice: text is the answer, voice the extra
-        db.audit(owner_id, "Voice", "no voice reply, text only", f"{type(e).__name__}: {e}"[:200])
+        db.audit(owner_id, "Voice", NO_VOICE_REPLY, f"{type(e).__name__}: {e}"[:200])
         return None
 
 
@@ -546,7 +549,7 @@ class Form:
 SAMPLES = {"en": "Saved. Kaveri Tools, ₹11,800. Your input credit is safe.",
            "hi": "सेव हो गया। कावेरी टूल्स, ₹11,800। आपका इनपुट क्रेडिट सुरक्षित है।",
            "kn": "ಉಳಿಸಲಾಗಿದೆ. ಕಾವೇರಿ ಟೂಲ್ಸ್, ₹11,800. ನಿಮ್ಮ ಇನ್‌ಪುಟ್ ಕ್ರೆಡಿಟ್ ಸುರಕ್ಷಿತವಾಗಿದೆ."}
-EXT = {OGG: "ogg", "audio/mpeg": "mp3", "audio/wav": "wav", "audio/mp4": "m4a"}
+EXT = {OGG: "ogg", MP3: "mp3", "audio/wav": "wav", MP4: "m4a"}
 
 
 if __name__ == "__main__":
