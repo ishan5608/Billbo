@@ -417,20 +417,17 @@ def _voice_command(owner, m):
     return [say(owner["id"], reply, "Voice")]
 
 
-def _on_text(owner, text):
-    oid, low = owner["id"], text.lower()
-    switch = nudges.command(text)  # 'stop reminders' / 'start reminders': instant, never sent to the AI
-    if switch is not None:
-        return [say(oid, nudges.set_reminders(oid, switch), nudges.AGENT)]
-    m = VOICE_CMD.match(text)
-    if m:
-        return _voice_command(owner, m)
+def _language_switch(oid, low):
     for word, lang, reply in (("hindi", "hi", "ठीक है, अब मैं हिंदी में जवाब दूँगा।"),
                               ("kannada", "kn", "ಸರಿ, ಈಗ ನಾನು ಕನ್ನಡದಲ್ಲಿ ಉತ್ತರಿಸುತ್ತೇನೆ."),
                               ("english", "en", "Okay, I will reply in English.")):
         if low.strip() == word:
             db.run("UPDATE owners SET lang=? WHERE id=?", (lang, oid))
             return [say(oid, reply + " (Only my most common replies are translated in this prototype.)")]
+    return None
+
+
+def _plan_change(oid, low):
     if "upgrade" in low and "ultra" in low:
         plans.set_plan(oid, "ultra")
         return [say(oid, "Billbo Ultra is on (demo, no payment taken). You now get " + "; ".join(plans.ULTRA_FEATURES)
@@ -443,11 +440,53 @@ def _on_text(owner, text):
     if "downgrade" in low or "free plan" in low:
         plans.set_plan(oid, "free")
         return [say(oid, "You are back on the Free plan: bill capture, registers and due-date reminders.", "Plans")]
+    return None
+
+
+def _plan_status(owner, low):
+    oid = owner["id"]
     if low.strip() == "plan":
         line = {"ultra": "Billbo Ultra, with Billbom, your AI Accountant. Type '/Billbom' and a question, or '/Billbom review'.",
                 "plus": "Billbo Plus. " + plans.ultra_line()}.get(owner["plan"], "the Free plan. " + plans.upsell_line())
         return [say(oid, "You are on " + line, "Plans",
                     buttons={"plus": ULTRA_BUTTON, "free": PLUS_BUTTON}.get(owner["plan"]))]
+    return None
+
+
+def _settings_command(owner, low):
+    """Language, plan change or plan status: a reply, or None when the message is none of these."""
+    oid = owner["id"]
+    return _language_switch(oid, low) or _plan_change(oid, low) or _plan_status(owner, low)
+
+
+def _on_text_rules(owner, text, low, early):
+    """Billbo's own keyword rules, used when the AI did not handle the message."""
+    oid = owner["id"]
+    amount = find_amount(text)
+    if amount and re.search(r"order|going|sold|sale|dispatch|send|ship|deliver", low):
+        return _on_dispatch_text(owner, text, amount)
+    if re.search(r"\b(credit|itc|safe)\b", low):
+        return [_credit_status(owner)]
+    if re.search(r"supplier|scorecard", low):
+        return [_scorecard(owner)]
+    if re.search(r"\bdue\b|deadline|last date|dates", low):
+        return [say(oid, returns.deadline_text(), returns.AGENT)]
+    if re.search(r"sign|summary|return", low):
+        return [_summary(owner)]
+    return advisor.answer(owner, text, early=early)  # anything else: a real answer, not a menu
+
+
+def _on_text(owner, text):
+    oid, low = owner["id"], text.lower()
+    switch = nudges.command(text)  # 'stop reminders' / 'start reminders': instant, never sent to the AI
+    if switch is not None:
+        return [say(oid, nudges.set_reminders(oid, switch), nudges.AGENT)]
+    m = VOICE_CMD.match(text)
+    if m:
+        return _voice_command(owner, m)
+    settings = _settings_command(owner, low)
+    if settings is not None:
+        return settings
     if advisor.REVIEW.match(text):
         return advisor.review(owner)
     if low.strip(" ./?!") in ("help", "menu", "commands"):
@@ -466,18 +505,7 @@ def _on_text(owner, text):
         out = _on_text_ai(owner, text, early)  # the one-word commands in HELP stay instant and free
         if out is not None:
             return out
-    amount = find_amount(text)
-    if amount and re.search(r"order|going|sold|sale|dispatch|send|ship|deliver", low):
-        return _on_dispatch_text(owner, text, amount)
-    if re.search(r"\b(credit|itc|safe)\b", low):
-        return [_credit_status(owner)]
-    if re.search(r"supplier|scorecard", low):
-        return [_scorecard(owner)]
-    if re.search(r"\bdue\b|deadline|last date|dates", low):
-        return [say(oid, returns.deadline_text(), returns.AGENT)]
-    if re.search(r"sign|summary|return", low):
-        return [_summary(owner)]
-    return advisor.answer(owner, text, early=early)  # anything else: a real answer, not a menu
+    return _on_text_rules(owner, text, low, early)
 
 
 def _summary(owner):
