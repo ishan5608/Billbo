@@ -174,6 +174,30 @@ def _say_rupees(m, lang):
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]")
 
 
+def _line_sentences(line, lang):
+    """One line of a reply as spoken sentences: bullet dropped, rupees and big numbers in words."""
+    line = re.sub(r"^\s*(?:[-•·]|\d+[.)])\s+", "", line).strip()
+    line = _RUPEES.sub(lambda m: _say_rupees(m, lang), line)
+    line = _COMMA_NUMBER.sub(lambda m: _indian(int(m.group(0).replace(",", "")), lang), line)
+    line = re.sub(r"\s+", " ", line)
+    if not line:
+        return []
+    line = line if re.search(r"[.!?।:;,]$", line) else line + ("।" if lang == "hi" else ".")
+    return [s for s in re.split(r"(?<=[.!?।])\s+", line) if s]
+
+
+def _first_sentences(sentences):
+    """The first MAX_SENTENCES sentences that fit in MAX_SPOKEN characters."""
+    out = ""
+    for s in sentences[:MAX_SENTENCES]:
+        if out and len(out) + 1 + len(s) > MAX_SPOKEN:
+            break
+        out = f"{out} {s}".strip()
+    if len(out) > MAX_SPOKEN:  # one very long sentence: stop at a word
+        out = out[:MAX_SPOKEN].rsplit(" ", 1)[0].rstrip(",;:") + "."
+    return out
+
+
 def speakable(text, lang=None):
     """A reply as it should be read aloud: no markdown, links or emoji, rupees said in words, and only the
     first two sentences (at most MAX_SPOKEN characters). The full answer is in the text message."""
@@ -184,21 +208,8 @@ def speakable(text, lang=None):
     t = _EMOJI.sub("", t)
     sentences = []
     for line in t.splitlines():  # each line of a list is its own sentence ("Due dates:", "20 Dec: GSTR-3B")
-        line = re.sub(r"^\s*(?:[-•·]|\d+[.)])\s+", "", line).strip()
-        line = _RUPEES.sub(lambda m: _say_rupees(m, lang), line)
-        line = _COMMA_NUMBER.sub(lambda m: _indian(int(m.group(0).replace(",", "")), lang), line)
-        line = re.sub(r"\s+", " ", line)
-        if line:
-            line = line if re.search(r"[.!?।:;,]$", line) else line + ("।" if lang == "hi" else ".")
-            sentences += [s for s in re.split(r"(?<=[.!?।])\s+", line) if s]
-    out = ""
-    for s in sentences[:MAX_SENTENCES]:
-        if out and len(out) + 1 + len(s) > MAX_SPOKEN:
-            break
-        out = f"{out} {s}".strip()
-    if len(out) > MAX_SPOKEN:  # one very long sentence: stop at a word
-        out = out[:MAX_SPOKEN].rsplit(" ", 1)[0].rstrip(",;:") + "."
-    return out
+        sentences += _line_sentences(line, lang)
+    return _first_sentences(sentences)
 
 
 def to_speak(replies):
