@@ -77,7 +77,7 @@ def explain_ai(owner_id, lang="en", today=None):
         db.audit(owner_id, AGENT, "AI explanation failed, used rules text", str(e))
         return None
     payable = lyzr.numbers(inr(s["net_payable"]))
-    if not lyzr.no_new_numbers(request, text) or not payable <= lyzr.numbers(text):
+    if not lyzr.no_new_numbers(request, text) or payable - lyzr.numbers(text):
         db.audit(owner_id, AGENT, "AI explanation rejected by number check, used rules text", "")
         return None
     return text
