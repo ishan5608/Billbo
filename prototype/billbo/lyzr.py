@@ -396,36 +396,53 @@ def upload_asset(data, mime):
 
 # ---------- checking what comes back ----------
 
+def _string_step(ch, esc):
+    """One character inside a JSON string: returns (still_in_string, escape_pending)."""
+    if esc:
+        return True, False
+    if ch == "\\":
+        return True, True
+    return ch != '"', False
+
+
+def _matching_brace(text, start):
+    """Index of the '}' closing the '{' at start (skipping strings), or -1 if none."""
+    depth, in_str, esc = 0, False, False
+    for i in range(start, len(text)):
+        ch = text[i]
+        if in_str:
+            in_str, esc = _string_step(ch, esc)
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
+
+
+def _json_dict(block):
+    """The block parsed as a JSON object, or None if it isn't one."""
+    try:
+        obj = json.loads(block)
+    except ValueError:
+        return None
+    return obj if isinstance(obj, dict) else None
+
+
 def parse_json(text):
     """First JSON object in an answer (tolerates ```json fences and words around it)."""
     text = re.sub(r"```(?:json)?", "", text)
     start = text.find("{")
     while start != -1:
-        depth, in_str, esc = 0, False, False
-        for i in range(start, len(text)):
-            ch = text[i]
-            if in_str:
-                if esc:
-                    esc = False
-                elif ch == "\\":
-                    esc = True
-                elif ch == '"':
-                    in_str = False
-                continue
-            if ch == '"':
-                in_str = True
-            elif ch == "{":
-                depth += 1
-            elif ch == "}":
-                depth -= 1
-                if depth == 0:
-                    try:
-                        obj = json.loads(text[start:i + 1])
-                        if isinstance(obj, dict):
-                            return obj
-                    except ValueError:
-                        pass
-                    break
+        end = _matching_brace(text, start)
+        if end != -1:
+            obj = _json_dict(text[start:end + 1])
+            if obj is not None:
+                return obj
         start = text.find("{", start + 1)
     raise LyzrError("no JSON object in answer")
 
