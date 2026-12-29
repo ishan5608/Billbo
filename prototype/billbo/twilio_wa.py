@@ -83,7 +83,7 @@ def signature_ok(url, params, header):
 
 def parse_form(raw):
     """Twilio posts application/x-www-form-urlencoded; each field appears once."""
-    return {k: v for k, v in urllib.parse.parse_qsl(raw.decode("utf-8", "replace"), keep_blank_values=True)}
+    return dict(urllib.parse.parse_qsl(raw.decode("utf-8", "replace"), keep_blank_values=True))
 
 
 # ---------- Twilio REST calls ----------
