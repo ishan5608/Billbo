@@ -25,7 +25,7 @@ def run_once(now=None, force=True):
     """Run the jobs that are due (all of them when force). Returns {name: result or 'error: ...'}."""
     now = time.time() if now is None else now
     out = {}
-    for name, j in list(_jobs.items()):
+    for name, j in _jobs.items():
         if not force and now - j["last"] < j["every"]:
             continue
         j["last"] = now
