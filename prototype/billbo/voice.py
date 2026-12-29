@@ -241,7 +241,7 @@ def _call(fn, *args):
         return fn(*args)
     except urllib.error.HTTPError as e:
         raise VoiceError(f"HTTP {e.code}")
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+    except (OSError, ValueError) as e:
         raise VoiceError(type(e).__name__)
 
 
