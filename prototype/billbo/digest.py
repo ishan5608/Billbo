@@ -240,7 +240,7 @@ def compose(owner, f):
     except (advisor.Escalate, lyzr.LyzrError) as e:  # FigureError is a LyzrError: a figure it made up, twice
         db.audit(owner["id"], advisor.MASTER, "weekly digest written by code instead", str(e)[:120])
         return plain_text(f), None, False
-    if f["cash"] and not lyzr.numbers(inr(f["cash"])) <= lyzr.numbers(text):  # the one figure it must not leave out
+    if f["cash"] and lyzr.numbers(inr(f["cash"])) - lyzr.numbers(text):  # the one figure it must not leave out
         db.audit(owner["id"], advisor.MASTER, "weekly digest written by code instead", "AI note left out the cash to keep aside")
         return plain_text(f), None, False
     return text, control, True
