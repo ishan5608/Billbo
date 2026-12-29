@@ -134,7 +134,7 @@ def send_text(to, text):
         try:
             _transport("POST", f"{API}{c['sid']}/Messages.json", {"Authorization": _basic()},
                        {"From": c["from"], "To": to, "Body": part})
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        except (OSError, ValueError) as e:  # URLError and TimeoutError are OSError subclasses
             ok = False
             detail = f"{type(e).__name__}: {e}"
             if isinstance(e, urllib.error.HTTPError):
