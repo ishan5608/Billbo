@@ -4,7 +4,6 @@ route(method, path, query, body, token) -> (status, payload, extra_headers). pay
 JSON) or (bytes/str, content type) for downloads. Standard library only.
 """
 import base64
-import binascii
 import csv
 import io
 import json
@@ -354,7 +353,7 @@ class _OwnerRoutes:
         if p == "/chat/media" and method == "POST":
             try:
                 data = base64.b64decode(str(body.get("data", "")), validate=True)
-            except (binascii.Error, ValueError):
+            except ValueError:
                 raise Invalid("That file could not be read.")
             if body.get("kind") == "photo":
                 return 200, {"replies": orchestrator.handle_photo(o["id"], data, str(body.get("mime", "")),
