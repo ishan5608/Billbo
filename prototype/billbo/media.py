@@ -153,7 +153,7 @@ def _call(fn, *args):
         STATS["failures"] += 1
         raise MediaError(f"HTTP {e.code}" + (" (payment required: no free credits left on that account)"
                                              if e.code == 402 else ""))
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+    except (OSError, ValueError) as e:  # OSError covers URLError and TimeoutError
         STATS["failures"] += 1
         raise MediaError(type(e).__name__)
     STATS["seconds"] += time.time() - t0
